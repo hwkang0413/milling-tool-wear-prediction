@@ -63,6 +63,8 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+from plot_b5_ensemble_trajectories import plot_overlay, plot_per_variant  # noqa: E402
+
 # ─── Constants ────────────────────────────────────────────────────────────────
 CASE_SCOPE    = [1, 2, 3, 4, 5, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]
 SENSORS       = ["smcAC", "smcDC", "vib_table", "vib_spindle", "AE_table", "AE_spindle"]
@@ -653,6 +655,11 @@ def main() -> None:
     fig.savefig(str(out_dir / "figures" / "trajectory_id_swe.png"), dpi=150, bbox_inches="tight")
     fig.savefig(str(out_dir / "figures" / "trajectory_id_swe.svg"), bbox_inches="tight")
     plt.close(fig)
+
+    # ── 산출물 정책: 전 variant(E0~E3) 개별 + overlay(겹친) trajectory ──────────
+    _rmse_map = {n: ens_summary[n]["mean"] for n in ENSEMBLE_COLS}
+    plot_overlay(avg_df, out_dir / "figures")
+    plot_per_variant(avg_df, out_dir / "figures", rmse_map=_rmse_map)
 
     # ── Figure: ensemble_weight_trajectory (w_seq per case) ───────────────────
     fig2, axes2 = plt.subplots(nrows, ncols, figsize=(4 * ncols, 3 * nrows), squeeze=False)
