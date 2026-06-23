@@ -39,6 +39,8 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+from _artifacts import collect, save_predictions, plot_case_trajectories  # noqa: E402
+
 # ─── Constants ────────────────────────────────────────────────────────────────
 CASE_SCOPE    = [1, 2, 3, 4, 5, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]
 SENSORS       = ["smcAC", "smcDC", "vib_table", "vib_spindle", "AE_table", "AE_spindle"]
@@ -55,9 +57,9 @@ PCT           = 100
 THRESH        = 1e6
 N_SENSORS     = len(SENSORS)
 
-GRU_MASK = 13   # AC+vT+vS
+GRU_MASK = 45   # AC+vT+vS+aS (Control Variable A3: smcDC·AE_table 제외 → 4센서, 19-dim)
 
-# Reference from B4_S1 (ordered, 5-seed)
+# 참고용 ordered ref(구 3센서, 2026-06-23 정책 전환 전) — 본 실행은 ordered를 4센서로 새로 산출
 REF_ORDERED_MEAN = 0.095122
 REF_ORDERED_STD  = 0.001554
 
@@ -271,6 +273,8 @@ def run_locv_seed(
     device: torch.device,
     seed: int,
     shuffle: bool,
+    collector=None,
+    model_name: str = "GRU",
 ) -> tuple[float, dict[int,float]]:
     """Run LOCV for one seed; optionally shuffle run order per case."""
     rng = np.random.default_rng(seed)
@@ -300,6 +304,13 @@ def run_locv_seed(
             int(r): float(v)
             for r, v in zip(tc_ordered["runs"], tc_ordered["vb"])
         }
+        if collector is not None:
+            pred_map = {int(rr): float(pv) for pv, rr in zip(pred_vb, pred_runs)}
+            nat_runs = [int(r) for r in tc_ordered["runs"]]
+            collect(collector, model_name, seed, tc, nat_runs,
+                    [run_to_true[r] for r in nat_runs],
+                    [pred_map.get(r, float("nan")) for r in nat_runs],
+                    NON_OBSERVED_RUNS)
         y_pred_list, y_true_list = [], []
         for pred_val, run_id in zip(pred_vb, pred_runs):
             rid = int(run_id)
@@ -374,7 +385,8 @@ def plot_results(
 # ─── Main ─────────────────────────────────────────────────────────────────────
 def main() -> None:
     ts      = datetime.now().strftime("%Y-%m-%d_%H%M%S")
-    out_dir = ROOT / "experiments" / "executions" / "B2" / "S1" / f"{ts}_shuffled_ablation"
+    # Notion B4 (slug=shuffled-ablation). 파일명 prefix는 구 B2이나 execution은 B4로 분리(실제 B2와 충돌 방지)
+    out_dir = ROOT / "experiments" / "executions" / "B4" / "S1" / f"{ts}_shuffled_ablation"
     for sub in ["metrics", "figures", "logs"]:
         (out_dir / sub).mkdir(parents=True, exist_ok=True)
 
@@ -384,8 +396,8 @@ def main() -> None:
         print(line, flush=True)
         log_lines.append(line)
 
-    log("=== B2_S1: Shuffled-Sequence Ablation ===")
-    log(f"GRU: AC+vT+vS (mask={GRU_MASK}), input_dim={bin(GRU_MASK).count('1')*4+len(META_FEATURES)}")
+    log("=== B4: Shuffled-Sequence Ablation (slug=shuffled-ablation) ===")
+    log(f"GRU: {mask_label(GRU_MASK)} (mask={GRU_MASK}), input_dim={bin(GRU_MASK).count('1')*4+len(META_FEATURES)}")
     log(f"Seeds: {SEEDS}, PCT={PCT}%, LOCV={len(CASE_SCOPE)} cases")
     log(f"Ordered ref (B4_S1): mean={REF_ORDERED_MEAN}, std={REF_ORDERED_STD}")
 
@@ -414,12 +426,14 @@ def main() -> None:
     log("\n--- Shuffled GRU ---")
     shuffled_seed_rmses: list[float] = []
     shuffled_case_matrix: dict[int,list[float]] = {c: [] for c in CASE_SCOPE}
+    pred_rows: list[dict] = []
 
     import time as time_mod
     t0 = time_mod.time()
     for seed in SEEDS:
         mean_rmse, case_rmses = run_locv_seed(
-            all_cases_ordered, input_dim, device, seed, shuffle=True)
+            all_cases_ordered, input_dim, device, seed, shuffle=True,
+            collector=pred_rows, model_name="GRU_shuffled")
         shuffled_seed_rmses.append(mean_rmse)
         for c, r in case_rmses.items():
             shuffled_case_matrix[c].append(r)
@@ -439,7 +453,8 @@ def main() -> None:
     t0 = time_mod.time()
     for seed in SEEDS:
         mean_rmse, case_rmses = run_locv_seed(
-            all_cases_ordered, input_dim, device, seed, shuffle=False)
+            all_cases_ordered, input_dim, device, seed, shuffle=False,
+            collector=pred_rows, model_name="GRU_ordered")
         ordered_seed_rmses.append(mean_rmse)
         for c, r in case_rmses.items():
             ordered_case_matrix[c].append(r)
@@ -493,6 +508,12 @@ def main() -> None:
         {c: v for c, v in shuffled_case_matrix.items() if v},
         out_dir / "figures",
     )
+
+    # ── 산출물 정책(2026-06-23): raw 예측 저장 + case별 VB trajectory ──────────
+    pred_df = save_predictions(pred_rows, out_dir / "metrics")
+    plot_case_trajectories(pred_df, out_dir / "figures",
+                           title="B4: Shuffled vs Ordered GRU — Case-wise VB Trajectory")
+    log(f"Saved predictions.csv ({len(pred_df)} rows) + vb_trajectories.{{png,svg}}")
 
     # ── Summary ───────────────────────────────────────────────────────────────
     log("\n=== SUMMARY ===")

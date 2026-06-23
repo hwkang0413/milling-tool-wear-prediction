@@ -44,8 +44,10 @@ id=고정 슬러그. 표시 제목은 생성기가 `notion_id: title`로 합성.
 | id | title | dataset | status | notion | aliases(구 id) | best | scripts |
 |---|---|---|---|---|---|---|---|
 | `feat-model-comparison` | Comparison: Feature-based Model | NASA | 🟢 active | [B1](https://app.notion.com/p/3873fe1c1eaf806f812bc129ef2f83d4) | — | FeatLSTM 0.095934 ±0.0014 (S1, 4센서·MSE 정책준수, 15-case LOCV). FeatGRU 0.103496 | `run_B1_S1_comparison_feature_based.py`<br>`run_B1_S2_comparison_excl_case1.py` |
+| `shuffled-ablation` | Shuffled-Sequence Ablation — Run-sequence model이 순서를 쓰는가 | NASA | 🟢 active | [B4](https://app.notion.com/p/3803fe1c1eaf81ed993dc1f3d7b36926) | H19 | Δ RMSE +0.0269 (+26.0%): ordered 0.103496 → shuffled 0.130415 (>2σ) → GRU가 run 순서를 유의하게 사용 [핵심 가설 지지] | `run_B2_S1_shuffled_ablation.py` |
 
   - **feat-model-comparison**: 2026-06-23 정책준수 재실행(mask=45/AC+vT+vS+aS, MSE, 19-dim). S1=15-case 전체, S2=Case1 제외 14-case. S2에서 FeatLSTM 0.080916/FeatGRU 0.086954로 sequence가 급락(Δ≈−0.015) — Case1(non-monotone)이 sequence 모델 RMSE의 지배적 페널티임을 재확인([[case1-nonmonotone]]). ML 모델은 Case1 제외 시 소폭 악화. 산출물 정책(predictions.csv + case별 vb_trajectories) 포함 실행: exec: experiments/executions/B1/S1/2026-06-23_114012_*, .../S2/2026-06-23_115056_*
+  - **shuffled-ablation**: 2026-06-23 정책준수 재실행(mask=45/4센서, MSE, 19-dim). ordered GRU 0.103496은 B1_S1 FeatGRU와 정확히 일치(sanity OK). 산출물: ordered/shuffled per-run predictions.csv + case별 vb_trajectories. exec dir를 B2/S1→B4/S1로 분리(실제 B2 충돌 방지). exec: experiments/executions/B4/S1/2026-06-23_121057_*
 
 ## 🔵 To-run (Notion 현행 · 정의 확정 · 전 통제변수+MSE 재실행 대상)
 
@@ -56,7 +58,6 @@ id=고정 슬러그. 표시 제목은 생성기가 `notion_id: title`로 합성.
 | `model-x-entrysteady` | Model x (Entry+Steady) | NASA | 🔵 to-run | [B3](https://app.notion.com/p/3873fe1c1eaf80ef88ffcbea37ae130c) | — | — | — |
 | `segment-ablation` | Ablation: Segment | NASA | 🔵 to-run | [B2](https://app.notion.com/p/3873fe1c1eaf8093b276eff86cc2a5a7) | — | — | `run_B2_S1_segment_ablation.py`<br>`run_B2_S2_segment_ablation_remaining.py` |
 | `seq-length-sensitivity` | Sequence Length Sensitivity — 이전 N run 이력 의존성 | NASA | 🔵 to-run | [E1](https://app.notion.com/p/3803fe1c1eaf8143b732e9dba4a55a2a) | H21 | — | `run_E1_S1_sequence_length_sensitivity.py` |
-| `shuffled-ablation` | Shuffled-Sequence Ablation — Run-sequence model이 순서를 쓰는가 | NASA | 🔵 to-run | [B4](https://app.notion.com/p/3803fe1c1eaf81ed993dc1f3d7b36926) | H19 | — | `run_B2_S1_shuffled_ablation.py` |
 
   - **segment-ablation**: Segment를 독립변수로 변동(나머지 A는 고정). idx_start 정상 경계 기준 재실행.
   - **model-x-entrysteady**: Entry+Steady 입력에 10개 모델 전부 신규 실행(기존 결과 없음).
@@ -116,7 +117,7 @@ id=고정 슬러그. 표시 제목은 생성기가 `notion_id: title`로 합성.
 | `segment-ablation` | B2 | 🔴 discarded | Entry_Steady/Steady/Steady_v2 RMSE(0.083903, 0.086679, 0.118339 등) | idx_start(Steady 시작 경계) 오염 — 인용·재사용 금지 (구 I3/I4) |
 | `sensor-subset-search` | — | 🟠 superseded | B5_S2 4-ML 단순평균 0.103189 | 센서 subset 자유탐색 = 현 A3 고정정책 위배 |
 | `seq-length-sensitivity` | E1 | 🟠 superseded | (구 sequence length sweep 실행) | 구 정책 — 재실행 대상 |
-| `shuffled-ablation` | B4 | 🟠 superseded | (구 B2 슬롯 셔플 ablation 실행) | 구 센서/loss 정책 — 4센서+MSE 재실행 필요 |
+| `shuffled-ablation` | B4 | 🟠 superseded | (구 B2 슬롯 셔플 ablation 실행, 3센서) | 구 센서/loss 정책 — 정책준수 재실행으로 대체됨 |
 
 ## ID ↔ 스크립트 매핑 (전체)
 
@@ -124,6 +125,7 @@ id=고정 슬러그. 표시 제목은 생성기가 `notion_id: title`로 합성.
 |---|---|---|---|
 | `feat-model-comparison` | B1 | active | `scripts/run_B1_S1_comparison_feature_based.py` |
 | `feat-model-comparison` | B1 | active | `scripts/run_B1_S2_comparison_excl_case1.py` |
+| `shuffled-ablation` | B4 | active | `scripts/run_B2_S1_shuffled_ablation.py` |
 | `feature-component-ablation` | I1 | to-run | `scripts/run_I1_S1_feature_component_ablation.py` |
 | `feature-component-ablation` | I1 | to-run | `scripts/run_I1_S2_feature_component_all_sensors_lstm.py` |
 | `idswe-ensemble` | B5 | to-run | `scripts/run_B6_S1_inverse_disagreement_sequence_weighted_ensemble.py` |
@@ -131,7 +133,6 @@ id=고정 슬러그. 표시 제목은 생성기가 `notion_id: title`로 합성.
 | `segment-ablation` | B2 | to-run | `scripts/run_B2_S1_segment_ablation.py` |
 | `segment-ablation` | B2 | to-run | `scripts/run_B2_S2_segment_ablation_remaining.py` |
 | `seq-length-sensitivity` | E1 | to-run | `scripts/run_E1_S1_sequence_length_sensitivity.py` |
-| `shuffled-ablation` | B4 | to-run | `scripts/run_B2_S1_shuffled_ablation.py` |
 | `case1-nonmonotone` | — | superseded | `scripts/run_H7_S1_case1_case12_difficulty_analysis.py` |
 | `case12-delta-bias` | — | superseded | `scripts/run_H7_S1_case1_case12_difficulty_analysis.py` |
 | `fixed-sensor-eval` | — | superseded | `scripts/run_B7_S1_fixed_sensor_individual.py` |
