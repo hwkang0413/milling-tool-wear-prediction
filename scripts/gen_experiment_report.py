@@ -30,9 +30,10 @@ REPO = Path(__file__).resolve().parent.parent
 LEDGER = REPO / "experiments" / "ledger.yaml"
 OUT = REPO / "experiments" / "EXPERIMENTS.md"
 
-STATUS_ORDER = ["active", "planned", "superseded", "discarded", "archived"]
+STATUS_ORDER = ["active", "to-run", "planned", "superseded", "discarded", "archived"]
 STATUS_EMOJI = {
     "active": "🟢",
+    "to-run": "🔵",
     "planned": "⚪",
     "superseded": "🟠",
     "discarded": "🔴",
@@ -137,20 +138,20 @@ def render(data: dict) -> str:
         A(policy)
         A("```")
         A("")
-        A("정식 제목 = `id: title`. Notion 동기화 시 아래 형식으로 맞춘다:")
+        A("정식 제목 = `notion_id: title` (ledger `id`는 Notion 독립 고정 슬러그). Notion 형식:")
         A("")
-        A("| 정식 제목(canonical) | 현재 notion |")
-        A("|---|---|")
+        A("| 정식 제목(canonical) | slug(불변) | 현재 notion |")
+        A("|---|---|---|")
         for e in sorted(
-            (x for x in exps if x.get("notion_id")), key=lambda x: x["id"]
+            (x for x in exps if x.get("notion_id")), key=lambda x: x.get("notion_id")
         ):
             nurl = e.get("notion_url")
             nid = e.get("notion_id")
             cur = f"[{nid}]({nurl})" if nurl else str(nid)
-            A(f"| `{e['id']}: {e['title']}` | {cur} |")
+            A(f"| `{nid}: {e['title']}` | `{e['id']}` | {cur} |")
         A("")
-        A("> ✅ 라이브 Notion 11개 항목 제목을 2026-06-23 정책 형식(`X: Subject`)으로 "
-          "리네임 완료(브래킷 `[X]` 제거, `B6_S1`→`B6`). 이후 신규/변경 항목도 이 형식 유지.")
+        A("> ✅ 라이브 Notion 제목은 정책 형식(`X: Subject`)으로 정렬됨. ledger `id`는 "
+          "Notion 번호와 분리된 고정 슬러그라 renumber에 불변. 이후 항목도 이 형식 유지.")
         A("")
 
     # ── ID 충돌 (가장 먼저 눈에 띄게) ──
@@ -173,7 +174,8 @@ def render(data: dict) -> str:
     header = ("| id | title | dataset | status | notion | aliases(구 id) | best | scripts |\n"
               "|---|---|---|---|---|---|---|---|")
     titles = {
-        "active": "## 🟢 Active",
+        "active": "## 🟢 Active (정책 준수 · 유효 결과 보유)",
+        "to-run": "## 🔵 To-run (Notion 현행 · 정의 확정 · 전 통제변수+MSE 재실행 대상)",
         "planned": "## ⚪ Planned (코드 미존재/대기)",
         "superseded": "## 🟠 Superseded",
         "discarded": "## 🔴 Discarded (인용·재사용 금지)",
@@ -195,6 +197,20 @@ def render(data: dict) -> str:
                 txt = (e.get("reason") or e.get("note") or "").strip()
                 A(f"  - **{e['id']}**: {txt}")
             A("")
+
+    # ── 기존 결과 버킷 (재실행 전 보존) ──
+    legacy_rows = [(e, lr) for e in exps for lr in (e.get("legacy_results") or [])]
+    if legacy_rows:
+        A("## 기존 결과 버킷 (재실행 전 보존 · execution 폴더 삭제 금지)")
+        A("")
+        A("| 실험(slug) | notion | bucket | 기존 결과 | 사유 |")
+        A("|---|---|---|---|---|")
+        bemoji = {"superseded": "🟠", "discarded": "🔴"}
+        for e, lr in sorted(legacy_rows, key=lambda x: x[0]["id"]):
+            b = lr.get("bucket", "")
+            A(f"| `{e['id']}` | {e.get('notion_id') or '—'} | {bemoji.get(b,'')} {b} "
+              f"| {lr.get('result','')} | {lr.get('reason','')} |")
+        A("")
 
     # ── 평탄한 ID↔스크립트 매핑 (grep 용) ──
     A("## ID ↔ 스크립트 매핑 (전체)")

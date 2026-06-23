@@ -114,10 +114,10 @@ Segment-aware 입력 선택과 Run-sequence Modeling을 독립적인 두 기여 
 ### Performance Objective (현재 best)
 | 데이터셋 | 목표 (LOCV RMSE) | 달성 | Best |
 |---|---|---|---|
-| NASA Ames | ≤ 0.080 mm | No | FeatLSTM 0.097576 (정책준수 4센서 AC+vT+vS+aS, B7) |
-| PHM2010 | ≤ 10 µm | No | FeatLSTM 22.04 (raw feature 기준) |
+| NASA Ames | ≤ 0.080 mm | No | **TBD** — Class B 완료 후 확정 |
+| PHM2010 | ≤ 10 µm | No | (후속연구) FeatLSTM 22.04 (raw feature) |
 
-> ⚠️ **공식 best 기준 변경(2026-06-23)**: 구 best 0.092217은 **AC+vT+vS 3센서**(AE 미사용)로 고정 센서 정책(AC+vT+vS+aS) 미준수 → 강등. 정책 준수 best는 FeatLSTM **0.097576**(B7, AE_spindle 추가가 오히려 성능 하락). 상세는 `ICTC2026_methods_and_results.md` §0/§2.
+> ⚠️ **공식 best 미정(2026-06-23)**: Notion DB 전면 개정 + 통제변수(A1~A8)·MSE 확정으로 현행 실험 전부 재실행 대상. 직전 잠정 best 0.097576(구 B7)은 ε-RMSE·Notion폐기로 superseded, 0.092217은 3센서(A3 미준수). **Class B 전부 완료 후** 새 공식 best 확정. Notion `Common Setup → Control Variable` / `ICTC2026_methods_and_results.md` §13 참조.
 
 > 단, E5_S1(Delta feature)에서 PHM2010 sequence 모델이 RF를 역전 (FeatLSTM delta 20.23 / FeatGRU raw+delta 20.39µm) — 본 repo 실험 라인 참조.
 

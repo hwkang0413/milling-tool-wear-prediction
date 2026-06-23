@@ -9,15 +9,15 @@ VB(공구 flank wear) 예측을 위해 지금까지 시도한 접근과 그 결�
 ## 0. 한 줄 요약
 
 - **핵심 가설**: run 간 순차 의존성을 모델링하는 run-sequence 모델(GRU/LSTM)이 run-independent(RF/XGBoost)보다 낮은 LOCV RMSE를 낸다.
-- **현재 결론**: NASA 공식 best(고정 센서 정책 준수)는 **FeatLSTM 0.097576 mm** (AC+vT+vS+aS 4센서) — 목표 ≤0.080 미달, 유효예측기준(0.082)도 미달. sequence 우위는 **데이터셋 의존적**(NASA 약, PHM2010 delta에서 역전).
-- **목표 달성 현황**: NASA ≤0.080 ❌(best 0.0976) / PHM2010 ≤10 µm ❌(best 20.23 µm).
+- **현재 결론**: 통제변수(A1~A8)+MSE 손실을 확정하고 Notion Experiment DB를 전면 개정 → **현행 7개 실험 전부 재실행 대상**. **공식 best는 Class B 실험 전부 완료 후 확정(현재 미정)**.
+- **목표 (LOCV RMSE)**: NASA ≤0.080 / PHM2010 ≤10 µm. sequence 우위는 **데이터셋 의존적**(NASA 약, PHM2010 delta에서 역전).
 
-| 데이터셋 | 목표 LOCV RMSE | 현재 best | 모델 / 센서 |
+| 데이터셋 | 목표 LOCV RMSE | 공식 best | 참고(superseded) |
 |---|---|---|---|
-| NASA Ames | ≤ 0.080 mm | **0.097576** ±0.0021 | FeatLSTM / AC+vT+vS+aS (4센서, 정책 준수) |
-| PHM2010 (VB_max) | ≤ 10 µm | **20.23** | FeatLSTM (delta feature) |
+| NASA Ames | ≤ 0.080 mm | **TBD (Class B 완료 후)** | FeatLSTM 0.097576 (4센서, ε-RMSE·Notion폐기) / 0.092217 (3센서) |
+| PHM2010 (VB_max) | ≤ 10 µm | (후속연구) | FeatLSTM 20.23 µm (delta feature) |
 
-> ⚠️ **센서 정책 정합(2026-06-23)**: 구 공식 best `0.092217`은 **AC+vT+vS 3센서**(AE 미사용)라 고정 센서 정책(AC+vT+vS+aS)을 따르지 않아 **공식 best에서 강등**. 정책 준수 best는 B7의 FeatLSTM **0.097576**(AE_spindle 추가가 오히려 성능을 깎음).
+> ⚠️ **공식 best 미정(2026-06-23)**: 직전 잠정 best 0.097576(구 B7)은 ε-RMSE 손실 + Notion 폐기로 **superseded**. 구 0.092217은 3센서(A3 미준수). Class B(A1~A8+MSE) 재실행 완료 후 새 공식 best를 확정한다. Notion `Common Setup → Control Variable` 참조.
 
 ---
 

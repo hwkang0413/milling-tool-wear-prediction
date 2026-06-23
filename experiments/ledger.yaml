@@ -1,26 +1,26 @@
 # ============================================================================
 # Experiment Ledger — append-only single source of truth (개념 단위 실험 원장)
 # ============================================================================
-# 이 파일은 "무슨 실험을 언제 왜 돌렸나"의 master 기록이다.
-# experiments/index.csv (프레임워크 자동 실행 로그)와는 granularity가 다르다:
-#   - index.csv  = execution 단위 (스크립트 1회 실행마다 1행, 자동 생성)
-#   - ledger.yaml = 개념 단위   (Notion 실험 DB의 B/I/E 항목, 사람이 관리)
+# index.csv(프레임워크 자동 execution 로그)와 granularity 다름. 이 파일은 Notion
+# Experiment DB(권위 있는 실험 목록)와 로컬 결과를 잇고 변경/준수를 추적한다.
 #
-# ── 불변 규칙 (이걸 어기면 지금까지의 혼선이 반복된다) ──────────────────────
-#   1. `id`는 영구 불변. 한번 부여하면 renumber/재사용/삭제 금지.
-#   2. 실험을 물러나게 할 때는 파일을 옮기거나 지우지 말고 `status`만 바꾼다.
-#   3. 논문 서사 속 위치(순서)는 `thread` + Notion Outline에 있다. id에 담지 않는다.
-#   4. Notion 번호가 바뀌면 `notion_id`/`notion_url`만 갱신, 옛 번호는 `aliases`에.
-#   5. 결과가 폐기되면 entry를 지우지 말고 status=discarded + reason 기록.
+# ── 불변 규칙 ──────────────────────────────────────────────────────────────
+#   1. `id` = Notion 독립 **고정 슬러그**. 영구 불변(renumber/재사용/삭제 금지).
+#      Notion이 B5↔B6 같은 renumber를 해도 `notion_id`만 갱신하고 id는 그대로.
+#   2. 은퇴/강등은 파일 이동·삭제가 아니라 `status`로. 결과는 `legacy_results` 버킷에.
+#   3. 논문 서사 위치는 `thread`. 제목은 `notion_id: title`로 합성(§title_policy).
+#   4. 로컬 execution 폴더(experiments/executions/...)는 불변 증거 — renumber/삭제 금지.
 #
-# ── 동기화 방향 (2026-06-23 확정) ──────────────────────────────────────────
-#   라이브 Notion Experiment DB가 master. 이 ledger는 라이브에 맞춰 정렬한다.
-#   라이브 상태는 검색 제목 기준으로 확보(쿼리 도구가 Enterprise-gated라 행 속성
-#   Class/Dataset/상태는 직접 못 읽음 → 제목+브래킷 ID 기준으로 매핑).
-#   PHM2010 실험은 현재 Notion Experiment DB에 미존재 → ledger에만 기록한다.
+# ── 동기화 상태 (2026-06-23) ───────────────────────────────────────────────
+#   Notion Experiment DB를 대대적으로 개정. 현행 실험 = 7건(B1~B5,I1,E1), 전부
+#   상태 '시작 전'. 통제변수(A1~A8)+손실(MSE)을 이제 확정 → **전부 재실행 대상**.
+#   폐기된 옛 페이지(Sensor Subset/E2/E3/E4/B7 등)는 Notion 휴지통 → 여기선 결과를
+#   superseded/discarded 버킷으로 보존(notion_id=null).
 #
-# status:  active | planned | superseded | discarded | archived
-# thread:  연구 갈래. 피벗 시 실험 id는 그대로 두고 thread status를 바꾼다.
+# status:  active | to-run | planned | superseded | discarded | archived
+#   - to-run  : Notion 현행 + 정의 확정, 통제변수+MSE로 재실행 대상
+#   - superseded: 결과 보존하나 새 정책 미준수/구 정의 → 참고 baseline only
+#   - discarded : 무효 확정(인용·재사용 금지)
 #
 # 리포트 생성: python scripts/gen_experiment_report.py
 # ============================================================================
@@ -30,13 +30,16 @@ meta:
   updated: "2026-06-23"
   source: "라이브 Notion Experiment DB (collection://3803fe1c-1eaf-8015-8a80-000b1bace805)"
   notion_db_url: https://app.notion.com/p/3803fe1c1eaf80279773f4b2f286b7a5
+  official_best: >
+    현 시점 미정(TBD). 직전 잠정 best였던 FeatLSTM 0.097576(구 B7)은 Notion 폐기 +
+    ε-RMSE loss라 superseded. Notion 현행 7건이 전부 '시작 전' → A1~A8+MSE 재실행
+    완료 시 새 공식 best 확정.
   metrics:
     NASA: "LOCV-15 observed-VB-only RMSE [mm], 목표 ≤ 0.080"
     PHM2010: "LOCV-3 VB_max RMSE [µm], 목표 ≤ 10"
-  numbering_policy: >
-    NASA 알고리즘 개발이 현재 연구 초점 → B/I/E class를 NASA가 사용.
-    PHM2010은 후속 연구 → 전부 E class. NASA E-extension은 현재 E1~E4까지,
-    PHM2010은 충돌을 피해 E5 이후를 사용한다.
+  id_policy: >
+    ledger `id`는 Notion 독립 고정 슬러그(2026-06-23 결정). `notion_id`는 현재 B/I/E
+    번호(가변 포인터). Notion renumber 시 notion_id만 갱신한다.
   control_variable_policy: |
     공정 비교를 위한 통제 변수(전 모델 동일): A1 평가프로토콜(LOCV-15·observed-VB-only·
     NON_OBSERVED/EXCLUDED), A2 데이터·라벨(보간VB·run1제거), A3 센서(AC+vT+vS+aS),
@@ -47,273 +50,264 @@ meta:
     - E class: 미규정(추후).
   loss_policy: |
     DL 손실함수는 MSE로 고정(2026-06-23). 구 ε-안정화 RMSE 방침(2026-06-22) 폐기.
-    ε-RMSE로 산출된 기존 결과(B7 공식 best 0.097576 포함)는 MSE 재실행 대상.
+    ε-RMSE로 산출된 기존 결과는 superseded → MSE 재실행 대상.
     상세·준수현황: docs/ICTC2026_methods_and_results.md §13.
   title_policy: |
-    실험 제목은 반드시 다음 형식을 취한다 (2026-06-23 확정):
-      "<Class[B|I|E]><#>: <Subject>"   예) "B1: Comparison: Feature-based Model"
-    - 최상위 실험 = Class+번호 1개 (예: B1, I3, E5). 제목에 'S#'를 넣지 않는다.
-    - 같은 Subject 안에서 갈래가 갈라지면 'S<#>'(예: S1, S2)를 쓰되,
-      반드시 *해당 Subject 페이지 내부*에서만 사용한다(별도 최상위 항목 금지).
-    - 이 ledger에서 `id`=Class+번호, `title`=Subject(앞 prefix·브래킷 없이 순수 주제).
-      표시용 정식 제목은 생성기가 `id: title`로 합성한다. S 갈래는 `scripts`의
-      run_..._S<#>_... 로 표현되며 별도 entry를 만들지 않는다.
+    정식 제목 = "<Class[B|I|E]><#>: <Subject>" (예: "B1: Comparison: Feature-based Model").
+    최상위 실험=Class+번호 1개(제목에 S# 금지). 같은 Subject 내 갈래는 S<#>를
+    해당 Subject 페이지 내부에서만 사용. ledger에선 notion_id=Class+번호, title=Subject,
+    id=고정 슬러그. 표시 제목은 생성기가 `notion_id: title`로 합성.
 
-# ── 연구 갈래 (thread) ──────────────────────────────────────────────────────
+# ── 연구 갈래 ───────────────────────────────────────────────────────────────
 threads:
   - id: segment-aware
     status: abandoned
-    summary: >
-      절삭 구간(entry/steady/exit) 식별 기반 접근. 구 H1~H9 가설/M1·M2 방법론.
-      run-sequence로 방향 전환됨. Notion Archive(Scenario/Task DB)에 대응.
+    summary: 절삭 구간(entry/steady/exit) 기반 구 H1~H9 접근. run-sequence로 전환됨.
   - id: run-sequence
     status: active
-    summary: >
-      run 간 순차 의존성을 GRU/LSTM으로 명시 모델링 (핵심 가설, NASA 중심).
-      run-independent(RF/XGBoost) 대비 낮은 LOCV RMSE를 주장. 현재 연구 초점.
+    summary: run 간 순차 의존성을 GRU/LSTM으로 모델링(핵심 가설, NASA 중심, 현재 초점).
   - id: phm2010-followup
     status: planned
-    summary: >
-      PHM2010 데이터셋 일반화 검증. NASA 알고리즘 확정 후의 후속 연구 대상.
-      현재 Notion Experiment DB에 페이지 없음 — repo 스크립트 + ledger에만 존재.
+    summary: PHM2010 일반화 검증(후속 연구). 전부 E class, 현재 Notion 미등록.
 
-# ── 개념 단위 실험 (라이브 Notion 정렬) ─────────────────────────────────────
+# ============================================================================
+# A. Notion 현행 실험 (7건) — 전부 to-run, A1~A8+MSE 재실행 대상
+#    id=고정 슬러그, notion_id=현재 번호. legacy_results=기존 로컬 결과 버킷.
+# ============================================================================
 experiments:
 
-  # ===== B class (NASA) — 라이브 Notion 순서 그대로 =========================
-  - id: B1
+  - id: feat-model-comparison
+    notion_id: B1
+    notion_url: https://app.notion.com/p/3873fe1c1eaf806f812bc129ef2f83d4
     title: "Comparison: Feature-based Model"
     thread: run-sequence
     dataset: NASA
-    status: active
-    notion_id: B1
-    notion_url: https://app.notion.com/p/3873fe1c1eaf806f812bc129ef2f83d4
+    status: to-run
     scripts:
       - scripts/run_B1_S1_comparison_feature_based.py
       - scripts/run_B1_S2_comparison_excl_case1.py
-    best: "FeatLSTM 0.092217 — 단 AC+vT+vS 3센서(15-dim)라 고정 센서 정책 미준수 → 공식 best 아님([[B7]] 참조)"
-    note: >
-      confound-free 모델 비교(Feature-based GRU/LSTM/MLP/Ridge/RF/XGBoost/SVR).
-      라이브 Notion에서 B1 = Comparison. (research_context §3 단계 표기와 B3과
-      순서 반대지만 라이브 기준 유지 — 2026-06-23 사용자 확정)
+    legacy_results:
+      - result: "FeatLSTM 0.092217 / FeatGRU 0.095122"
+        bucket: superseded
+        reason: "AC+vT+vS 3센서(A3 미준수)·15-dim(A5). 공식 best 아님 — 4센서+MSE 재실행 필요"
 
-  - id: B2
+  - id: segment-ablation
+    notion_id: B2
+    notion_url: https://app.notion.com/p/3873fe1c1eaf8093b276eff86cc2a5a7
     title: "Ablation: Segment"
     thread: run-sequence
     dataset: NASA
-    status: active
-    notion_id: B2
-    notion_url: https://app.notion.com/p/3873fe1c1eaf8093b276eff86cc2a5a7
+    status: to-run
     scripts:
       - scripts/run_B2_S1_segment_ablation.py
       - scripts/run_B2_S2_segment_ablation_remaining.py
     note: >
-      모델 고정(FeatGRU/LSTM·XGB·RF), Segment(Full/Excl_Exit/Entry_Steady/Steady)별
-      성능 비교. cutting_segment_index.csv 단일 파일 기준. 주의: idx_start 오염
-      관련 Entry_Steady 결과는 재실행 필요 ([[I3]] 참고).
+      Segment를 독립변수로 변동(나머지 A는 고정). idx_start 정상 경계 기준 재실행.
+    legacy_results:
+      - result: "Entry_Steady/Steady/Steady_v2 RMSE(0.083903, 0.086679, 0.118339 등)"
+        bucket: discarded
+        reason: "idx_start(Steady 시작 경계) 오염 — 인용·재사용 금지 (구 I3/I4)"
 
-  - id: B3
+  - id: model-x-entrysteady
+    notion_id: B3
+    notion_url: https://app.notion.com/p/3873fe1c1eaf80ef88ffcbea37ae130c
     title: "Model x (Entry+Steady)"
     thread: run-sequence
     dataset: NASA
-    status: planned
-    notion_id: B3
-    notion_url: https://app.notion.com/p/3873fe1c1eaf80ef88ffcbea37ae130c
+    status: to-run
     scripts: []
-    note: >
-      Entry+Steady 입력에 대해 10개 모델 전부 신규 실행 필요(Carry-forward 제외).
-      filename-prefix가 B3인 run_B3_S1_comprehensive_baseline.py와는 무관(그건 구
-      naive baseline). 라이브 Notion에서 B3 = Model x (Entry+Steady).
+    note: Entry+Steady 입력에 10개 모델 전부 신규 실행(기존 결과 없음).
 
-  - id: B4
+  - id: shuffled-ablation
+    notion_id: B4
+    notion_url: https://app.notion.com/p/3803fe1c1eaf81ed993dc1f3d7b36926
     title: "Shuffled-Sequence Ablation — Run-sequence model이 순서를 쓰는가"
     thread: run-sequence
     dataset: NASA
-    status: active
-    notion_id: B4
-    notion_url: https://app.notion.com/p/3803fe1c1eaf81ed993dc1f3d7b36926
+    status: to-run
     aliases: [H19]
     scripts:
       - scripts/run_B2_S1_shuffled_ablation.py
-    note: >
-      run-sequence 모델이 실제로 순서를 쓰는지 검증. 스크립트 파일명 prefix는 구
-      'B2'(작성 시점 번호)이며 현재 라이브 Notion ID는 B4 — filename은 불변 유지.
+    legacy_results:
+      - result: "(구 B2 슬롯 셔플 ablation 실행)"
+        bucket: superseded
+        reason: "구 센서/loss 정책 — 4센서+MSE 재실행 필요"
 
-  - id: B5
-    title: "Sensor Subset Search per Model"
-    thread: run-sequence
-    dataset: NASA
-    status: active
+  - id: idswe-ensemble
     notion_id: B5
-    notion_url: https://app.notion.com/p/3873fe1c1eaf81e795bae0ea1d32491e
-    scripts:
-      - scripts/run_B5_S1_sensor_subset_search_ml.py
-      - scripts/run_B5_S2_ml_ensemble_average.py
-      - scripts/run_B5_S3_stacking_meta_gru.py
-    best: "B5_S2 4-ML 단순평균 0.103189"
-    note: >
-      S1=센서 subset 전수 탐색, S2=ML 앙상블 평균, S3=스태킹 메타러너. 단,
-      고정 센서 정책(2026-06-22) 채택으로 own-best subset은 폐지됨([[B7]] 참고).
-
-  - id: B6
+    notion_url: https://app.notion.com/p/3873fe1c1eaf81d9a8c1fb39916f6acc
     title: "ID-SWE — Inverse-Disagreement Sequence-Weighted Ensemble"
     thread: run-sequence
     dataset: NASA
-    status: active
-    notion_id: B6
-    notion_url: https://app.notion.com/p/3873fe1c1eaf81d9a8c1fb39916f6acc
+    status: to-run
+    aliases: [B6]
     scripts:
       - scripts/run_B6_S1_inverse_disagreement_sequence_weighted_ensemble.py
-    best: "B6_S1 E0 평균 0.096644 (게이팅 E2/E3은 무이득 — 중립 결과)"
-    note: >
-      5종 평균은 모든 단일 base를 능가하나 튜닝 best FeatLSTM 0.0922엔 못 미침.
-      Notion 제목이 'B6_S1'로 브래킷 없이 등록되어 표기 불일치 — 추후 정리 권장.
+    note: 구 B6 → 현 B5로 renumber(slug 불변). base 모델이 정책 준수로 바뀌면 재실행.
+    legacy_results:
+      - result: "E0 평균 0.096644 (게이팅 E2/E3 무이득)"
+        bucket: superseded
+        reason: "base가 비정책(3센서·ε-RMSE). 정책 준수 base로 재실행 필요"
 
-  - id: B7
-    title: "고정 센서(AC+vT+vS+aS) 개별 모델 평가"
-    thread: run-sequence
-    dataset: NASA
-    status: active
-    notion_id: null
-    scripts:
-      - scripts/run_B7_S1_fixed_sensor_individual.py
-    best: "FeatLSTM 0.097576 ±0.0021 (5-seed) — NASA 공식 best(정책준수 4센서 AC+vT+vS+aS, 19-dim). 6모델: FeatGRU 0.1052 / XGB 0.1145 / SVR 0.1179 / RF 0.1234 / Ridge 0.1385"
-    note: >
-      고정 센서 정책(smcDC·AE_table 제외) 기준 6모델 개별 LOCV RMSE.
-      ⚠️ 라이브 Notion Experiment DB에 아직 미등록 — 차후 B7로 등록 대상.
-
-  # ===== I class (NASA) =====================================================
-  - id: I1
+  - id: feature-component-ablation
+    notion_id: I1
+    notion_url: https://app.notion.com/p/3803fe1c1eaf81f2b8cbdcda651b4a59
     title: "Ablation: Feature component"
     thread: run-sequence
     dataset: NASA
-    status: active
-    notion_id: I1
-    notion_url: https://app.notion.com/p/3803fe1c1eaf81f2b8cbdcda651b4a59
+    status: to-run
     aliases: [H20]
     scripts:
       - scripts/run_I1_S1_feature_component_ablation.py
       - scripts/run_I1_S2_feature_component_all_sensors_lstm.py
+    note: I class — A3~A7(센서/segment/차원/meta/입력길이) HPO 탐색 허용. A1·A2·A8·MSE 고정.
+    legacy_results:
+      - result: "(구 feature component ablation 실행)"
+        bucket: superseded
+        reason: "구 정책 기반 — MSE+고정 통제변수 기준 재실행"
 
-  - id: I3
-    title: "Entry_Steady segment HPO"
-    thread: run-sequence
-    dataset: NASA
-    status: discarded
-    notion_id: null
-    scripts:
-      - scripts/run_I3_S1_seq_hpo.py
-    reason: >
-      idx_start(Steady 시작 경계) 오염(2026-06-23). Stage A/C의 Entry_Steady/
-      Steady/Steady_v2 RMSE(0.083903, 0.086679, 0.118339 등) 전부 인용·재사용 금지.
-      cutting_segment_index.csv 기준 재실행 필요. 라이브 Notion DB 미노출.
-
-  - id: I4
-    title: "Entry_Steady 관련 후속"
-    thread: run-sequence
-    dataset: NASA
-    status: discarded
-    notion_id: null
-    scripts: []
-    reason: I3와 동일한 idx_start 오염 영향. 재실행 필요(2026-06-23).
-
-  - id: I5
-    title: "표현학습 PoC (FiLM + Rank-N-Contrast)"
-    thread: run-sequence
-    dataset: NASA
-    status: active
-    notion_id: null
-    scripts:
-      - scripts/run_H4_S5_feature_film_gru_segments.py
-      - scripts/run_H4_S5_feature_gru_hpo.py
-    note: >
-      FiLM은 정식 모델로 코드화(feature_film_gru, 유닛테스트 통과). LOCV 실측 미수행.
-      Idea 페이지 소재로 보이며 Experiment DB에는 미노출 — 정식 실험화 시 등록 대상.
-
-  # ===== E class — NASA extension (E1~E4, 라이브 Notion) =====================
-  - id: E1
+  - id: seq-length-sensitivity
+    notion_id: E1
+    notion_url: https://app.notion.com/p/3803fe1c1eaf8143b732e9dba4a55a2a
     title: "Sequence Length Sensitivity — 이전 N run 이력 의존성"
     thread: run-sequence
     dataset: NASA
-    status: active
-    notion_id: E1
-    notion_url: https://app.notion.com/p/3803fe1c1eaf8143b732e9dba4a55a2a
+    status: to-run
     aliases: [H21]
     scripts:
       - scripts/run_E1_S1_sequence_length_sensitivity.py
+    legacy_results:
+      - result: "(구 sequence length sweep 실행)"
+        bucket: superseded
+        reason: "구 정책 — 재실행 대상"
 
-  - id: E2
+# ============================================================================
+# B. Notion 폐기(휴지통) / 미등록 — 결과 보존 버킷. notion_id=null.
+# ============================================================================
+  - id: fixed-sensor-eval
+    notion_id: null
+    title: "고정 센서(AC+vT+vS+aS) 개별 모델 평가"
+    thread: run-sequence
+    dataset: NASA
+    status: superseded
+    aliases: [B7]
+    scripts:
+      - scripts/run_B7_S1_fixed_sensor_individual.py
+    reason: >
+      Notion 폐기. 4센서(A3 준수)지만 ε-RMSE loss 미준수. 직전 잠정 best의 근거였음.
+    legacy_results:
+      - result: "FeatLSTM 0.097576 / FeatGRU 0.1052 / XGB 0.1145 / SVR 0.1179 / RF 0.1234 / Ridge 0.1385"
+        bucket: superseded
+        reason: "ε-RMSE loss — MSE 재실행 필요. exec: experiments/executions/B7/S1/2026-06-22_204447_*"
+
+  - id: sensor-subset-search
+    notion_id: null
+    title: "Sensor Subset Search per Model"
+    thread: run-sequence
+    dataset: NASA
+    status: superseded
+    aliases: [B5-old]
+    scripts:
+      - scripts/run_B5_S1_sensor_subset_search_ml.py
+      - scripts/run_B5_S2_ml_ensemble_average.py
+      - scripts/run_B5_S3_stacking_meta_gru.py
+    reason: Notion 폐기. 고정 센서 정책 채택으로 own-best subset 탐색 폐지.
+    legacy_results:
+      - result: "B5_S2 4-ML 단순평균 0.103189"
+        bucket: superseded
+        reason: "센서 subset 자유탐색 = 현 A3 고정정책 위배"
+
+  - id: case1-nonmonotone
+    notion_id: null
+    title: "Case 1 Non-Monotone VB 분석"
+    thread: run-sequence
+    dataset: NASA
+    status: superseded
+    aliases: [E3, H7]
+    scripts:
+      - scripts/run_H7_S1_case1_case12_difficulty_analysis.py
+    reason: Notion 폐기(분석 페이지). 진단 내용은 methods §8에 보존.
+    legacy_results:
+      - result: "GRU 0.2426 / XGB 0.0784 (비율 3.10) — non-monotone 궤적"
+        bucket: superseded
+        reason: "분석 결과(참고용 보존)"
+
+  - id: case12-delta-bias
+    notion_id: null
+    title: "Case 12 Delta Baseline 편이 분석"
+    thread: run-sequence
+    dataset: NASA
+    status: superseded
+    aliases: [E4, H7]
+    scripts:
+      - scripts/run_H7_S1_case1_case12_difficulty_analysis.py
+    reason: Notion 폐기(분석 페이지). 진단 내용은 methods §8에 보존.
+    legacy_results:
+      - result: "GRU 0.1687 / XGB 0.1580 (비율 1.07) — 피처 파이프라인 결함"
+        bucket: superseded
+        reason: "분석 결과(참고용 보존)"
+
+  - id: hidden-state-analysis
+    notion_id: null
     title: "Hidden State 분석 — GRU 내부 표현 vs VB trajectory"
     thread: run-sequence
     dataset: NASA
-    status: planned
-    notion_id: E2
-    notion_url: https://app.notion.com/p/3803fe1c1eaf8143964dfcd81409cb55
+    status: archived
+    aliases: [E2]
     scripts: []
-    note: 코드 미존재 — 분석 설계 단계.
+    reason: Notion 폐기. 코드 미존재. 필요 시 재정의.
 
-  - id: E3
-    title: "Case 1 Non-Monotone VB — limitation 처리 방안"
+  - id: repr-learning-film
+    notion_id: null
+    title: "표현학습 PoC (FiLM + Rank-N-Contrast)"
     thread: run-sequence
     dataset: NASA
-    status: active
-    notion_id: E3
-    notion_url: https://app.notion.com/p/3803fe1c1eaf8194b5bfd222697ea776
-    aliases: [H7]
+    status: archived
+    aliases: [I5]
     scripts:
-      - scripts/run_H7_S1_case1_case12_difficulty_analysis.py
-    note: >
-      Case 1 = 유일한 non-monotone VB 궤적(Run15 peak→Run17 감소). GRU 단조증가만
-      학습해 파국적 오차(GRU/XGB 3.10배). [[E4]]와 스크립트 공유.
+      - scripts/run_H4_S5_feature_film_gru_segments.py
+      - scripts/run_H4_S5_feature_gru_hpo.py
+    reason: Idea 페이지 소재(Experiment DB 미등록). FiLM 정식 코드화됨, LOCV 미수행.
 
-  - id: E4
-    title: "Case 12 Delta Baseline 편이 — 보정 방안 결정"
-    thread: run-sequence
-    dataset: NASA
-    status: active
-    notion_id: E4
-    notion_url: https://app.notion.com/p/3803fe1c1eaf81628a8ee2a23e62106e
-    aliases: [H7]
-    scripts:
-      - scripts/run_H7_S1_case1_case12_difficulty_analysis.py
-    note: Delta baseline 분포 편이 = 피처 파이프라인 결함(GRU/XGB 1.07). E3와 스크립트 공유.
-
-  # ===== E class — PHM2010 후속 (ledger-only, Notion 미등록) =================
-  # 정책(2026-06-23): PHM2010 실험은 전부 E. NASA E-extension(E1~E4)과 충돌 회피해
-  # E5부터 사용. 현재 Notion Experiment DB에는 생성하지 않음(후속 연구 단계에서 등록).
-  - id: E5
+# ── PHM2010 후속 (ledger-only, E class) ─────────────────────────────────────
+  - id: phm-feat-baseline
+    notion_id: null
     title: "PHM2010 Feature-GRU LOCV baseline"
     thread: phm2010-followup
     dataset: PHM2010
-    status: active
-    notion_id: null
-    aliases: [B1-file]
+    status: superseded
+    aliases: [E5, B1-file]
     scripts:
       - scripts/run_B1_S1_phm2010_feature_baseline.py
       - scripts/run_B1_S2_phm2010_flute_augment.py
-    best: "FeatLSTM 22.04 µm (raw feature)"
-    note: >
-      9-model LOCV-3 baseline + flute-label 증강. 스크립트 파일명 prefix는 구 'B1'
-      (NASA B1과 무관) — filename 불변 유지, 개념 ID는 PHM 정책에 따라 E5.
+    reason: 후속연구. Notion 미등록.
+    legacy_results:
+      - result: "FeatLSTM 22.04 µm (raw feature)"
+        bucket: superseded
+        reason: "PHM 후속 — 현재 NASA 초점, 보류"
 
-  - id: E6
+  - id: phm-delta-feature
+    notion_id: null
     title: "PHM2010 Delta-feature 비대칭 해소"
     thread: phm2010-followup
     dataset: PHM2010
-    status: active
-    notion_id: null
+    status: superseded
+    aliases: [E6]
     scripts:
       - scripts/run_E5_S1_phm2010_delta_feature.py
-    best: "FeatLSTM delta 20.23 µm / FeatGRU raw+delta 20.39 µm (sequence가 RF 역전)"
-    note: 스크립트 파일명 prefix는 구 'E5'. 개념 ID E6으로 정렬(E5는 PHM baseline 점유).
+    reason: 후속연구. Notion 미등록.
+    legacy_results:
+      - result: "FeatLSTM delta 20.23 µm / FeatGRU raw+delta 20.39 (sequence가 RF 역전)"
+        bucket: superseded
+        reason: "PHM 후속 — 보류"
 
-  # ===== 배제된 접근 (지우지 않고 기록 보존) =================================
+# ── 배제 접근 (discarded) ───────────────────────────────────────────────────
   - id: prefix-fixed
+    notion_id: null
     title: "Prefix 비율 고정값 접근 (H12~H16)"
     thread: segment-aware
     dataset: NASA
     status: discarded
-    notion_id: null
     scripts:
       - scripts/run_H12_S1_input_ratio_sweep.py
       - scripts/run_H13_S1_input_segment_sweep.py
@@ -321,16 +315,15 @@ experiments:
       - scripts/run_H15_S1_entry_surround_ratio_sweep.py
       - scripts/run_H16_S1_custom_feat_ratio_sweep.py
     reason: >
-      GRU prefix=80% → 0.081977 이지만 인접 비율(70%→0.098,90%→0.093)과 단절된
-      단일 지점. 고정 상수의 일반화 보장 없음 → 메인 비교에서 배제(2026-06-22).
+      GRU prefix=80%→0.081977이나 인접 비율과 단절된 단일 지점, 일반화 보장 없음 +
+      A7(입력길이 Full) 정책 위배 → 배제.
 
   - id: cai2020
+    notion_id: null
     title: "Cai2020 hybrid LSTM 재현"
     thread: run-sequence
     dataset: NASA
     status: discarded
-    notion_id: null
     scripts: []
     reason: >
-      RMSE 0.0626이나 test 시점에 이전 run의 실측 VB를 입력으로 사용 — 배포 시
-      알 수 없는 값을 가정하는 비현실적 설정 → 메인 비교에서 배제(2026-06-22).
+      0.0626이나 test 시점 이전 run 실측 VB를 입력으로 사용(비현실적 leakage) → 배제.
