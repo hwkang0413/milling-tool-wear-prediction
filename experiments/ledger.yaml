@@ -110,21 +110,22 @@ experiments:
     title: "Ablation: Segment"
     thread: run-sequence
     dataset: NASA
-    status: active   # S1 완료(부분). S2(Entry/Steady)는 idx_start 오염으로 보류
+    status: active   # 완료 (S1+S2, 5-segment). idx_start 오염 이슈 폐기됨(2026-06-23)
     scripts:
       - scripts/run_B2_S1_segment_ablation.py
       - scripts/run_B2_S2_segment_ablation_remaining.py
-    best: "S1(2026-06-23, 4센서/MSE): Full이 전 모델 best, Exclude_exit는 개선 없음(FeatLSTM Full 0.0959 vs Excl 0.0977). exit 구간 제외 무이득"
+    best: "Full ≈ Entry_Steady가 최선(FeatLSTM Full 0.0959 ≈ Entry_Steady 0.0966). Steady·Entry 단독은 크게 악화(0.12~0.15). 구간 격리 무이득"
     note: >
-      Segment를 독립변수로 변동(나머지 A 고정, 센서 4종/MSE/19-dim). S1=Full vs
-      Exclude_exit(idx_start 무관, 안전) 완료 → exit 제외 무이득, Full 최선. 6-way
-      sanity 일치(FeatLSTM/Full 0.095934). ⚠️ S2(Entry/Steady/Entry_Steady)는 idx_start
-      오염 미해결로 **보류** — idx_start 정상화 후 실행해야 핵심 질문(Entry/Steady 유효성) 완결.
-      exec(S1): experiments/executions/B2/S1/2026-06-23_173526_*
+      Segment 독립변수 ablation(나머지 A 고정, 4센서/MSE/19-dim). S1=Full/Exclude_exit,
+      S2=Entry/Steady/Entry_Steady(idx_start 오염 이슈 폐기 후 실행). 5-segment 결론:
+      Full ≈ Entry_Steady ≈ Exclude_exit(거의 동일) > Steady > Entry. 즉 전체 절삭구간을
+      쓰는 게 최선이고 noload/exit 제거(=Entry_Steady)는 무손실이나 그 이상 이득 없음;
+      Steady/Entry 단독 격리는 손해. 6-way sanity(FeatLSTM/Full 0.095934). B2 완결.
+      exec: experiments/executions/B2/S1/2026-06-23_173526_*, .../S2/2026-06-23_175357_*
     legacy_results:
-      - result: "Entry_Steady/Steady/Steady_v2 RMSE(0.083903, 0.086679, 0.118339 등)"
+      - result: "구 Entry_Steady/Steady RMSE(0.083903, 0.086679 등, 구 I3/I4)"
         bucket: discarded
-        reason: "idx_start(Steady 시작 경계) 오염 — 인용·재사용 금지 (구 I3/I4)"
+        reason: "idx_start 오염 의심 시절 폐기 + 비정책(3센서/ε-RMSE). 정책준수 S2로 대체됨"
 
   - id: model-x-entrysteady
     notion_id: B3

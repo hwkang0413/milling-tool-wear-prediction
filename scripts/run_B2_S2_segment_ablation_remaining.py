@@ -4,9 +4,8 @@
 [B2] 명세(Notion) 잔여 segment 실행. B2_S1(Full/Exclude_exit)에 이어 idx_start 의존
 segment 3종을 실행한다.
 
-⚠️ PROVISIONAL: idx_start(steady 경계) 오염 이슈가 [B1](2026-06-23)에서 확인됐고
-아직 미해결 상태다. 본 결과는 idx_start를 직접 경계로 사용하므로 잠정치이며,
-오염 이슈가 해결되면 재실행이 필요할 수 있다. 사용자 명시 지시로 실행.
+idx_start(steady 경계) "오염" 이슈는 2026-06-23 사용자 지시로 폐기(retired) — viz_segment_index
+시각 검증 후 정상으로 판단. 정책: 센서 AC+vT+vS+aS(mask=45, A3), loss=MSE(A8).
 
 Segment 정의 (cutting_segment_index.csv 컬럼 기준, [B2] 단일화 결정과 동일):
   Entry         : [idx_noload_end, idx_start)
@@ -45,6 +44,8 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+from _artifacts import collect, save_predictions, plot_case_trajectories  # noqa: E402
+
 # ─── Constants ────────────────────────────────────────────────────────────────
 CASE_SCOPE    = [1, 2, 3, 4, 5, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]
 SENSORS       = ["smcAC", "smcDC", "vib_table", "vib_spindle", "AE_table", "AE_spindle"]
@@ -59,8 +60,8 @@ META_FEATURES = ["DOC", "feed", "material"]
 SEEDS         = [0, 1, 2, 3, 4]
 THRESH        = 1e6
 N_SENSORS     = len(SENSORS)
-MASK          = 63   # All sensors: smcAC+smcDC+vib_table+vib_spindle+AE_table+AE_spindle (2026-06-22 user directive)
-SEGMENTS      = ["Entry", "Steady", "Entry_Steady"]   # PROVISIONAL — idx_start contamination unresolved
+MASK          = 45   # AC+vT+vS+aS (Control Variable A3: 4센서, 19-dim). segment confound 고정
+SEGMENTS      = ["Entry", "Steady", "Entry_Steady"]   # idx_start 오염 이슈 폐기(2026-06-23 사용자 확인)
 MODELS        = ["FeatGRU", "FeatLSTM", "XGBoost", "RandomForest"]
 STOCHASTIC    = {"FeatGRU", "FeatLSTM", "RandomForest"}
 
@@ -303,6 +304,7 @@ def fit_predict_rnn(
 
 def run_rnn_locv_seed(
     all_cases: dict[int, dict], input_dim: int, cell_type: str, device: torch.device, seed: int,
+    collector=None, model_name: str = "GRU",
 ) -> float:
     rmses: list[float] = []
     for tc in CASE_SCOPE:
@@ -313,6 +315,8 @@ def run_rnn_locv_seed(
             warnings.simplefilter("ignore")
             preds = fit_predict_rnn(train, {tc: all_cases[tc]}, input_dim, cell_type, device, seed)
         runs = all_cases[tc]["runs"]
+        if collector is not None:
+            collect(collector, model_name, seed, tc, runs, all_cases[tc]["vb"], preds[tc], NON_OBSERVED_RUNS)
         obs  = np.array([(tc, int(r)) not in NON_OBSERVED_RUNS for r in runs])
         y_pred = preds[tc][obs]
         y_true = all_cases[tc]["vb"][obs]
@@ -323,10 +327,11 @@ def run_rnn_locv_seed(
 
 
 # ─── Tabular models (XGBoost / RandomForest) ─────────────────────────────────
-def run_tabular_locv(feat_df: pd.DataFrame, feature_cols: list[str], model_type: str, seed: int) -> float:
+def run_tabular_locv(feat_df: pd.DataFrame, feature_cols: list[str], model_type: str, seed: int,
+                     collector=None, model_name: str = "ML") -> float:
     rmses: list[float] = []
     for tc in CASE_SCOPE:
-        test_df  = feat_df[feat_df["case_id"] == tc]
+        test_df  = feat_df[feat_df["case_id"] == tc].sort_values("run")
         train_df = feat_df[feat_df["case_id"] != tc]
         if test_df.empty or train_df.empty:
             continue
@@ -338,6 +343,9 @@ def run_tabular_locv(feat_df: pd.DataFrame, feature_cols: list[str], model_type:
             warnings.simplefilter("ignore")
             model.fit(train_df[feature_cols], train_df["VB"])
             y_pred = model.predict(test_df[feature_cols])
+        if collector is not None:
+            collect(collector, model_name, seed, tc, test_df["run"].to_numpy(int),
+                    test_df["VB"].to_numpy(float), y_pred, NON_OBSERVED_RUNS)
         obs = test_df.apply(
             lambda r: (int(r["case_id"]), int(r["run"])) not in NON_OBSERVED_RUNS, axis=1
         ).to_numpy()
@@ -366,7 +374,7 @@ def plot_results(results: dict[str, dict[str, dict]], out_dir: Path) -> None:
     ax.set_xticks(x)
     ax.set_xticklabels(all_segments)
     ax.set_ylabel("Observed-VB RMSE")
-    ax.set_title("B2_S1+S2: Segment Ablation (shaded = PROVISIONAL, idx_start contamination unresolved)")
+    ax.set_title("B2_S2: Segment Ablation — Entry / Steady / Entry_Steady")
     ax.legend(fontsize=9)
     ax.grid(True, axis="y", alpha=0.3)
     plt.tight_layout()
@@ -389,7 +397,7 @@ def main() -> None:
         log_lines.append(line)
 
     log("=== B2_S2: Segment Ablation — Entry / Steady / Entry_Steady ===")
-    log("WARNING: PROVISIONAL — idx_start contamination unresolved ([B1], 2026-06-23). Run per explicit user instruction.")
+    log("NOTE: idx_start 오염 이슈는 2026-06-23 사용자 지시로 폐기(retired) — 정상 결과로 취급.")
     log(f"Sensors: {mask_label(MASK)} (mask={MASK}), Models={MODELS}, Segments={SEGMENTS}, Seeds={SEEDS}")
 
     log("\nLoading data...")
@@ -409,10 +417,11 @@ def main() -> None:
     feature_cols = [f"f{k}" for k in range(input_dim)]
 
     results: dict[str, dict[str, dict]] = {m: {} for m in MODELS}
+    pred_rows: list[dict] = []
     t_total = time_mod.time()
 
     for segment in SEGMENTS:
-        log(f"\n=== Segment: {segment} (PROVISIONAL) ===")
+        log(f"\n=== Segment: {segment} ===")
         raw_cache, first_run = build_raw_cache(signal_df, proc_clean, seg_idx, segment)
         all_cases = build_delta_meta(raw_cache, first_run, proc_clean)
         feat_df   = cases_to_df(all_cases)
@@ -421,11 +430,14 @@ def main() -> None:
             t0 = time_mod.time()
             seeds_to_run = SEEDS if model_type in STOCHASTIC else [0]
             seed_rmses: list[float] = []
+            name = f"{model_type}::{segment}"
             for seed in seeds_to_run:
                 if model_type in ("FeatGRU", "FeatLSTM"):
-                    rmse = run_rnn_locv_seed(all_cases, input_dim, model_type, device, seed)
+                    rmse = run_rnn_locv_seed(all_cases, input_dim, model_type, device, seed,
+                                             collector=pred_rows, model_name=name)
                 else:
-                    rmse = run_tabular_locv(feat_df, feature_cols, model_type, seed)
+                    rmse = run_tabular_locv(feat_df, feature_cols, model_type, seed,
+                                            collector=pred_rows, model_name=name)
                 seed_rmses.append(rmse)
             mean_ = float(np.mean(seed_rmses))
             std_  = float(np.std(seed_rmses))
@@ -448,10 +460,16 @@ def main() -> None:
                 seed_rows.append({"model": m, "segment": s, "seed_idx": i, "rmse": v})
     pd.DataFrame(seed_rows).to_csv(out_dir / "metrics" / "seed_detail.csv", index=False)
 
+    # ── 산출물 정책(2026-06-23): raw 예측 저장 + case별 VB trajectory (model×segment) ──
+    pred_df = save_predictions(pred_rows, out_dir / "metrics")
+    plot_case_trajectories(pred_df, out_dir / "figures",
+                           title="B2_S2: Segment Ablation (Entry/Steady/Entry_Steady) — VB Trajectory")
+    log(f"Saved predictions.csv ({len(pred_df)} rows) + vb_trajectories.{{png,svg}}")
+
     plot_results(results, out_dir / "figures")
 
     # ── Summary ───────────────────────────────────────────────────────────────
-    log("\n=== SUMMARY (PROVISIONAL — idx_start contamination unresolved) ===")
+    log("\n=== SUMMARY (Entry / Steady / Entry_Steady) ===")
     log(f"{'Model':<14} {'Full(ref)':>10} {'Excl_exit(ref)':>15} {'Entry':>10} {'Steady':>10} {'Entry_Steady':>14}")
     log("-" * 78)
     for m in MODELS:
@@ -471,7 +489,7 @@ def main() -> None:
     summary = {
         "experiment": "B2_S2_segment_ablation_remaining",
         "provisional": True,
-        "provisional_reason": "idx_start contamination unresolved, see [B1] 2026-06-23",
+        "idx_start_issue": "retired 2026-06-23 (user dismissed after viz_segment_index verification)",
         "mask": MASK, "sensor_subset": mask_label(MASK),
         "models": MODELS, "segments": SEGMENTS, "seeds": SEEDS,
         "results": results,
