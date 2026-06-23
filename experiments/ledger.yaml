@@ -110,12 +110,17 @@ experiments:
     title: "Ablation: Segment"
     thread: run-sequence
     dataset: NASA
-    status: to-run
+    status: active   # S1 완료(부분). S2(Entry/Steady)는 idx_start 오염으로 보류
     scripts:
       - scripts/run_B2_S1_segment_ablation.py
       - scripts/run_B2_S2_segment_ablation_remaining.py
+    best: "S1(2026-06-23, 4센서/MSE): Full이 전 모델 best, Exclude_exit는 개선 없음(FeatLSTM Full 0.0959 vs Excl 0.0977). exit 구간 제외 무이득"
     note: >
-      Segment를 독립변수로 변동(나머지 A는 고정). idx_start 정상 경계 기준 재실행.
+      Segment를 독립변수로 변동(나머지 A 고정, 센서 4종/MSE/19-dim). S1=Full vs
+      Exclude_exit(idx_start 무관, 안전) 완료 → exit 제외 무이득, Full 최선. 6-way
+      sanity 일치(FeatLSTM/Full 0.095934). ⚠️ S2(Entry/Steady/Entry_Steady)는 idx_start
+      오염 미해결로 **보류** — idx_start 정상화 후 실행해야 핵심 질문(Entry/Steady 유효성) 완결.
+      exec(S1): experiments/executions/B2/S1/2026-06-23_173526_*
     legacy_results:
       - result: "Entry_Steady/Steady/Steady_v2 RMSE(0.083903, 0.086679, 0.118339 등)"
         bucket: discarded

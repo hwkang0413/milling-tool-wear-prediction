@@ -8,9 +8,8 @@ idx_start(steady 경계) 오염 이슈([B1], 2026-06-23 미해결)로 이번 실
   Full         : [0, signal_length)            — 경계 의존 없음
   Exclude-exit : [0, idx_exit_start)            — idx_exit_start만 의존 (idx_start 무관, 안전)
 
-피처: Delta+Meta (All sensors, mask=63, 27-dim) — 2026-06-22 사용자 지시: 센서 subset(AC+vT+vS)
-대신 전체 6센서를 4종 모델(FeatGRU 포함)에 동일 적용해 sensor selection을 segment 비교의
-confound에서 제외한다.
+피처: Delta+Meta (고정센서 AC+vT+vS+aS, mask=45, 19-dim, Control Variable A3) — 전 모델 동일
+적용해 sensor selection을 segment 비교의 confound에서 제외. loss=MSE(A8).
 평가: LOCV 15 cases, observed-VB-only RMSE.
   - 확률적 모델(FeatGRU/FeatLSTM/RandomForest): 5-seed mean±std
   - 결정론적 모델(XGBoost): 1회 실행
@@ -43,6 +42,8 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+from _artifacts import collect, save_predictions, plot_case_trajectories  # noqa: E402
+
 # ─── Constants ────────────────────────────────────────────────────────────────
 CASE_SCOPE    = [1, 2, 3, 4, 5, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]
 SENSORS       = ["smcAC", "smcDC", "vib_table", "vib_spindle", "AE_table", "AE_spindle"]
@@ -57,7 +58,7 @@ META_FEATURES = ["DOC", "feed", "material"]
 SEEDS         = [0, 1, 2, 3, 4]
 THRESH        = 1e6
 N_SENSORS     = len(SENSORS)
-MASK          = 63   # All sensors: smcAC+smcDC+vib_table+vib_spindle+AE_table+AE_spindle (2026-06-22 user directive)
+MASK          = 45   # AC+vT+vS+aS (Control Variable A3: smcDC·AE_table 제외 → 4센서, 19-dim). segment 비교의 sensor confound 고정
 SEGMENTS      = ["Full", "Exclude_exit"]   # Entry/Steady/Entry+Steady deferred (idx_start contamination)
 MODELS        = ["FeatGRU", "FeatLSTM", "XGBoost", "RandomForest"]
 STOCHASTIC    = {"FeatGRU", "FeatLSTM", "RandomForest"}   # 5-seed; XGBoost = 1-run
@@ -286,6 +287,7 @@ def fit_predict_rnn(
 
 def run_rnn_locv_seed(
     all_cases: dict[int, dict], input_dim: int, cell_type: str, device: torch.device, seed: int,
+    collector=None, model_name: str = "GRU",
 ) -> float:
     rmses: list[float] = []
     for tc in CASE_SCOPE:
@@ -296,6 +298,8 @@ def run_rnn_locv_seed(
             warnings.simplefilter("ignore")
             preds = fit_predict_rnn(train, {tc: all_cases[tc]}, input_dim, cell_type, device, seed)
         runs = all_cases[tc]["runs"]
+        if collector is not None:
+            collect(collector, model_name, seed, tc, runs, all_cases[tc]["vb"], preds[tc], NON_OBSERVED_RUNS)
         obs  = np.array([(tc, int(r)) not in NON_OBSERVED_RUNS for r in runs])
         y_pred = preds[tc][obs]
         y_true = all_cases[tc]["vb"][obs]
@@ -306,10 +310,11 @@ def run_rnn_locv_seed(
 
 
 # ─── Tabular models (XGBoost / RandomForest) ─────────────────────────────────
-def run_tabular_locv(feat_df: pd.DataFrame, feature_cols: list[str], model_type: str, seed: int) -> float:
+def run_tabular_locv(feat_df: pd.DataFrame, feature_cols: list[str], model_type: str, seed: int,
+                     collector=None, model_name: str = "ML") -> float:
     rmses: list[float] = []
     for tc in CASE_SCOPE:
-        test_df  = feat_df[feat_df["case_id"] == tc]
+        test_df  = feat_df[feat_df["case_id"] == tc].sort_values("run")
         train_df = feat_df[feat_df["case_id"] != tc]
         if test_df.empty or train_df.empty:
             continue
@@ -321,6 +326,9 @@ def run_tabular_locv(feat_df: pd.DataFrame, feature_cols: list[str], model_type:
             warnings.simplefilter("ignore")
             model.fit(train_df[feature_cols], train_df["VB"])
             y_pred = model.predict(test_df[feature_cols])
+        if collector is not None:
+            collect(collector, model_name, seed, tc, test_df["run"].to_numpy(int),
+                    test_df["VB"].to_numpy(float), y_pred, NON_OBSERVED_RUNS)
         obs = test_df.apply(
             lambda r: (int(r["case_id"]), int(r["run"])) not in NON_OBSERVED_RUNS, axis=1
         ).to_numpy()
@@ -389,6 +397,7 @@ def main() -> None:
     feature_cols = [f"f{k}" for k in range(input_dim)]   # cases_to_df dumps delta+meta generically as f0..f{input_dim-1}
 
     results: dict[str, dict[str, dict]] = {m: {} for m in MODELS}
+    pred_rows: list[dict] = []
     t_total = time_mod.time()
 
     for segment in SEGMENTS:
@@ -401,11 +410,14 @@ def main() -> None:
             t0 = time_mod.time()
             seeds_to_run = SEEDS if model_type in STOCHASTIC else [0]
             seed_rmses: list[float] = []
+            name = f"{model_type}::{segment}"
             for seed in seeds_to_run:
                 if model_type in ("FeatGRU", "FeatLSTM"):
-                    rmse = run_rnn_locv_seed(all_cases, input_dim, model_type, device, seed)
+                    rmse = run_rnn_locv_seed(all_cases, input_dim, model_type, device, seed,
+                                             collector=pred_rows, model_name=name)
                 else:
-                    rmse = run_tabular_locv(feat_df, feature_cols, model_type, seed)
+                    rmse = run_tabular_locv(feat_df, feature_cols, model_type, seed,
+                                            collector=pred_rows, model_name=name)
                 seed_rmses.append(rmse)
             mean_ = float(np.mean(seed_rmses))
             std_  = float(np.std(seed_rmses))
@@ -427,6 +439,12 @@ def main() -> None:
             for i, v in enumerate(r["seed_rmses"]):
                 seed_rows.append({"model": m, "segment": s, "seed_idx": i, "rmse": v})
     pd.DataFrame(seed_rows).to_csv(out_dir / "metrics" / "seed_detail.csv", index=False)
+
+    # ── 산출물 정책(2026-06-23): raw 예측 저장 + case별 VB trajectory (model×segment) ──
+    pred_df = save_predictions(pred_rows, out_dir / "metrics")
+    plot_case_trajectories(pred_df, out_dir / "figures",
+                           title="B2_S1: Segment Ablation — Case-wise VB Trajectory")
+    log(f"Saved predictions.csv ({len(pred_df)} rows) + vb_trajectories.{{png,svg}}")
 
     plot_results(results, out_dir / "figures")
 
