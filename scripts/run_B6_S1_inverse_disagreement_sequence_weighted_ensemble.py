@@ -454,7 +454,7 @@ BASE_COLS = {m: f"{m}_pred" for m in ALL_MODELS}
 def observed_rmse(df: pd.DataFrame, pred_col: str) -> float:
     """Macro RMSE = mean over cases of per-case observed RMSE."""
     rmses = []
-    for c, g in df[df["observed"]].groupby("case"):
+    for _, g in df[df["observed"]].groupby("case"):
         if len(g) == 0:
             continue
         rmses.append(float(np.sqrt(mean_squared_error(g["y_true"], g[pred_col]))))

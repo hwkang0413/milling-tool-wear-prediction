@@ -169,7 +169,12 @@ experiments:
       FeatGRU 0.103496는 B1_S1/B4/E1과 정확히 일치(5-way sanity OK). 적응 게이팅 E2는
       E0 mean 대비 근소 우위(-0.0009)이나 static E1에 못 미침 — 게이팅 이득은 미미.
       산출물: per-run predictions.csv(base5+E0~E3) + case별 trajectory_id_swe.
-      exec: experiments/executions/B5/S1/2026-06-23_150438_*
+      exec(S1): experiments/executions/B5/S1/2026-06-23_150438_*
+      S2(gating meta-learner, run_B5_S2_gating_meta_learner.py): 학습형 게이트(run별
+      softmax 가중). meta 0.094747 — best single(FeatLSTM 0.0959)은 이기나 E0 mean
+      0.0926·static E1 0.0909엔 못 미침(분산↑). 학습 게이팅도 단순결합 못 넘음(중립).
+      가중치 per-VB 기록(predictions.csv w_* + weight_stacked_area). 평균가중 FeatLSTM
+      0.30/XGB 0.30/SVR 0.20/GRU 0.12/RF 0.07. exec(S2): .../B5/S2/2026-06-23_162246_*
     legacy_results:
       - result: "E0 평균 0.096644 (게이팅 E2/E3 무이득, 구 3센서·ε-RMSE)"
         bucket: superseded
