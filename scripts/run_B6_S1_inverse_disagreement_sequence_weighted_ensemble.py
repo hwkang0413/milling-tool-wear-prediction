@@ -29,15 +29,13 @@ Leakage 방지(핵심): q_low/q_high는 test case 예측이 아니라 **train OO
   E2  ID-SWE (Mean-Other)  : y_other = mean(XGB,RF,SVR)
   E3  ID-SWE (Median-Other): y_other = median(XGB,RF,SVR)
 
-Base 모델 구성:
-  FeatGRU/FeatLSTM : all sensors(mask=63) Delta+Meta, dim=27 (I1_S2 표준 config)
-  XGBoost          : AC+vS      (B5_S1 own-best)
-  RandomForest     : AC+vT+aS   (B5_S1 own-best)
-  SVR              : AC+vS+aS   (B5_S1 own-best)
+Base 모델 구성 (Control Variable A3 준수, 2026-06-23):
+  FeatGRU/FeatLSTM/XGBoost/RandomForest/SVR : 전부 AC+vT+vS+aS (mask=45), Delta+Meta, dim=19
+  (own-best subset 폐지 — 고정 센서 정책)
 
-평가: LOCV 15 cases, observed-VB-only RMSE, 5-seed(mean±std). loss=epsilon-RMSE.
+평가: LOCV 15 cases, observed-VB-only RMSE, 5-seed(mean±std). loss=MSE(A8).
 
-Output: experiments/executions/B6/S1/{timestamp}_id_swe/
+Output: experiments/executions/B5/S1/{timestamp}_id_swe/  (Notion B5 = slug idswe-ensemble)
 """
 from __future__ import annotations
 
@@ -80,12 +78,13 @@ META_FEATURES = ["DOC", "feed", "material"]
 SEEDS         = [0, 1, 2, 3, 4]
 THRESH        = 1e6
 N_SENSORS     = len(SENSORS)
-MASK_ALL      = 63   # all 6 sensors for sequence models
+MASK_ALL      = 45   # AC+vT+vS+aS (Control Variable A3: 4센서, 19-dim) — seq·ML 공통
 
 SEQ_MODELS    = ["FeatGRU", "FeatLSTM"]
 ML_MODELS     = ["XGBoost", "RandomForest", "SVR"]
 ALL_MODELS    = SEQ_MODELS + ML_MODELS
-ML_OWN_BEST   = {"XGBoost": "AC+vS", "RandomForest": "AC+vT+aS", "SVR": "AC+vS+aS"}
+# 고정 센서 정책(A3, 2026-06-22): own-best subset 폐지 → 전 base 모델 AC+vT+vS+aS 통일
+ML_OWN_BEST   = {"XGBoost": "AC+vT+vS+aS", "RandomForest": "AC+vT+vS+aS", "SVR": "AC+vT+vS+aS"}
 
 # ID-SWE gate hyper-parameters
 W_MAX     = 0.75   # disagreement 낮을 때 sequence model 비중
@@ -309,8 +308,8 @@ def fit_predict_seq(train_cases, test_cases, input_dim, cell_type, device, seed)
     for _ in range(RNN_CFG["epochs"]):
         optimizer.zero_grad()
         pred = model(x_train, lengths)
-        # epsilon-stabilized RMSE loss
-        loss = torch.sqrt(((pred[mask_tr] - y_train[mask_tr]) ** 2).mean() + RMSE_EPS)
+        # 손실 정책(2026-06-23): MSE 고정
+        loss = ((pred[mask_tr] - y_train[mask_tr]) ** 2).mean()
         loss.backward()
         nn.utils.clip_grad_norm_(model.parameters(), RNN_CFG["grad_clip"])
         optimizer.step()
@@ -471,7 +470,8 @@ def phase_of(g: pd.DataFrame) -> np.ndarray:
 # ─── Main ─────────────────────────────────────────────────────────────────────
 def main() -> None:
     ts = datetime.now().strftime("%Y-%m-%d_%H%M%S")
-    out_dir = ROOT / "experiments" / "executions" / "B6" / "S1" / f"{ts}_id_swe"
+    # Notion B5 (slug=idswe-ensemble). 파일명 prefix는 구 B6이나 execution은 B5로 분리
+    out_dir = ROOT / "experiments" / "executions" / "B5" / "S1" / f"{ts}_id_swe"
     for sub in ["metrics", "figures", "logs"]:
         (out_dir / sub).mkdir(parents=True, exist_ok=True)
 

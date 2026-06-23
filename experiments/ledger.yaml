@@ -158,15 +158,22 @@ experiments:
     title: "ID-SWE — Inverse-Disagreement Sequence-Weighted Ensemble"
     thread: run-sequence
     dataset: NASA
-    status: to-run
+    status: active
     aliases: [B6]
     scripts:
       - scripts/run_B6_S1_inverse_disagreement_sequence_weighted_ensemble.py
-    note: 구 B6 → 현 B5로 renumber(slug 불변). base 모델이 정책 준수로 바뀌면 재실행.
+    best: "E1 static-seq(0.7/0.3) 0.090861 best (E2 ID-SWE 0.091709 / E0 mean 0.092570 / E3 0.093366). 전 앙상블이 best single base FeatLSTM 0.095934를 능가 — 정책준수 4센서에서 앙상블 이득 확인"
+    note: >
+      2026-06-23 정책준수 재실행(구 B6→B5 renumber, slug 불변). 전 base 모델
+      AC+vT+vS+aS(mask=45)·MSE·19-dim 통일(own-best subset 폐지). base FeatLSTM 0.095934·
+      FeatGRU 0.103496는 B1_S1/B4/E1과 정확히 일치(5-way sanity OK). 적응 게이팅 E2는
+      E0 mean 대비 근소 우위(-0.0009)이나 static E1에 못 미침 — 게이팅 이득은 미미.
+      산출물: per-run predictions.csv(base5+E0~E3) + case별 trajectory_id_swe.
+      exec: experiments/executions/B5/S1/2026-06-23_150438_*
     legacy_results:
-      - result: "E0 평균 0.096644 (게이팅 E2/E3 무이득)"
+      - result: "E0 평균 0.096644 (게이팅 E2/E3 무이득, 구 3센서·ε-RMSE)"
         bucket: superseded
-        reason: "base가 비정책(3센서·ε-RMSE). 정책 준수 base로 재실행 필요"
+        reason: "비정책 base — 정책준수 재실행으로 대체됨"
 
   - id: feature-component-ablation
     notion_id: I1
