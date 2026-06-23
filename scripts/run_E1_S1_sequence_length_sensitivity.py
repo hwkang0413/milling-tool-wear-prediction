@@ -34,6 +34,8 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+from _artifacts import collect, save_predictions, plot_case_trajectories  # noqa: E402
+
 # ─── Constants ────────────────────────────────────────────────────────────────
 CASE_SCOPE    = [1, 2, 3, 4, 5, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]
 SENSORS       = ["smcAC", "smcDC", "vib_table", "vib_spindle", "AE_table", "AE_spindle"]
@@ -49,12 +51,13 @@ SEEDS         = [0, 1, 2, 3, 4]
 PCT           = 100
 THRESH        = 1e6
 N_SENSORS     = len(SENSORS)
-GRU_MASK      = 13    # AC+vT+vS
+GRU_MASK      = 45    # AC+vT+vS+aS (Control Variable A3: smcDC·AE_table 제외 → 4센서, 19-dim)
 
 # N=None means use all available runs
 N_CONDITIONS  = [1, 2, 3, 5, 10, None]   # None = all
 N_LABELS      = ["N=1", "N=2", "N=3", "N=5", "N=10", "N=all"]
 
+# 참고용 N=all 기준선(구 3센서, 2026-06-23 정책 전환 전). 본 실행은 N=all을 4센서로 새로 산출 — 절대 곡선이 실제 결과
 REF_ALL_MEAN  = 0.095122
 REF_ALL_STD   = 0.001554
 
@@ -252,6 +255,8 @@ def run_locv_seed(
     input_dim: int,
     device: torch.device,
     seed: int,
+    collector=None,
+    model_name: str = "GRU",
 ) -> tuple[float, dict[int,float]]:
     case_rmses: dict[int,float] = {}
     for tc in CASE_SCOPE:
@@ -262,6 +267,8 @@ def run_locv_seed(
             warnings.simplefilter("ignore")
             preds = fit_predict_gru(train, {tc: all_cases[tc]}, input_dim, device, seed)
         runs = all_cases[tc]["runs"]
+        if collector is not None:
+            collect(collector, model_name, seed, tc, runs, all_cases[tc]["vb"], preds[tc], NON_OBSERVED_RUNS)
         obs  = np.array([(tc, int(r)) not in NON_OBSERVED_RUNS for r in runs])
         y_pred = preds[tc][obs]
         y_true = all_cases[tc]["vb"][obs]
@@ -360,6 +367,7 @@ def main() -> None:
     log(f"Device: {device}, input_dim={input_dim}")
 
     results: dict[str, dict] = {}
+    pred_rows: list[dict] = []
     t_total = time_mod.time()
 
     for n_limit, n_label in zip(N_CONDITIONS, N_LABELS):
@@ -375,7 +383,8 @@ def main() -> None:
         t0 = time_mod.time()
 
         for seed in SEEDS:
-            mean_rmse, case_rmses = run_locv_seed(all_cases, input_dim, device, seed)
+            mean_rmse, case_rmses = run_locv_seed(all_cases, input_dim, device, seed,
+                                                  collector=pred_rows, model_name=n_label)
             seed_rmses.append(mean_rmse)
             for c, r in case_rmses.items():
                 case_matrix[c].append(r)
@@ -410,6 +419,12 @@ def main() -> None:
         for s, v in zip(SEEDS, r["seed_rmses"]):
             seed_rows.append({"n_label": lbl, "seed": s, "rmse": v})
     pd.DataFrame(seed_rows).to_csv(out_dir / "metrics" / "seed_detail.csv", index=False)
+
+    # ── 산출물 정책(2026-06-23): raw 예측 저장 + case별 VB trajectory (N 조건별) ──
+    pred_df = save_predictions(pred_rows, out_dir / "metrics")
+    plot_case_trajectories(pred_df, out_dir / "figures",
+                           title="E1_S1: Sequence Length Sensitivity — Case-wise VB Trajectory by N")
+    log(f"Saved predictions.csv ({len(pred_df)} rows) + vb_trajectories.{{png,svg}}")
 
     # ── Plot ──────────────────────────────────────────────────────────────────
     means = [results[lbl]["mean"] for lbl in N_LABELS]

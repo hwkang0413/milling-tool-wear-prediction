@@ -191,14 +191,20 @@ experiments:
     title: "Sequence Length Sensitivity — 이전 N run 이력 의존성"
     thread: run-sequence
     dataset: NASA
-    status: to-run
+    status: active
     aliases: [H21]
     scripts:
       - scripts/run_E1_S1_sequence_length_sensitivity.py
+    best: "이력 길수록 단조 개선: N=1 0.2778 → N=3 0.1871 → N=5 0.1594 → N=all 0.1035. 전체 이력이 압도적 best — run 이력 의존성 확인(B4와 일관)"
+    note: >
+      2026-06-23 정책준수 재실행(mask=45/4센서, MSE, 19-dim). N=all 0.103496은
+      B1_S1 FeatGRU·B4 ordered와 정확히 일치(3-way sanity OK). N=5~10 plateau 후
+      N=all에서 큰 도약. 산출물: N-조건별 per-run predictions.csv + case별 vb_trajectories.
+      exec: experiments/executions/E1/S1/2026-06-23_122740_*
     legacy_results:
-      - result: "(구 sequence length sweep 실행)"
+      - result: "(구 sequence length sweep 실행, 3센서)"
         bucket: superseded
-        reason: "구 정책 — 재실행 대상"
+        reason: "구 정책 — 정책준수 재실행으로 대체됨"
 
 # ============================================================================
 # B. Notion 폐기(휴지통) / 미등록 — 결과 보존 버킷. notion_id=null.
