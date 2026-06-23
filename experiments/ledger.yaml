@@ -174,16 +174,23 @@ experiments:
     title: "Ablation: Feature component"
     thread: run-sequence
     dataset: NASA
-    status: to-run
+    status: active
     aliases: [H20]
     scripts:
       - scripts/run_I1_S1_feature_component_ablation.py
       - scripts/run_I1_S2_feature_component_all_sensors_lstm.py
-    note: I class — A3~A7(센서/segment/차원/meta/입력길이) HPO 탐색 허용. A1·A2·A8·MSE 고정.
+    best: "Delta+Meta가 best (S1 GRU 3센서 0.09512). Delta가 핵심 성분, Raw 단독 최약(0.144). All-sensor(S2)는 focused subset보다 열위(0.11~0.14) → 센서선택 지지"
+    note: >
+      I class — A3~A7(센서/segment/차원/meta) 탐색 허용(A1·A2·A8·MSE 고정). 2026-06-23
+      재실행(loss MSE, 산출물 정책). S1=GRU AC+vT+vS(3센서) 6-feature-condition ablation:
+      Delta+Meta 0.09512 best(구 ref와 일치), Delta+Meta에 Raw 추가 시 악화 → 채택 정당화.
+      S2=All sensors(6) × GRU/LSTM: 전 조건이 3센서 S1보다 열위, Delta 성분이 지배적.
+      산출물: 조건별 per-run predictions.csv + case별 vb_trajectories.
+      exec: experiments/executions/I1/S1/2026-06-23_142935_*, .../S2/2026-06-23_143839_*
     legacy_results:
-      - result: "(구 feature component ablation 실행)"
+      - result: "(구 feature component ablation 실행, 구 정책)"
         bucket: superseded
-        reason: "구 정책 기반 — MSE+고정 통제변수 기준 재실행"
+        reason: "정책준수(MSE+산출물) 재실행으로 대체됨"
 
   - id: seq-length-sensitivity
     notion_id: E1

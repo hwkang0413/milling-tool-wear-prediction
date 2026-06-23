@@ -37,6 +37,8 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+from _artifacts import collect, save_predictions, plot_case_trajectories  # noqa: E402
+
 # ─── Constants ────────────────────────────────────────────────────────────────
 CASE_SCOPE    = [1, 2, 3, 4, 5, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]
 SENSORS       = ["smcAC", "smcDC", "vib_table", "vib_spindle", "AE_table", "AE_spindle"]
@@ -278,6 +280,8 @@ def run_locv_seed(
     input_dim: int,
     device: torch.device,
     seed: int,
+    collector=None,
+    model_name: str = "GRU",
 ) -> tuple[float, dict[int,float]]:
     case_rmses: dict[int,float] = {}
     for tc in CASE_SCOPE:
@@ -288,6 +292,8 @@ def run_locv_seed(
             warnings.simplefilter("ignore")
             preds = fit_predict_gru(train, {tc: all_cases[tc]}, input_dim, device, seed)
         runs = all_cases[tc]["runs"]
+        if collector is not None:
+            collect(collector, model_name, seed, tc, runs, all_cases[tc]["vb"], preds[tc], NON_OBSERVED_RUNS)
         obs  = np.array([(tc, int(r)) not in NON_OBSERVED_RUNS for r in runs])
         y_pred = preds[tc][obs]
         y_true = all_cases[tc]["vb"][obs]
@@ -370,6 +376,7 @@ def main() -> None:
     log(f"Device: {device}")
 
     results: dict[str, dict] = {}
+    pred_rows: list[dict] = []
     t_total = time_mod.time()
 
     for cond_name, use_raw, use_delta, use_meta in FEAT_CONDITIONS:
@@ -386,7 +393,8 @@ def main() -> None:
         t0 = time_mod.time()
 
         for seed in SEEDS:
-            mean_rmse, case_rmses = run_locv_seed(all_cases, input_dim, device, seed)
+            mean_rmse, case_rmses = run_locv_seed(all_cases, input_dim, device, seed,
+                                                  collector=pred_rows, model_name=cond_name)
             seed_rmses.append(mean_rmse)
             for c, r in case_rmses.items():
                 case_matrix[c].append(r)
@@ -426,6 +434,12 @@ def main() -> None:
         for i, (s, v) in enumerate(zip(SEEDS, r["seed_rmses"])):
             seed_rows.append({"condition": name, "seed": s, "rmse": v})
     pd.DataFrame(seed_rows).to_csv(out_dir / "metrics" / "seed_detail.csv", index=False)
+
+    # ── 산출물 정책(2026-06-23): raw 예측 저장 + case별 VB trajectory (조건별) ──
+    pred_df = save_predictions(pred_rows, out_dir / "metrics")
+    plot_case_trajectories(pred_df, out_dir / "figures",
+                           title="I1_S1: Feature Component Ablation — Case-wise VB Trajectory")
+    log(f"Saved predictions.csv ({len(pred_df)} rows) + vb_trajectories.{{png,svg}}")
 
     # ── Plot ──────────────────────────────────────────────────────────────────
     cond_names = [c[0] for c in FEAT_CONDITIONS]

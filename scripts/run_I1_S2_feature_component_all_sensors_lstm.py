@@ -40,6 +40,8 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+from _artifacts import collect, save_predictions, plot_case_trajectories  # noqa: E402
+
 # ─── Constants ────────────────────────────────────────────────────────────────
 CASE_SCOPE    = [1, 2, 3, 4, 5, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]
 SENSORS       = ["smcAC", "smcDC", "vib_table", "vib_spindle", "AE_table", "AE_spindle"]
@@ -282,6 +284,8 @@ def run_locv_seed(
     cell_type: str,
     device: torch.device,
     seed: int,
+    collector=None,
+    model_name: str = "GRU",
 ) -> tuple[float, dict[int,float]]:
     case_rmses: dict[int,float] = {}
     for tc in CASE_SCOPE:
@@ -292,6 +296,8 @@ def run_locv_seed(
             warnings.simplefilter("ignore")
             preds = fit_predict(train, {tc: all_cases[tc]}, input_dim, cell_type, device, seed)
         runs = all_cases[tc]["runs"]
+        if collector is not None:
+            collect(collector, model_name, seed, tc, runs, all_cases[tc]["vb"], preds[tc], NON_OBSERVED_RUNS)
         obs  = np.array([(tc, int(r)) not in NON_OBSERVED_RUNS for r in runs])
         y_pred = preds[tc][obs]
         y_true = all_cases[tc]["vb"][obs]
@@ -373,6 +379,7 @@ def main() -> None:
     log(f"Device: {device}")
 
     results: dict[str, dict[str, dict]] = {m: {} for m in MODELS}
+    pred_rows: list[dict] = []
     t_total = time_mod.time()
 
     for model_type in MODELS:
@@ -391,7 +398,8 @@ def main() -> None:
 
             for seed in SEEDS:
                 mean_rmse, case_rmses = run_locv_seed(
-                    all_cases, input_dim, model_type, device, seed)
+                    all_cases, input_dim, model_type, device, seed,
+                    collector=pred_rows, model_name=f"{model_type}_{cond_name}")
                 seed_rmses.append(mean_rmse)
                 for c, r in case_rmses.items():
                     case_matrix[c].append(r)
@@ -441,6 +449,12 @@ def main() -> None:
             for s, v in zip(SEEDS, r["seed_rmses"]):
                 seed_rows.append({"model": model_type, "condition": name, "seed": s, "rmse": v})
     pd.DataFrame(seed_rows).to_csv(out_dir / "metrics" / "seed_detail.csv", index=False)
+
+    # ── 산출물 정책(2026-06-23): raw 예측 저장 + case별 VB trajectory (모델×조건) ──
+    pred_df = save_predictions(pred_rows, out_dir / "metrics")
+    plot_case_trajectories(pred_df, out_dir / "figures",
+                           title="I1_S2: Feature Component Ablation (All sensors, GRU/LSTM) — VB Trajectory")
+    log(f"Saved predictions.csv ({len(pred_df)} rows) + vb_trajectories.{{png,svg}}")
 
     # ── Plot ──────────────────────────────────────────────────────────────────
     plot_results(results, out_dir / "figures")

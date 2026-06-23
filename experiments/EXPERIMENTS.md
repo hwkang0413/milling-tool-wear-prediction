@@ -44,18 +44,19 @@ id=고정 슬러그. 표시 제목은 생성기가 `notion_id: title`로 합성.
 | id | title | dataset | status | notion | aliases(구 id) | best | scripts |
 |---|---|---|---|---|---|---|---|
 | `feat-model-comparison` | Comparison: Feature-based Model | NASA | 🟢 active | [B1](https://app.notion.com/p/3873fe1c1eaf806f812bc129ef2f83d4) | — | FeatLSTM 0.095934 ±0.0014 (S1, 4센서·MSE 정책준수, 15-case LOCV). FeatGRU 0.103496 | `run_B1_S1_comparison_feature_based.py`<br>`run_B1_S2_comparison_excl_case1.py` |
+| `feature-component-ablation` | Ablation: Feature component | NASA | 🟢 active | [I1](https://app.notion.com/p/3803fe1c1eaf81f2b8cbdcda651b4a59) | H20 | Delta+Meta가 best (S1 GRU 3센서 0.09512). Delta가 핵심 성분, Raw 단독 최약(0.144). All-sensor(S2)는 focused subset보다 열위(0.11~0.14) → 센서선택 지지 | `run_I1_S1_feature_component_ablation.py`<br>`run_I1_S2_feature_component_all_sensors_lstm.py` |
 | `seq-length-sensitivity` | Sequence Length Sensitivity — 이전 N run 이력 의존성 | NASA | 🟢 active | [E1](https://app.notion.com/p/3803fe1c1eaf8143b732e9dba4a55a2a) | H21 | 이력 길수록 단조 개선: N=1 0.2778 → N=3 0.1871 → N=5 0.1594 → N=all 0.1035. 전체 이력이 압도적 best — run 이력 의존성 확인(B4와 일관) | `run_E1_S1_sequence_length_sensitivity.py` |
 | `shuffled-ablation` | Shuffled-Sequence Ablation — Run-sequence model이 순서를 쓰는가 | NASA | 🟢 active | [B4](https://app.notion.com/p/3803fe1c1eaf81ed993dc1f3d7b36926) | H19 | Δ RMSE +0.0269 (+26.0%): ordered 0.103496 → shuffled 0.130415 (>2σ) → GRU가 run 순서를 유의하게 사용 [핵심 가설 지지] | `run_B2_S1_shuffled_ablation.py` |
 
   - **feat-model-comparison**: 2026-06-23 정책준수 재실행(mask=45/AC+vT+vS+aS, MSE, 19-dim). S1=15-case 전체, S2=Case1 제외 14-case. S2에서 FeatLSTM 0.080916/FeatGRU 0.086954로 sequence가 급락(Δ≈−0.015) — Case1(non-monotone)이 sequence 모델 RMSE의 지배적 페널티임을 재확인([[case1-nonmonotone]]). ML 모델은 Case1 제외 시 소폭 악화. 산출물 정책(predictions.csv + case별 vb_trajectories) 포함 실행: exec: experiments/executions/B1/S1/2026-06-23_114012_*, .../S2/2026-06-23_115056_*
   - **shuffled-ablation**: 2026-06-23 정책준수 재실행(mask=45/4센서, MSE, 19-dim). ordered GRU 0.103496은 B1_S1 FeatGRU와 정확히 일치(sanity OK). 산출물: ordered/shuffled per-run predictions.csv + case별 vb_trajectories. exec dir를 B2/S1→B4/S1로 분리(실제 B2 충돌 방지). exec: experiments/executions/B4/S1/2026-06-23_121057_*
+  - **feature-component-ablation**: I class — A3~A7(센서/segment/차원/meta) 탐색 허용(A1·A2·A8·MSE 고정). 2026-06-23 재실행(loss MSE, 산출물 정책). S1=GRU AC+vT+vS(3센서) 6-feature-condition ablation: Delta+Meta 0.09512 best(구 ref와 일치), Delta+Meta에 Raw 추가 시 악화 → 채택 정당화. S2=All sensors(6) × GRU/LSTM: 전 조건이 3센서 S1보다 열위, Delta 성분이 지배적. 산출물: 조건별 per-run predictions.csv + case별 vb_trajectories. exec: experiments/executions/I1/S1/2026-06-23_142935_*, .../S2/2026-06-23_143839_*
   - **seq-length-sensitivity**: 2026-06-23 정책준수 재실행(mask=45/4센서, MSE, 19-dim). N=all 0.103496은 B1_S1 FeatGRU·B4 ordered와 정확히 일치(3-way sanity OK). N=5~10 plateau 후 N=all에서 큰 도약. 산출물: N-조건별 per-run predictions.csv + case별 vb_trajectories. exec: experiments/executions/E1/S1/2026-06-23_122740_*
 
 ## 🔵 To-run (Notion 현행 · 정의 확정 · 전 통제변수+MSE 재실행 대상)
 
 | id | title | dataset | status | notion | aliases(구 id) | best | scripts |
 |---|---|---|---|---|---|---|---|
-| `feature-component-ablation` | Ablation: Feature component | NASA | 🔵 to-run | [I1](https://app.notion.com/p/3803fe1c1eaf81f2b8cbdcda651b4a59) | H20 | — | `run_I1_S1_feature_component_ablation.py`<br>`run_I1_S2_feature_component_all_sensors_lstm.py` |
 | `idswe-ensemble` | ID-SWE — Inverse-Disagreement Sequence-Weighted Ensemble | NASA | 🔵 to-run | [B5](https://app.notion.com/p/3873fe1c1eaf81d9a8c1fb39916f6acc) | B6 | — | `run_B6_S1_inverse_disagreement_sequence_weighted_ensemble.py` |
 | `model-x-entrysteady` | Model x (Entry+Steady) | NASA | 🔵 to-run | [B3](https://app.notion.com/p/3873fe1c1eaf80ef88ffcbea37ae130c) | — | — | — |
 | `segment-ablation` | Ablation: Segment | NASA | 🔵 to-run | [B2](https://app.notion.com/p/3873fe1c1eaf8093b276eff86cc2a5a7) | — | — | `run_B2_S1_segment_ablation.py`<br>`run_B2_S2_segment_ablation_remaining.py` |
@@ -63,7 +64,6 @@ id=고정 슬러그. 표시 제목은 생성기가 `notion_id: title`로 합성.
   - **segment-ablation**: Segment를 독립변수로 변동(나머지 A는 고정). idx_start 정상 경계 기준 재실행.
   - **model-x-entrysteady**: Entry+Steady 입력에 10개 모델 전부 신규 실행(기존 결과 없음).
   - **idswe-ensemble**: 구 B6 → 현 B5로 renumber(slug 불변). base 모델이 정책 준수로 바뀌면 재실행.
-  - **feature-component-ablation**: I class — A3~A7(센서/segment/차원/meta/입력길이) HPO 탐색 허용. A1·A2·A8·MSE 고정.
 
 ## 🟠 Superseded
 
@@ -110,7 +110,7 @@ id=고정 슬러그. 표시 제목은 생성기가 `notion_id: title`로 합성.
 | `case1-nonmonotone` | — | 🟠 superseded | GRU 0.2426 / XGB 0.0784 (비율 3.10) — non-monotone 궤적 | 분석 결과(참고용 보존) |
 | `case12-delta-bias` | — | 🟠 superseded | GRU 0.1687 / XGB 0.1580 (비율 1.07) — 피처 파이프라인 결함 | 분석 결과(참고용 보존) |
 | `feat-model-comparison` | B1 | 🟠 superseded | FeatLSTM 0.092217 / FeatGRU 0.095122 | AC+vT+vS 3센서(A3 미준수)·15-dim(A5). 정책준수 재실행으로 대체됨 |
-| `feature-component-ablation` | I1 | 🟠 superseded | (구 feature component ablation 실행) | 구 정책 기반 — MSE+고정 통제변수 기준 재실행 |
+| `feature-component-ablation` | I1 | 🟠 superseded | (구 feature component ablation 실행, 구 정책) | 정책준수(MSE+산출물) 재실행으로 대체됨 |
 | `fixed-sensor-eval` | — | 🟠 superseded | FeatLSTM 0.097576 / FeatGRU 0.1052 / XGB 0.1145 / SVR 0.1179 / RF 0.1234 / Ridge 0.1385 | ε-RMSE loss — MSE 재실행 필요. exec: experiments/executions/B7/S1/2026-06-22_204447_* |
 | `idswe-ensemble` | B5 | 🟠 superseded | E0 평균 0.096644 (게이팅 E2/E3 무이득) | base가 비정책(3센서·ε-RMSE). 정책 준수 base로 재실행 필요 |
 | `phm-delta-feature` | — | 🟠 superseded | FeatLSTM delta 20.23 µm / FeatGRU raw+delta 20.39 (sequence가 RF 역전) | PHM 후속 — 보류 |
@@ -126,10 +126,10 @@ id=고정 슬러그. 표시 제목은 생성기가 `notion_id: title`로 합성.
 |---|---|---|---|
 | `feat-model-comparison` | B1 | active | `scripts/run_B1_S1_comparison_feature_based.py` |
 | `feat-model-comparison` | B1 | active | `scripts/run_B1_S2_comparison_excl_case1.py` |
+| `feature-component-ablation` | I1 | active | `scripts/run_I1_S1_feature_component_ablation.py` |
+| `feature-component-ablation` | I1 | active | `scripts/run_I1_S2_feature_component_all_sensors_lstm.py` |
 | `seq-length-sensitivity` | E1 | active | `scripts/run_E1_S1_sequence_length_sensitivity.py` |
 | `shuffled-ablation` | B4 | active | `scripts/run_B2_S1_shuffled_ablation.py` |
-| `feature-component-ablation` | I1 | to-run | `scripts/run_I1_S1_feature_component_ablation.py` |
-| `feature-component-ablation` | I1 | to-run | `scripts/run_I1_S2_feature_component_all_sensors_lstm.py` |
 | `idswe-ensemble` | B5 | to-run | `scripts/run_B6_S1_inverse_disagreement_sequence_weighted_ensemble.py` |
 | `model-x-entrysteady` | B3 | to-run | `—` |
 | `segment-ablation` | B2 | to-run | `scripts/run_B2_S1_segment_ablation.py` |
