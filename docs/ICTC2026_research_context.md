@@ -2,7 +2,12 @@
 
 ICTC 2026 논문 작업의 Notion 마스터 페이지와 하위 페이지 맥락을 repo에 고정한 문서.
 어느 디바이스에서 clone해도 연구 배경/가설/도메인 지식을 Notion 접근 없이 파악할 수 있게 한다.
-(스냅샷 기준일: 2026-06-22. Notion이 최신 원본이며, 본 문서는 요약·맥락 보존용.)
+(스냅샷 기준일: 2026-06-23. Notion이 최신 원본이며, 본 문서는 요약·맥락 보존용.)
+
+> 📒 **실험 ID ↔ 스크립트 ↔ Notion 매핑의 단일 출처는 이제 `experiments/ledger.yaml`**
+> (생성 리포트 `experiments/EXPERIMENTS.md`, `python scripts/gen_experiment_report.py`).
+> 본 문서의 §3 confound-free 표와 §6 매핑표는 **작성 시점의 구 스냅샷**이며,
+> 최신 번호·제목·상태는 **§7 또는 ledger**를 따른다. (2026-06-23 실험 관리 체계 정비)
 
 ## 0. 페이지 맵
 
@@ -76,6 +81,10 @@ ICTC 2026 논문 작업의 Notion 마스터 페이지와 하위 페이지 맥락
 - **Model** DB: 모델 정의/설정 카탈로그, Run-sequence Modeling과 관계형 연결.
 
 ### 3단계 confound-free 검증 구조 (2026-06-22 사용자 재구성)
+
+> ⚠️ **번호 갱신됨 (2026-06-23)**: 아래 표의 단계↔번호 배정은 구 스냅샷이다.
+> 라이브 Notion 실제 번호는 **B1=Comparison: Feature-based Model, B2=Ablation: Segment,
+> B3=Model x (Entry+Steady)** (1·3단계가 표와 반대). 최신 상태는 §7/ledger 참조.
 
 Segment-aware 입력 선택과 Run-sequence Modeling을 독립적인 두 기여 요인으로 분리 입증하기 위해 **B1/B2/B3을 새로 정의**(Outline → Method Overview에도 동일 구조 기록):
 
@@ -170,6 +179,11 @@ Notion 실험 DB의 PHM2010 라인은 본 repo에서 재현 가능:
 - `scripts/run_B1_S2_phm2010_flute_augment.py` — flute-label 증강(궤적 2→6). 위와 동일하게 파일명 번호는 옛 [B1](현 [E7]) 기준.
 - `scripts/run_E5_S1_phm2010_delta_feature.py` — [E5] Delta feature 비대칭 해소(sequence가 RF 역전).
 ### Notion 실험 ID ↔ repo 스크립트 매핑 (활성 Run-sequence Modeling DB)
+
+> ⚠️ **이 표(2026-06-17 rename 기준)는 구 상태로 superseded됨.** 라이브 Notion은
+> 그 뒤로 재편되었다(예: 옛 [B2] Shuffled→현 **B4**, 옛 PHM2010 [B1]→현 ledger **E5**).
+> 최신·정확한 매핑은 **`experiments/ledger.yaml` / `experiments/EXPERIMENTS.md`(§7)** 를 사용하라.
+
 스크립트 접두사는 Notion의 B/I/E Class·번호와 1:1 정합. (구 H17~H22 → B/I/E rename 완료, 2026-06-17)
 
 | Notion ID | Dataset | 제목 | repo 스크립트 |
@@ -189,3 +203,47 @@ Notion 실험 DB의 PHM2010 라인은 본 repo에서 재현 가능:
 > H1~H16은 구 "segment-aware" 시대 스크립트로 Notion **Archive**(Scenario/Task DB)에 대응 → rename 대상 아님, 현 이름 유지.
 
 NASA 라인(B/I/E·H 시리즈)은 `datasets/nasa/raw_signal.csv`(gitignored)가 필요. 자세한 데이터 가용성은 `README.md` 참조.
+
+---
+
+## 7. 실험 관리 체계 정비 (2026-06-23)
+
+§3·§6의 번호 표류·문서 비대화 문제를 해소하기 위해 실험 관리 체계를 재정립했다.
+(연구 방식상 A 아이디어→B 아이디어 피벗이 잦아 Notion 번호가 계속 바뀌고 문서가 늘어남.)
+
+### 7.1 단일 출처 = `experiments/ledger.yaml`
+- **개념 단위 실험 원장**(append-only). 프레임워크 자동 로그 `experiments/index.csv`(execution 단위)와 구분.
+- `scripts/gen_experiment_report.py` 가 ledger → `experiments/EXPERIMENTS.md` 생성(`--check`로 드리프트 검사). validator가 중복 id·미정의 thread·깨진 참조·**존재하지 않는 스크립트**·**제목정책 위반**을 빌드 타임에 차단.
+- **불변 규칙**: `id`는 영구 불변(renumber/재사용/삭제 금지). 은퇴는 `status`(active/planned/superseded/discarded/archived)로. Notion 번호 변경 시 `notion_id`/`notion_url`만 갱신, 옛 번호는 `aliases`. 서사 위치는 `thread`. **피벗 시 번호를 다시 매기지 말고 thread status만 바꾼다.**
+
+### 7.2 제목 정책 (확정)
+- 정식 제목 = **`"<Class[B|I|E]><#>: <Subject>"`** (예: `B1: Comparison: Feature-based Model`).
+- 최상위 실험 = Class+번호 1개. 제목에 `S#` 금지.
+- 같은 Subject 내 갈래는 `S<#>`를 쓰되 **해당 Subject 페이지 내부에서만** 사용(별도 최상위 항목 금지).
+- 적용: 라이브 Notion 11개 항목 제목을 이 형식으로 일괄 리네임(`[B1] …`→`B1: …`, `B6_S1: …`→`B6: …`) 완료.
+
+### 7.3 데이터셋별 Class 정책
+- NASA 알고리즘 개발이 **현재 연구 초점** → B/I/E를 NASA가 사용.
+- PHM2010은 **후속 연구**(thread `phm2010-followup`) → 전부 **E class**. NASA E-extension(E1~E4)과 충돌 회피해 E5부터. 현재 Notion Experiment DB 미등록(ledger-only).
+
+### 7.4 라이브 Notion Experiment DB 현재 상태 (제목 정책 적용 후)
+| id | 제목(Subject) | dataset | 상태 |
+|---|---|---|---|
+| B1 | Comparison: Feature-based Model | NASA | active |
+| B2 | Ablation: Segment | NASA | active |
+| B3 | Model x (Entry+Steady) | NASA | planned (10모델 신규 실행 필요) |
+| B4 | Shuffled-Sequence Ablation — Run-sequence model이 순서를 쓰는가 | NASA | active |
+| B5 | Sensor Subset Search per Model | NASA | active |
+| B6 | ID-SWE — Inverse-Disagreement Sequence-Weighted Ensemble | NASA | active |
+| I1 | Ablation: Feature component | NASA | active |
+| E1 | Sequence Length Sensitivity — 이전 N run 이력 의존성 | NASA | active |
+| E2 | Hidden State 분석 — GRU 내부 표현 vs VB trajectory | NASA | planned (코드 미존재) |
+| E3 | Case 1 Non-Monotone VB — limitation 처리 방안 | NASA | active |
+| E4 | Case 12 Delta Baseline 편이 — 보정 방안 결정 | NASA | active |
+
+### 7.5 ledger-only (Notion Experiment DB 미등록)
+- **B7** 고정 센서(AC+vT+vS+aS) 개별 모델 평가 (NASA, active) — 차후 등록 대상.
+- **I5** 표현학습 PoC (FiLM + Rank-N-Contrast) (NASA, active) — Idea 페이지 소재.
+- **E5** PHM2010 Feature-GRU LOCV baseline / **E6** PHM2010 Delta-feature 비대칭 해소 (PHM2010, active).
+- **I3/I4** Entry_Steady (discarded — `idx_start` 오염, 인용·재사용 금지).
+- **prefix-fixed**(H12~H16) / **cai2020** (discarded — §3 "배제된 접근" 참조).
