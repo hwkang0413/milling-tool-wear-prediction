@@ -37,6 +37,18 @@ meta:
     NASA 알고리즘 개발이 현재 연구 초점 → B/I/E class를 NASA가 사용.
     PHM2010은 후속 연구 → 전부 E class. NASA E-extension은 현재 E1~E4까지,
     PHM2010은 충돌을 피해 E5 이후를 사용한다.
+  control_variable_policy: |
+    공정 비교를 위한 통제 변수(전 모델 동일): A1 평가프로토콜(LOCV-15·observed-VB-only·
+    NON_OBSERVED/EXCLUDED), A2 데이터·라벨(보간VB·run1제거), A3 센서(AC+vT+vS+aS),
+    A4 segment(cutting_segment_index.csv), A5 feature차원(Delta+Meta 19), A6 meta{DOC,feed,material},
+    A7 입력길이(Full), A8 지표(RMSE)·시드(확률5/결정1).
+    - B class: A1~A8 전부 반드시 준수(입력측 고정, 동일조건 비교 라인).
+    - I class: HPO 탐색 위해 A3·A4·A5·A6·A7 변동 허용(A1·A2·A8은 고정).
+    - E class: 미규정(추후).
+  loss_policy: |
+    DL 손실함수는 MSE로 고정(2026-06-23). 구 ε-안정화 RMSE 방침(2026-06-22) 폐기.
+    ε-RMSE로 산출된 기존 결과(B7 공식 best 0.097576 포함)는 MSE 재실행 대상.
+    상세·준수현황: docs/ICTC2026_methods_and_results.md §13.
   title_policy: |
     실험 제목은 반드시 다음 형식을 취한다 (2026-06-23 확정):
       "<Class[B|I|E]><#>: <Subject>"   예) "B1: Comparison: Feature-based Model"
@@ -79,7 +91,7 @@ experiments:
     scripts:
       - scripts/run_B1_S1_comparison_feature_based.py
       - scripts/run_B1_S2_comparison_excl_case1.py
-    best: "FeatLSTM 0.092217 (NASA 공식 best, 구 comprehensive baseline 수치)"
+    best: "FeatLSTM 0.092217 — 단 AC+vT+vS 3센서(15-dim)라 고정 센서 정책 미준수 → 공식 best 아님([[B7]] 참조)"
     note: >
       confound-free 모델 비교(Feature-based GRU/LSTM/MLP/Ridge/RF/XGBoost/SVR).
       라이브 Notion에서 B1 = Comparison. (research_context §3 단계 표기와 B3과
@@ -165,6 +177,7 @@ experiments:
     notion_id: null
     scripts:
       - scripts/run_B7_S1_fixed_sensor_individual.py
+    best: "FeatLSTM 0.097576 ±0.0021 (5-seed) — NASA 공식 best(정책준수 4센서 AC+vT+vS+aS, 19-dim). 6모델: FeatGRU 0.1052 / XGB 0.1145 / SVR 0.1179 / RF 0.1234 / Ridge 0.1385"
     note: >
       고정 센서 정책(smcDC·AE_table 제외) 기준 6모델 개별 LOCV RMSE.
       ⚠️ 라이브 Notion Experiment DB에 아직 미등록 — 차후 B7로 등록 대상.

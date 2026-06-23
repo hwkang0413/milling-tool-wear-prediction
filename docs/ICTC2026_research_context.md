@@ -114,8 +114,10 @@ Segment-aware 입력 선택과 Run-sequence Modeling을 독립적인 두 기여 
 ### Performance Objective (현재 best)
 | 데이터셋 | 목표 (LOCV RMSE) | 달성 | Best |
 |---|---|---|---|
-| NASA Ames | ≤ 0.080 mm | No | FeatLSTM 0.092217 |
+| NASA Ames | ≤ 0.080 mm | No | FeatLSTM 0.097576 (정책준수 4센서 AC+vT+vS+aS, B7) |
 | PHM2010 | ≤ 10 µm | No | FeatLSTM 22.04 (raw feature 기준) |
+
+> ⚠️ **공식 best 기준 변경(2026-06-23)**: 구 best 0.092217은 **AC+vT+vS 3센서**(AE 미사용)로 고정 센서 정책(AC+vT+vS+aS) 미준수 → 강등. 정책 준수 best는 FeatLSTM **0.097576**(B7, AE_spindle 추가가 오히려 성능 하락). 상세는 `ICTC2026_methods_and_results.md` §0/§2.
 
 > 단, E5_S1(Delta feature)에서 PHM2010 sequence 모델이 RF를 역전 (FeatLSTM delta 20.23 / FeatGRU raw+delta 20.39µm) — 본 repo 실험 라인 참조.
 
@@ -130,14 +132,14 @@ Segment-aware 입력 선택과 Run-sequence Modeling을 독립적인 두 기여 
 | **B6_S1** | **ID-SWE (E0 평균 앙상블)** | **0.096644** | GRU+LSTM+XGB+RF+SVR, 5종 평균 |
 | B6_S1 | ID-SWE E2/E3 (disagreement 적응 가중) | 0.096961 / 0.097612 | **E0와 동률 — 게이팅 무이득** |
 
-> **B6_S1 결론 (네거티브/중립)**: disagreement 기반 적응 게이팅(E2/E3)이 단순 평균(E0) 대비 개선 없음. 원인 = 이 구성의 sequence base(GRU 0.116/LSTM 0.118)가 ML(XGB/SVR 0.109)보다 약한데 게이트 가중 `w∈[0.40,0.75]`이 sequence를 항상 우대해 약한 그룹을 과신. 단, E3(median-other)는 late-phase·Case 1/12/13에서 소폭 우위로 "후반 과상승 억제" 방향성은 일부 확인. 5종 평균 앙상블 자체는 모든 단일 base 및 B5_S2(0.1032)를 능가하나 튜닝 단일 best(FeatLSTM 0.0922)에는 못 미침. 스크립트: `scripts/run_B6_S1_inverse_disagreement_sequence_weighted_ensemble.py`.
+> **B6_S1 결론 (네거티브/중립)**: disagreement 기반 적응 게이팅(E2/E3)이 단순 평균(E0) 대비 개선 없음. 원인 = 이 구성의 sequence base(GRU 0.116/LSTM 0.118)가 ML(XGB/SVR 0.109)보다 약한데 게이트 가중 `w∈[0.40,0.75]`이 sequence를 항상 우대해 약한 그룹을 과신. 단, E3(median-other)는 late-phase·Case 1/12/13에서 소폭 우위로 "후반 과상승 억제" 방향성은 일부 확인. 5종 평균 앙상블 자체는 모든 단일 base 및 B5_S2(0.1032)를 능가하고 정책준수 단일 best(0.0976)도 근소 앞서나, 비정책 3센서 튜닝 best(FeatLSTM 0.0922)에는 못 미침(base 센서 구성 상이로 직접비교 주의). 스크립트: `scripts/run_B6_S1_inverse_disagreement_sequence_weighted_ensemble.py`.
 
 ### 비교 대상에서 배제된 접근 (2026-06-22 결정)
 
 수치상 더 낮은 RMSE를 보였더라도 아래 두 가지는 메인 leaderboard/논문 비교에서 배제한다:
 
 - **Prefix 비율 고정값 (H12~H16, 예: GRU prefix=80% → 0.081977)**: sweep 결과 인접 비율(70%→0.098, 90%→0.093)과 단절된 단일 지점이며, 고정 상수가 다른 공정조건·신호 길이에 일반화된다는 보장이 없어 실제 배포 환경에 부적합. Segment-aware(entry/steady/exit 식별) 대안도 현재 구현(I3/I4)에서는 동등 비교가 끝나지 않은 상태.
-- **Cai2020 hybrid LSTM (RMSE 0.0626, 1-seed)**: 이전 run의 **실측(ground-truth) VB**를 test 시에도 입력 feature로 사용하는 구조 — 실제 배포 시점에는 알 수 없는 값을 안다고 가정하는 비현실적 설정이므로 배제. 이 모델 제외 후 NASA 공식 best는 FeatLSTM 0.092217로 유지된다. (원 기록처였던 Notion 구-[B3] 페이지는 2026-06-22 번호 재배치 중 삭제됨 — §3 "데이터 보존 경고" 참고)
+- **Cai2020 hybrid LSTM (RMSE 0.0626, 1-seed)**: 이전 run의 **실측(ground-truth) VB**를 test 시에도 입력 feature로 사용하는 구조 — 실제 배포 시점에는 알 수 없는 값을 안다고 가정하는 비현실적 설정이므로 배제. 이 모델 제외 + 고정 센서 정책(AC+vT+vS+aS) 적용 후 NASA 공식 best는 FeatLSTM 0.097576(B7)이다(구 0.092217은 3센서 비정책). (원 기록처였던 Notion 구-[B3] 페이지는 2026-06-22 번호 재배치 중 삭제됨 — §3 "데이터 보존 경고" 참고)
 
 ---
 

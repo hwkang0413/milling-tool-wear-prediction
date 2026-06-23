@@ -51,12 +51,12 @@
 
 | id | title | dataset | status | notion | aliases(구 id) | best | scripts |
 |---|---|---|---|---|---|---|---|
-| `B1` | Comparison: Feature-based Model | NASA | 🟢 active | [B1](https://app.notion.com/p/3873fe1c1eaf806f812bc129ef2f83d4) | — | FeatLSTM 0.092217 (NASA 공식 best, 구 comprehensive baseline 수치) | `run_B1_S1_comparison_feature_based.py`<br>`run_B1_S2_comparison_excl_case1.py` |
+| `B1` | Comparison: Feature-based Model | NASA | 🟢 active | [B1](https://app.notion.com/p/3873fe1c1eaf806f812bc129ef2f83d4) | — | FeatLSTM 0.092217 — 단 AC+vT+vS 3센서(15-dim)라 고정 센서 정책 미준수 → 공식 best 아님([[B7]] 참조) | `run_B1_S1_comparison_feature_based.py`<br>`run_B1_S2_comparison_excl_case1.py` |
 | `B2` | Ablation: Segment | NASA | 🟢 active | [B2](https://app.notion.com/p/3873fe1c1eaf8093b276eff86cc2a5a7) | — | — | `run_B2_S1_segment_ablation.py`<br>`run_B2_S2_segment_ablation_remaining.py` |
 | `B4` | Shuffled-Sequence Ablation — Run-sequence model이 순서를 쓰는가 | NASA | 🟢 active | [B4](https://app.notion.com/p/3803fe1c1eaf81ed993dc1f3d7b36926) | H19 | — | `run_B2_S1_shuffled_ablation.py` |
 | `B5` | Sensor Subset Search per Model | NASA | 🟢 active | [B5](https://app.notion.com/p/3873fe1c1eaf81e795bae0ea1d32491e) | — | B5_S2 4-ML 단순평균 0.103189 | `run_B5_S1_sensor_subset_search_ml.py`<br>`run_B5_S2_ml_ensemble_average.py`<br>`run_B5_S3_stacking_meta_gru.py` |
 | `B6` | ID-SWE — Inverse-Disagreement Sequence-Weighted Ensemble | NASA | 🟢 active | [B6](https://app.notion.com/p/3873fe1c1eaf81d9a8c1fb39916f6acc) | — | B6_S1 E0 평균 0.096644 (게이팅 E2/E3은 무이득 — 중립 결과) | `run_B6_S1_inverse_disagreement_sequence_weighted_ensemble.py` |
-| `B7` | 고정 센서(AC+vT+vS+aS) 개별 모델 평가 | NASA | 🟢 active | — | — | — | `run_B7_S1_fixed_sensor_individual.py` |
+| `B7` | 고정 센서(AC+vT+vS+aS) 개별 모델 평가 | NASA | 🟢 active | — | — | FeatLSTM 0.097576 ±0.0021 (5-seed) — NASA 공식 best(정책준수 4센서 AC+vT+vS+aS, 19-dim). 6모델: FeatGRU 0.1052 / XGB 0.1145 / SVR 0.1179 / RF 0.1234 / Ridge 0.1385 | `run_B7_S1_fixed_sensor_individual.py` |
 | `E1` | Sequence Length Sensitivity — 이전 N run 이력 의존성 | NASA | 🟢 active | [E1](https://app.notion.com/p/3803fe1c1eaf8143b732e9dba4a55a2a) | H21 | — | `run_E1_S1_sequence_length_sensitivity.py` |
 | `E3` | Case 1 Non-Monotone VB — limitation 처리 방안 | NASA | 🟢 active | [E3](https://app.notion.com/p/3803fe1c1eaf8194b5bfd222697ea776) | H7 | — | `run_H7_S1_case1_case12_difficulty_analysis.py` |
 | `E4` | Case 12 Delta Baseline 편이 — 보정 방안 결정 | NASA | 🟢 active | [E4](https://app.notion.com/p/3803fe1c1eaf81628a8ee2a23e62106e) | H7 | — | `run_H7_S1_case1_case12_difficulty_analysis.py` |
