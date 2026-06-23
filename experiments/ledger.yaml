@@ -204,6 +204,26 @@ experiments:
         bucket: superseded
         reason: "정책준수(MSE+산출물) 재실행으로 대체됨"
 
+  - id: delta-representation-ablation
+    notion_id: I2
+    notion_url: https://app.notion.com/p/3883fe1c1eaf81cf9d49cbd8743ee1d8
+    title: "Delta Representation Ablation"
+    thread: run-sequence
+    dataset: NASA
+    status: active
+    scripts:
+      - scripts/run_I2_S1_delta_representation_ablation.py
+    best: "개선 없음(중립): baseline FeatLSTM 0.0959 유지. rel/robust는 aggregate 악화. 단 Case 12(E4)는 sequence에서 급개선(FeatLSTM 0.155→rel 0.082)"
+    note: >
+      I class(신규, 2026-06-23) — delta 정의 2×2 ablation(#1 rel, #2 robust=초기 2-run median).
+      모델 FeatGRU/LSTM(5-seed)+XGBoost(1-seed), 4센서/MSE/19-dim 고정.
+      결과(negative/진단): rel·robust 모두 aggregate RMSE 악화(0.091 벽 못 넘음). 그러나
+      E4 가설 확인 — robust/rel delta가 Case 12 baseline 편이를 sequence에서 극적 개선
+      (FeatLSTM Case12 0.155→0.082, FeatGRU 0.160→0.110). 정상 case는 손해 → net 악화.
+      전역 delta 재정의는 무딘 도구; case-adaptive(병적 case만 robust-ref) 후속 여지.
+      XGBoost는 절대 delta가 더 적합(rel에서 Case12 0.083→0.232 악화).
+      exec: experiments/executions/I2/S1/2026-06-23_171620_*
+
   - id: seq-length-sensitivity
     notion_id: E1
     notion_url: https://app.notion.com/p/3803fe1c1eaf8143b732e9dba4a55a2a

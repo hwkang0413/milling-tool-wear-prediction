@@ -36,6 +36,7 @@ id=고정 슬러그. 표시 제목은 생성기가 `notion_id: title`로 합성.
 | `B5: ID-SWE — Inverse-Disagreement Sequence-Weighted Ensemble` | `idswe-ensemble` | [B5](https://app.notion.com/p/3873fe1c1eaf81d9a8c1fb39916f6acc) |
 | `E1: Sequence Length Sensitivity — 이전 N run 이력 의존성` | `seq-length-sensitivity` | [E1](https://app.notion.com/p/3803fe1c1eaf8143b732e9dba4a55a2a) |
 | `I1: Ablation: Feature component` | `feature-component-ablation` | [I1](https://app.notion.com/p/3803fe1c1eaf81f2b8cbdcda651b4a59) |
+| `I2: Delta Representation Ablation` | `delta-representation-ablation` | [I2](https://app.notion.com/p/3883fe1c1eaf81cf9d49cbd8743ee1d8) |
 
 > ✅ 라이브 Notion 제목은 정책 형식(`X: Subject`)으로 정렬됨. ledger `id`는 Notion 번호와 분리된 고정 슬러그라 renumber에 불변. 이후 항목도 이 형식 유지.
 
@@ -43,6 +44,7 @@ id=고정 슬러그. 표시 제목은 생성기가 `notion_id: title`로 합성.
 
 | id | title | dataset | status | notion | aliases(구 id) | best | scripts |
 |---|---|---|---|---|---|---|---|
+| `delta-representation-ablation` | Delta Representation Ablation | NASA | 🟢 active | [I2](https://app.notion.com/p/3883fe1c1eaf81cf9d49cbd8743ee1d8) | — | 개선 없음(중립): baseline FeatLSTM 0.0959 유지. rel/robust는 aggregate 악화. 단 Case 12(E4)는 sequence에서 급개선(FeatLSTM 0.155→rel 0.082) | `run_I2_S1_delta_representation_ablation.py` |
 | `feat-model-comparison` | Comparison: Feature-based Model | NASA | 🟢 active | [B1](https://app.notion.com/p/3873fe1c1eaf806f812bc129ef2f83d4) | — | FeatLSTM 0.095934 ±0.0014 (S1, 4센서·MSE 정책준수, 15-case LOCV). FeatGRU 0.103496 | `run_B1_S1_comparison_feature_based.py`<br>`run_B1_S2_comparison_excl_case1.py` |
 | `feature-component-ablation` | Ablation: Feature component | NASA | 🟢 active | [I1](https://app.notion.com/p/3803fe1c1eaf81f2b8cbdcda651b4a59) | H20 | Delta+Meta가 best (S1 GRU 3센서 0.09512). Delta가 핵심 성분, Raw 단독 최약(0.144). All-sensor(S2)는 focused subset보다 열위(0.11~0.14) → 센서선택 지지 | `run_I1_S1_feature_component_ablation.py`<br>`run_I1_S2_feature_component_all_sensors_lstm.py` |
 | `idswe-ensemble` | ID-SWE — Inverse-Disagreement Sequence-Weighted Ensemble | NASA | 🟢 active | [B5](https://app.notion.com/p/3873fe1c1eaf81d9a8c1fb39916f6acc) | B6 | E1 static-seq(0.7/0.3) 0.090861 best (E2 ID-SWE 0.091709 / E0 mean 0.092570 / E3 0.093366). 전 앙상블이 best single base FeatLSTM 0.095934를 능가 — 정책준수 4센서에서 앙상블 이득 확인 | `run_B6_S1_inverse_disagreement_sequence_weighted_ensemble.py` |
@@ -53,6 +55,7 @@ id=고정 슬러그. 표시 제목은 생성기가 `notion_id: title`로 합성.
   - **shuffled-ablation**: 2026-06-23 정책준수 재실행(mask=45/4센서, MSE, 19-dim). ordered GRU 0.103496은 B1_S1 FeatGRU와 정확히 일치(sanity OK). 산출물: ordered/shuffled per-run predictions.csv + case별 vb_trajectories. exec dir를 B2/S1→B4/S1로 분리(실제 B2 충돌 방지). exec: experiments/executions/B4/S1/2026-06-23_121057_*
   - **idswe-ensemble**: 2026-06-23 정책준수 재실행(구 B6→B5 renumber, slug 불변). 전 base 모델 AC+vT+vS+aS(mask=45)·MSE·19-dim 통일(own-best subset 폐지). base FeatLSTM 0.095934· FeatGRU 0.103496는 B1_S1/B4/E1과 정확히 일치(5-way sanity OK). 적응 게이팅 E2는 E0 mean 대비 근소 우위(-0.0009)이나 static E1에 못 미침 — 게이팅 이득은 미미. 산출물: per-run predictions.csv(base5+E0~E3) + case별 trajectory_id_swe. exec(S1): experiments/executions/B5/S1/2026-06-23_150438_* S2(gating meta-learner, run_B5_S2_gating_meta_learner.py): 학습형 게이트(run별 softmax 가중). meta 0.094747 — best single(FeatLSTM 0.0959)은 이기나 E0 mean 0.0926·static E1 0.0909엔 못 미침(분산↑). 학습 게이팅도 단순결합 못 넘음(중립). 가중치 per-VB 기록(predictions.csv w_* + weight_stacked_area). 평균가중 FeatLSTM 0.30/XGB 0.30/SVR 0.20/GRU 0.12/RF 0.07. exec(S2): .../B5/S2/2026-06-23_162246_*
   - **feature-component-ablation**: I class — A3~A7(센서/segment/차원/meta) 탐색 허용(A1·A2·A8·MSE 고정). 2026-06-23 재실행(loss MSE, 산출물 정책). S1=GRU AC+vT+vS(3센서) 6-feature-condition ablation: Delta+Meta 0.09512 best(구 ref와 일치), Delta+Meta에 Raw 추가 시 악화 → 채택 정당화. S2=All sensors(6) × GRU/LSTM: 전 조건이 3센서 S1보다 열위, Delta 성분이 지배적. 산출물: 조건별 per-run predictions.csv + case별 vb_trajectories. exec: experiments/executions/I1/S1/2026-06-23_142935_*, .../S2/2026-06-23_143839_*
+  - **delta-representation-ablation**: I class(신규, 2026-06-23) — delta 정의 2×2 ablation(#1 rel, #2 robust=초기 2-run median). 모델 FeatGRU/LSTM(5-seed)+XGBoost(1-seed), 4센서/MSE/19-dim 고정. 결과(negative/진단): rel·robust 모두 aggregate RMSE 악화(0.091 벽 못 넘음). 그러나 E4 가설 확인 — robust/rel delta가 Case 12 baseline 편이를 sequence에서 극적 개선 (FeatLSTM Case12 0.155→0.082, FeatGRU 0.160→0.110). 정상 case는 손해 → net 악화. 전역 delta 재정의는 무딘 도구; case-adaptive(병적 case만 robust-ref) 후속 여지. XGBoost는 절대 delta가 더 적합(rel에서 Case12 0.083→0.232 악화). exec: experiments/executions/I2/S1/2026-06-23_171620_*
   - **seq-length-sensitivity**: 2026-06-23 정책준수 재실행(mask=45/4센서, MSE, 19-dim). N=all 0.103496은 B1_S1 FeatGRU·B4 ordered와 정확히 일치(3-way sanity OK). N=5~10 plateau 후 N=all에서 큰 도약. 산출물: N-조건별 per-run predictions.csv + case별 vb_trajectories. exec: experiments/executions/E1/S1/2026-06-23_122740_*
 
 ## 🔵 To-run (Notion 현행 · 정의 확정 · 전 통제변수+MSE 재실행 대상)
@@ -124,6 +127,7 @@ id=고정 슬러그. 표시 제목은 생성기가 `notion_id: title`로 합성.
 
 | id | notion | status | script |
 |---|---|---|---|
+| `delta-representation-ablation` | I2 | active | `scripts/run_I2_S1_delta_representation_ablation.py` |
 | `feat-model-comparison` | B1 | active | `scripts/run_B1_S1_comparison_feature_based.py` |
 | `feat-model-comparison` | B1 | active | `scripts/run_B1_S2_comparison_excl_case1.py` |
 | `feature-component-ablation` | I1 | active | `scripts/run_I1_S1_feature_component_ablation.py` |
