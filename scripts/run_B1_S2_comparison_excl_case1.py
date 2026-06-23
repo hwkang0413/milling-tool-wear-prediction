@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """B1_S2: Comparison: Feature-based Model — Case 1 제외 버전
 
-[B1_S1]과 완전히 동일한 설정(All sensors mask=63, Delta+Meta, Full, observed-VB)
-이되, CASE_SCOPE에서 Case 1(유일한 non-monotone VB case, H7_S1에서 규명)을 제외해
-14-case LOCV로 재실행. Case 1이 모델 순위에 미치는 영향을 분리해서 본다.
+[B1_S1]과 완전히 동일한 설정(Control Variable 준수: 고정센서 AC+vT+vS+aS mask=45,
+Delta+Meta 19-dim, Full, MSE, observed-VB)이되, CASE_SCOPE에서 Case 1(유일한
+non-monotone VB case, H7_S1에서 규명)을 제외해 14-case LOCV로 재실행.
+Case 1이 모델 순위에 미치는 영향을 분리해서 본다.
 
 이번 실행은 case별 RMSE도 함께 저장해 향후 "Case X 제외" 재분석을 재실행 없이
 할 수 있게 한다.
@@ -37,6 +38,8 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+from _artifacts import collect, save_predictions, plot_case_trajectories  # noqa: E402
+
 # ─── Constants ────────────────────────────────────────────────────────────────
 CASE_SCOPE_FULL = [1, 2, 3, 4, 5, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]
 CASE_SCOPE      = [c for c in CASE_SCOPE_FULL if c != 1]   # Case 1 제외 (14 cases)
@@ -52,14 +55,15 @@ META_FEATURES = ["DOC", "feed", "material"]
 SEEDS         = [0, 1, 2, 3, 4]
 THRESH        = 1e6
 N_SENSORS     = len(SENSORS)
-MASK          = 63   # All sensors
+MASK          = 45   # AC+vT+vS+aS (Control Variable A3: smcDC·AE_table 제외 → 4센서, 19-dim)
 MODELS        = ["CarryForward", "Ridge", "RandomForest", "XGBoost", "SVR", "FeatureMLP", "FeatGRU", "FeatLSTM"]
 STOCHASTIC    = {"RandomForest", "FeatureMLP", "FeatGRU", "FeatLSTM"}
 
+# B1_S1 (4센서 AC+vT+vS+aS, MSE, Full, 15-case) 2026-06-23 정책준수 재실행 결과
 REF_B1_S1_WITH_CASE1 = {
-    "CarryForward": 0.096361, "Ridge": 0.147571, "RandomForest": 0.135995,
-    "XGBoost": 0.113095, "SVR": 0.118862, "FeatureMLP": 0.128668,
-    "FeatGRU": 0.114839, "FeatLSTM": 0.117919,
+    "CarryForward": 0.096361, "Ridge": 0.138453, "RandomForest": 0.122419,
+    "XGBoost": 0.114232, "SVR": 0.117887, "FeatureMLP": 0.126352,
+    "FeatGRU": 0.103496, "FeatLSTM": 0.095934,
 }
 
 RNN_CFG = dict(
@@ -189,7 +193,7 @@ def cases_to_df(cases: dict[int, dict]) -> pd.DataFrame:
 
 
 # ─── Carry-forward ────────────────────────────────────────────────────────────
-def run_carry_forward(proc_clean: pd.DataFrame) -> tuple[float, dict[int,float]]:
+def run_carry_forward(proc_clean: pd.DataFrame, collector=None) -> tuple[float, dict[int,float]]:
     case_rmses: dict[int,float] = {}
     for tc in CASE_SCOPE:
         df = proc_clean[proc_clean["case"] == tc].sort_values("run")
@@ -198,6 +202,8 @@ def run_carry_forward(proc_clean: pd.DataFrame) -> tuple[float, dict[int,float]]
         vb_true = df["VB"].to_numpy(float)
         runs    = df["run"].to_numpy(int)
         vb_pred = np.concatenate([[0.0], vb_true[:-1]])
+        if collector is not None:
+            collect(collector, "CarryForward", 0, tc, runs, vb_true, vb_pred, NON_OBSERVED_RUNS)
         obs = obs_mask(tc, runs)
         if obs.sum() == 0:
             continue
@@ -207,7 +213,7 @@ def run_carry_forward(proc_clean: pd.DataFrame) -> tuple[float, dict[int,float]]
 
 
 # ─── Tabular models ───────────────────────────────────────────────────────────
-def run_tabular_locv(feat_df, feature_cols, model_type, seed) -> tuple[float, dict[int,float]]:
+def run_tabular_locv(feat_df, feature_cols, model_type, seed, collector=None) -> tuple[float, dict[int,float]]:
     case_rmses: dict[int,float] = {}
     use_scaler = model_type in ("Ridge", "SVR")
     for tc in CASE_SCOPE:
@@ -241,6 +247,9 @@ def run_tabular_locv(feat_df, feature_cols, model_type, seed) -> tuple[float, di
         if use_scaler:
             y_pred = np.clip(y_pred, 0.0, None)
 
+        if collector is not None:
+            collect(collector, model_type, seed, tc, test_df["run"].to_numpy(int),
+                    test_df["VB"].to_numpy(float), y_pred, NON_OBSERVED_RUNS)
         obs = obs_mask(tc, test_df["run"].to_numpy(int))
         y_true = test_df["VB"].to_numpy(float)[obs]
         y_pred_obs = y_pred[obs]
@@ -265,7 +274,7 @@ class FeatMLP(nn.Module):
         return self.net(x).squeeze(-1)
 
 
-def run_mlp_locv(feat_df, feature_cols, device, seed) -> tuple[float, dict[int,float]]:
+def run_mlp_locv(feat_df, feature_cols, device, seed, collector=None) -> tuple[float, dict[int,float]]:
     input_dim = len(feature_cols)
     case_rmses: dict[int,float] = {}
     for tc in CASE_SCOPE:
@@ -297,6 +306,9 @@ def run_mlp_locv(feat_df, feature_cols, device, seed) -> tuple[float, dict[int,f
         with torch.no_grad():
             y_pred = np.clip(model(torch.tensor(X_te).to(device)).cpu().numpy(), 0.0, None)
 
+        if collector is not None:
+            collect(collector, "FeatureMLP", seed, tc, test_df["run"].to_numpy(int),
+                    y_te, y_pred, NON_OBSERVED_RUNS)
         obs = obs_mask(tc, test_df["run"].to_numpy(int))
         if obs.sum() == 0:
             continue
@@ -373,7 +385,7 @@ def fit_predict_rnn(train_cases, test_cases, input_dim, cell_type, device, seed)
         }
 
 
-def run_rnn_locv_seed(all_cases, input_dim, cell_type, device, seed) -> tuple[float, dict[int,float]]:
+def run_rnn_locv_seed(all_cases, input_dim, cell_type, device, seed, collector=None) -> tuple[float, dict[int,float]]:
     case_rmses: dict[int,float] = {}
     for tc in CASE_SCOPE:
         if tc not in all_cases:
@@ -383,6 +395,8 @@ def run_rnn_locv_seed(all_cases, input_dim, cell_type, device, seed) -> tuple[fl
             warnings.simplefilter("ignore")
             preds = fit_predict_rnn(train, {tc: all_cases[tc]}, input_dim, cell_type, device, seed)
         runs = all_cases[tc]["runs"]
+        if collector is not None:
+            collect(collector, cell_type, seed, tc, runs, all_cases[tc]["vb"], preds[tc], NON_OBSERVED_RUNS)
         obs  = np.array([(tc, int(r)) not in NON_OBSERVED_RUNS for r in runs])
         y_pred = preds[tc][obs]
         y_true = all_cases[tc]["vb"][obs]
@@ -456,6 +470,7 @@ def main() -> None:
     feature_cols = [f"f{k}" for k in range(input_dim)]
 
     results: dict[str, dict] = {}
+    pred_rows: list[dict] = []
     t_total = time_mod.time()
 
     for model_type in MODELS:
@@ -465,13 +480,13 @@ def main() -> None:
         case_rmses_by_seed: list[dict[int,float]] = []
         for seed in seeds_to_run:
             if model_type == "CarryForward":
-                rmse, case_r = run_carry_forward(proc_clean)
+                rmse, case_r = run_carry_forward(proc_clean, collector=pred_rows)
             elif model_type in ("Ridge", "SVR", "XGBoost", "RandomForest"):
-                rmse, case_r = run_tabular_locv(feat_df, feature_cols, model_type, seed)
+                rmse, case_r = run_tabular_locv(feat_df, feature_cols, model_type, seed, collector=pred_rows)
             elif model_type == "FeatureMLP":
-                rmse, case_r = run_mlp_locv(feat_df, feature_cols, device, seed)
+                rmse, case_r = run_mlp_locv(feat_df, feature_cols, device, seed, collector=pred_rows)
             else:
-                rmse, case_r = run_rnn_locv_seed(all_cases, input_dim, model_type, device, seed)
+                rmse, case_r = run_rnn_locv_seed(all_cases, input_dim, model_type, device, seed, collector=pred_rows)
             seed_rmses.append(rmse)
             case_rmses_by_seed.append(case_r)
         mean_ = float(np.mean(seed_rmses))
@@ -503,6 +518,12 @@ def main() -> None:
     pd.DataFrame(case_rows).to_csv(out_dir / "metrics" / "case_level_rmse.csv", index=False)
 
     plot_results(results, out_dir / "figures")
+
+    # ── 산출물 정책(2026-06-23): raw 예측 저장 + case별 VB trajectory ──────────
+    pred_df = save_predictions(pred_rows, out_dir / "metrics")
+    plot_case_trajectories(pred_df, out_dir / "figures",
+                           title="B1_S2: Case-wise VB-prediction Trajectory (Case 1 excluded)")
+    log(f"Saved predictions.csv ({len(pred_df)} rows) + vb_trajectories.{{png,svg}}")
 
     # ── Summary ───────────────────────────────────────────────────────────────
     log("\n=== LEADERBOARD (Case 1 excluded, 14-case LOCV) ===")
