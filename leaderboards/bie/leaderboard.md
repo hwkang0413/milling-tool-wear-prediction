@@ -6,7 +6,7 @@
 
 | # | Class | Exp | Model | RMSE | R² | MAE | seeds |
 |---|---|---|---|---|---|---|---|
-| 1 🏆 | B | B5: ID-SWE — Inverse-Disagreement Sequence-Weighted Ensemble | `E1_static_seq` | 0.090741 ± 0.0000 | +0.632 | 0.074399 | 1 |
+| 1 🏆 | B | B5: ID-SWE — Inverse-Disagreement Sequence-Weighted Ensemble | `kl_1.0` | 0.088358 ± 0.0000 | +0.663 | 0.072295 | 1 |
 | 2 | I | I1: Ablation: Feature component | `Delta+Meta` | 0.095122 ± 0.0016 | +0.634 | 0.080454 | 5 |
 | 3 | B | B1: Comparison: Feature-based Model | `FeatLSTM` | 0.095934 ± 0.0014 | +0.496 | 0.080759 | 5 |
 | 4 | B | B2: Ablation: Segment | `FeatLSTM::Full` | 0.095934 ± 0.0014 | +0.496 | 0.080759 | 5 |

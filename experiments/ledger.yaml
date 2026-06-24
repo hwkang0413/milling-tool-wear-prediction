@@ -185,9 +185,9 @@ experiments:
     dataset: NASA
     status: active
     leaderboard:
-      predictions: experiments/executions/B5/S1/2026-06-23_150438_id_swe/metrics/predictions.csv
-      schema: b5wide
-      model: best
+      predictions: experiments/executions/B5/S5/2026-06-24_165347_gating_with_lstm_prior/metrics/predictions_kl_1.0.csv
+      schema: long
+      model: kl_1.0
     aliases: [B6]
     scripts:
       - scripts/run_B6_S1_inverse_disagreement_sequence_weighted_ensemble.py
@@ -195,7 +195,7 @@ experiments:
       - scripts/run_B5_S4_e1_weight_sensitivity.py
       - scripts/run_B5_precompute_base_cache.py
       - scripts/run_B5_S5_gating_with_lstm_prior.py
-    best: "E1 static-seq(0.7/0.3) 0.090861 best (E2 ID-SWE 0.091709 / E0 mean 0.092570 / E3 0.093366). 전 앙상블이 best single base FeatLSTM 0.095934를 능가 — 정책준수 4센서에서 앙상블 이득 확인"
+    best: "S5 kl_1.0(GatingNet+KL Prior) 0.088492±0.001 (5-seed mean) best — B5 신기록. E1 static-seq(0.7/0.3) 0.090741 대비 Δ=-0.0022. NASA 목표(≤0.080) 대비 gap=0.0085"
     note: >
       2026-06-23 정책준수 재실행(구 B6→B5 renumber, slug 불변). 전 base 모델
       AC+vT+vS+aS(mask=45)·MSE·19-dim 통일(own-best subset 폐지). base FeatLSTM 0.095934·
