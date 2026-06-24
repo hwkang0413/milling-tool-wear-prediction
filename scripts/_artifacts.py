@@ -20,6 +20,51 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
+from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
+
+
+def compute_metrics(y_true, y_pred) -> dict[str, float]:
+    """Per-group RMSE/R²/MAE (H-class 관례와 동일). 표본<2 또는 무분산이면 R²=NaN."""
+    y_true = np.asarray(y_true, dtype=float)
+    y_pred = np.asarray(y_pred, dtype=float)
+    rmse = float(np.sqrt(mean_squared_error(y_true, y_pred))) if len(y_true) else float("nan")
+    mae = float(mean_absolute_error(y_true, y_pred)) if len(y_true) else float("nan")
+    if len(y_true) >= 2 and np.var(y_true) > 0:
+        r2 = float(r2_score(y_true, y_pred))
+    else:
+        r2 = float("nan")  # R² undefined for a single point / zero-variance case
+    return {"rmse": rmse, "r2": r2, "mae": mae}
+
+
+def locv_metrics_from_predictions(df: pd.DataFrame) -> pd.DataFrame:
+    """predictions.csv → 모델별 LOCV-15 observed-VB {RMSE,R²,MAE} mean±std.
+
+    프로토콜(A1): observed-VB만, **per-case 지표 → case 평균**(seed별) → seed mean±std.
+    R²는 case별 NaN(표본<2)을 nanmean으로 제외. 모든 정책준수 실험에 공통 적용.
+    """
+    def _nanmean(vals):
+        vals = [v for v in vals if v == v]   # drop NaN without RuntimeWarning
+        return float(np.mean(vals)) if vals else float("nan")
+
+    obs = df[df["observed"]] if "observed" in df.columns else df
+    seed_rows = []
+    for (model, seed), g in obs.groupby(["model", "seed"]):
+        per_case = [compute_metrics(c["vb_true"], c["vb_pred"]) for _, c in g.groupby("case")]
+        seed_rows.append({
+            "model": model, "seed": seed,
+            "rmse": _nanmean([m["rmse"] for m in per_case]),
+            "r2": _nanmean([m["r2"] for m in per_case]),
+            "mae": _nanmean([m["mae"] for m in per_case]),
+        })
+    sd = pd.DataFrame(seed_rows)
+    std0 = lambda s: float(s.std(ddof=0))   # match scripts' np.std (population) convention
+    out = (sd.groupby("model")
+             .agg(rmse_mean=("rmse", "mean"), rmse_std=("rmse", std0),
+                  r2_mean=("r2", "mean"), r2_std=("r2", std0),
+                  mae_mean=("mae", "mean"), mae_std=("mae", std0),
+                  n_seed=("seed", "nunique"))
+             .reset_index())
+    return out
 
 
 def collect(rows, model, seed, case, runs, vb_true, vb_pred, non_observed):
@@ -44,7 +89,7 @@ def save_predictions(rows, out_dir):
     return df
 
 
-def plot_case_trajectories(df, out_dir, title="", models=None, ncol=4):
+def plot_case_trajectories(df, out_dir, title="", models=None, ncol=5):
     """case별 VB 실측 vs 예측(모델별 seed-평균) trajectory. 보간 run은 open/회색."""
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -75,11 +120,12 @@ def plot_case_trajectories(df, out_dir, title="", models=None, ncol=4):
     for j in range(len(cases), nrow * ncol):
         axes[j // ncol][j % ncol].axis("off")
     handles, labels = axes[0][0].get_legend_handles_labels()
-    fig.legend(handles, labels, loc="upper center",
+    # Legend at the bottom so it never collides with the suptitle at the top.
+    fig.legend(handles, labels, loc="lower center", bbox_to_anchor=(0.5, 0.0),
                ncol=min(len(labels), 6), fontsize=8, frameon=False)
     if title:
-        fig.suptitle(title, y=1.02, fontsize=12)
-    fig.tight_layout(rect=[0, 0, 1, 0.95])
+        fig.suptitle(title, y=0.99, fontsize=12)
+    fig.tight_layout(rect=[0, 0.04, 1, 0.96])
     fig.savefig(out_dir / "vb_trajectories.png", dpi=140, bbox_inches="tight")
     fig.savefig(out_dir / "vb_trajectories.svg", bbox_inches="tight")
     plt.close(fig)

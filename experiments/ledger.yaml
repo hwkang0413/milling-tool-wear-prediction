@@ -88,9 +88,14 @@ experiments:
     thread: run-sequence
     dataset: NASA
     status: active
+    leaderboard:
+      predictions: experiments/executions/B1/S1/2026-06-23_114012_comparison_feature_based/metrics/predictions.csv
+      schema: long
+      model: best
     scripts:
       - scripts/run_B1_S1_comparison_feature_based.py
       - scripts/run_B1_S2_comparison_excl_case1.py
+      - scripts/run_B1_S3_extended_models.py
     best: "FeatLSTM 0.095934 ±0.0014 (S1, 4센서·MSE 정책준수, 15-case LOCV). FeatGRU 0.103496"
     note: >
       2026-06-23 정책준수 재실행(mask=45/AC+vT+vS+aS, MSE, 19-dim). S1=15-case 전체,
@@ -99,6 +104,12 @@ experiments:
       재확인([[case1-nonmonotone]]). ML 모델은 Case1 제외 시 소폭 악화.
       산출물 정책(predictions.csv + case별 vb_trajectories) 포함 실행:
       exec: experiments/executions/B1/S1/2026-06-23_114012_*, .../S2/2026-06-23_115056_*
+      S3(2026-06-24): 모델 6종 추가 비교 — FeatTCN 0.112867, BNN(MC-dropout) 0.116720,
+      GPR 0.120632, ElasticNet 0.124436, Lasso 0.127565, PLSR 0.134729. **전부 anchor
+      FeatLSTM 0.0959/FeatGRU 0.1035 미달**(best 신규=FeatTCN, XGB 0.114 수준). 시사점:
+      ① 짧은 run-시퀀스에서 **recurrent(GRU/LSTM) > TCN** — FeatTCN은 run-independent ML
+      수준에 그쳐 순서 활용 미흡(B4 GRU 순서 의존성과 대비). ② 선형/PLS는 하위 → feature→VB
+      비선형성. ③ BNN은 R²0.648로 최고 적합도이나 RMSE는 중위. exec: B1/S3/2026-06-24_*.
     legacy_results:
       - result: "FeatLSTM 0.092217 / FeatGRU 0.095122"
         bucket: superseded
@@ -111,6 +122,10 @@ experiments:
     thread: run-sequence
     dataset: NASA
     status: active   # 완료 (S1+S2, 5-segment). idx_start 오염 이슈 폐기됨(2026-06-23)
+    leaderboard:
+      predictions: experiments/executions/B2/S1/2026-06-23_173526_segment_ablation/metrics/predictions.csv
+      schema: long
+      model: best
     scripts:
       - scripts/run_B2_S1_segment_ablation.py
       - scripts/run_B2_S2_segment_ablation_remaining.py
@@ -144,6 +159,10 @@ experiments:
     thread: run-sequence
     dataset: NASA
     status: active
+    leaderboard:
+      predictions: experiments/executions/B4/S1/2026-06-23_121057_shuffled_ablation/metrics/predictions.csv
+      schema: long
+      model: best
     aliases: [H19]
     scripts:
       - scripts/run_B2_S1_shuffled_ablation.py
@@ -165,9 +184,17 @@ experiments:
     thread: run-sequence
     dataset: NASA
     status: active
+    leaderboard:
+      predictions: experiments/executions/B5/S1/2026-06-23_150438_id_swe/metrics/predictions.csv
+      schema: b5wide
+      model: best
     aliases: [B6]
     scripts:
       - scripts/run_B6_S1_inverse_disagreement_sequence_weighted_ensemble.py
+      - scripts/run_B5_S2_gating_meta_learner.py
+      - scripts/run_B5_S4_e1_weight_sensitivity.py
+      - scripts/run_B5_precompute_base_cache.py
+      - scripts/run_B5_S5_gating_with_lstm_prior.py
     best: "E1 static-seq(0.7/0.3) 0.090861 best (E2 ID-SWE 0.091709 / E0 mean 0.092570 / E3 0.093366). 전 앙상블이 best single base FeatLSTM 0.095934를 능가 — 정책준수 4센서에서 앙상블 이득 확인"
     note: >
       2026-06-23 정책준수 재실행(구 B6→B5 renumber, slug 불변). 전 base 모델
@@ -181,6 +208,18 @@ experiments:
       0.0926·static E1 0.0909엔 못 미침(분산↑). 학습 게이팅도 단순결합 못 넘음(중립).
       가중치 per-VB 기록(predictions.csv w_* + weight_stacked_area). 평균가중 FeatLSTM
       0.30/XGB 0.30/SVR 0.20/GRU 0.12/RF 0.07. exec(S2): .../B5/S2/2026-06-23_162246_*
+      S4(E1 weight sensitivity, 2026-06-24, run_B5_S4_e1_weight_sensitivity.py): E1
+      w_seq 0.9→0.1 탐색(post-hoc, B5_S1 seed-avg predictions 재사용). best=w=0.6
+      RMSE 0.090124(Δ=-0.0006 vs 현재 0.7). w∈[0.5,0.7] flat plateau(차<0.001) —
+      sensitivity 낮음, 현재 0.7 유지 무방. seq 과다(w>0.7)가 더 위험. E2
+      id_swe(0.091620)는 best static(0.090124)보다 열위 — disagreement 신호 한계.
+      exec: .../B5/S4/2026-06-24_142823_*
+      S5(GatingNet+FeatLSTM KL prior, 2026-06-24, run_B5_S5_gating_with_lstm_prior.py):
+      Loss=MSE+λ_kl·KL(w‖prior), prior FeatLSTM=0.5. arm 4종(bias_init/kl_0.01/
+      kl_0.1/kl_1.0). best=kl_1.0 RMSE 0.088492±0.001(B5 신기록, Δ=-0.0022 vs
+      E1_static). bias_init은 S2보다 악화(학습 중 prior 이탈). λ↑→prior 근방 유지→
+      성능↑. base cache: .../B5/.cache/base_pred_cache.pkl(재사용 가능).
+      exec: .../B5/S5/2026-06-24_165347_*
     legacy_results:
       - result: "E0 평균 0.096644 (게이팅 E2/E3 무이득, 구 3센서·ε-RMSE)"
         bucket: superseded
@@ -193,6 +232,10 @@ experiments:
     thread: run-sequence
     dataset: NASA
     status: active
+    leaderboard:
+      predictions: experiments/executions/I1/S1/2026-06-23_142935_feature_component_ablation/metrics/predictions.csv
+      schema: long
+      model: best
     aliases: [H20]
     scripts:
       - scripts/run_I1_S1_feature_component_ablation.py
@@ -217,6 +260,10 @@ experiments:
     thread: run-sequence
     dataset: NASA
     status: active
+    leaderboard:
+      predictions: experiments/executions/I2/S1/2026-06-23_171620_delta_representation_ablation/metrics/predictions.csv
+      schema: long
+      model: best
     scripts:
       - scripts/run_I2_S1_delta_representation_ablation.py
     best: "개선 없음(중립): baseline FeatLSTM 0.0959 유지. rel/robust는 aggregate 악화. 단 Case 12(E4)는 sequence에서 급개선(FeatLSTM 0.155→rel 0.082)"
@@ -230,6 +277,66 @@ experiments:
       XGBoost는 절대 delta가 더 적합(rel에서 Case12 0.083→0.232 악화).
       exec: experiments/executions/I2/S1/2026-06-23_171620_*
 
+  - id: learned-repr-tcn-gru
+    notion_id: I3
+    notion_url: https://app.notion.com/p/3893fe1c1eaf81c3b0b2dac2af76d002
+    title: "Learned Representation: TCN-GRU"
+    thread: run-sequence
+    dataset: NASA
+    status: active
+    leaderboard:
+      predictions: experiments/executions/I3/S2/2026-06-24_100441_repr_gru_forecast_pretrain/metrics/predictions.csv
+      schema: long
+      model: best
+    renumber_note: >
+      2026-06-24 최초 I4로 등록했으나, 라이브 Notion I-class가 I1·I2뿐(I3 공석)이라
+      다음 빈 번호 I3로 정정. 고정 슬러그 id 불변, notion_id만 I4→I3. exec 폴더·스크립트도
+      I3로 리네임. 구 I3(seq_hpo)는 비정책 고아 → scripts/_legacy/로 격리(B2에 흡수됨).
+    scripts:
+      - scripts/run_I3_S1_repr_gru_tcn.py
+      - scripts/run_I3_S2_repr_gru_forecast_pretrain.py
+      - scripts/run_I3_S3_repr_gru_feat_distill.py
+      - scripts/run_I3_S4_repr_gru_run_progression.py
+      - scripts/run_I3_S5_repr_gru_run_rank.py
+      - scripts/run_I3_S6_repr_lstm_forecast_pretrain.py
+    best: >
+      ReprGRU_pretrained 0.099082±0.008 (R²0.62/MAE0.079, S2 forecast-pretrain) —
+      유일하게 FeatGRU 0.103496를 하회한 best. 지표는 LOCV-15 observed-VB,
+      per-case→case평균, 5-seed(RMSE/R²/MAE).
+      S1(from-scratch): ReprGRU 0.123211, ReprLSTM 0.125126, ReprGRU_pure 0.171701
+      (meta 제거 +0.049=수작업 meta 지배적).
+      사전학습 pretext 순위(pretrained arm): S2 forecast 0.099082(R²0.62) >
+      S4 run-progression 0.107969(R²0.36) > S5 run-rank 0.110584(R²0.61) >
+      S3 feat-distill 0.120422(R²0.42) > scratch 0.123975(R²-0.46).
+      결론: 모든 pretext가 scratch는 개선하나 FeatGRU를 넘은 건 forecast뿐. raw end-to-end는
+      작은 데이터에서 hand-crafted에 열위지만 라벨-free coarse-forecast 사전학습으로 역전.
+      예상과 달리 feat-distill이 최약 pretext.
+      exec: I3/S{1..5}/2026-06-24_*.
+    note: >
+      I class(신규, 2026-06-24) — run 표현을 hand-crafted Delta+Meta 대신 TCN이 raw
+      신호에서 학습(ReprGRU). FeatGRU(B1 DeltaMetaRNN)와 GRU/head·sequencing 동일,
+      입력 표현만 교체해 "학습 vs 수작업 표현"을 단일변수 격리. A1·A2·A8·MSE 고정,
+      I class 권한으로 A5(표현차원) 변동. 입력=Full run 신호(=B1 segment=Full, A7),
+      4센서 AC+vT+vS+aS(A3). 지표 RMSE+R²+MAE(2026-06-24부터 공통, scripts/_artifacts.py
+      locv_metrics_from_predictions).
+      S1: from-scratch. ReprGRU(latent⊕meta)·ReprGRU_pure·ReprLSTM.
+      S2~S5: 2-stage = self-supervised pretext로 TCN encoder 사전학습→ReprGRU finetune.
+      단일변수=encoder init(arm scratch vs pretrained, 동일 finetune). LOCV-safe=fold별
+      train신호만 inductive(라벨 미사용). scratch arm이 S1 ReprGRU와 일치(격리 sanity).
+      pretext: S2 coarse-future forecasting(미래 윈도 평균), S3 feature-distillation
+      (latent→수작업 16-stat), S4 run-progression(latent→t/T), S5 run-rank(case 내
+      pairwise 로지스틱 서열). S3~S5는 --only-pretrained로 실행(scratch는 S2서 확정).
+      모델: milling_experiment_framework/models/dl/{tcn_encoder(+TCNForecaster),
+      repr_gru_regressor,repr_pretext}.py. 공유 runner scripts/_repr_pretext_runner.py.
+      단위검증 tests/test_{tcn_encoder,repr_gru,tcn_forecast,repr_pretext,artifacts_metrics}.py
+      (35 passed).
+      S6(2026-06-24): S2 forecast-pretrain을 LSTM cell로 재실험(ReprLSTM). runner에
+      cell 파라미터 추가, build_model(cell)·thin 스크립트만. 결과: scratch 0.126768(R²-0.29,
+      S1 ReprLSTM 재현)→pretrained 0.105428(R²0.70), Δ=-0.0213. **forecast-pretrain 이점이
+      cell 무관하게 ~0.02 견고**(GRU Δ-0.0249 ≈ LSTM Δ-0.0213) → 일반 성질 확인. 단 학습표현
+      에선 GRU>LSTM(pretrained 0.099<0.105)이라 best는 ReprGRU 유지(B1 hand-crafted에선 반대로
+      FeatLSTM>FeatGRU). exec: I3/S6/2026-06-24_*.
+
   - id: seq-length-sensitivity
     notion_id: E1
     notion_url: https://app.notion.com/p/3803fe1c1eaf8143b732e9dba4a55a2a
@@ -237,6 +344,10 @@ experiments:
     thread: run-sequence
     dataset: NASA
     status: active
+    leaderboard:
+      predictions: experiments/executions/E1/S1/2026-06-23_122740_sequence_length_sensitivity/metrics/predictions.csv
+      schema: long
+      model: best
     aliases: [H21]
     scripts:
       - scripts/run_E1_S1_sequence_length_sensitivity.py
