@@ -96,6 +96,7 @@ experiments:
       - scripts/run_B1_S1_comparison_feature_based.py
       - scripts/run_B1_S2_comparison_excl_case1.py
       - scripts/run_B1_S3_extended_models.py
+      - scripts/run_B1_S4_signal_models.py
     best: "FeatLSTM 0.095934 ±0.0014 (S1, 4센서·MSE 정책준수, 15-case LOCV). FeatGRU 0.103496"
     note: >
       2026-06-23 정책준수 재실행(mask=45/AC+vT+vS+aS, MSE, 19-dim). S1=15-case 전체,
@@ -110,6 +111,14 @@ experiments:
       ① 짧은 run-시퀀스에서 **recurrent(GRU/LSTM) > TCN** — FeatTCN은 run-independent ML
       수준에 그쳐 순서 활용 미흡(B4 GRU 순서 의존성과 대비). ② 선형/PLS는 하위 → feature→VB
       비선형성. ③ BNN은 R²0.648로 최고 적합도이나 RMSE는 중위. exec: B1/S3/2026-06-24_*.
+      S4(2026-06-25): raw-signal 모델 — 입력표현만 단일변수 변동(수작업 Delta+Meta → raw 신호),
+      나머지 통제변수는 B1과 동일(4센서 AC+vT+vS+aS raw, Full, MSE, LOCV-15 observed-VB, 5-seed,
+      no leakage). SignalCNN(Conv1d+GAP, 9000 timesteps) 0.184502±0.0041(R²0.147), SignalGRU
+      (GRU 64×2, Cai2020식 1/2 downsample→4500) 0.258053±0.0117(R²-1.335). **둘 다 feature
+      모델(FeatLSTM 0.0959)에 크게 열위** — 소규모(163 run)에서 raw end-to-end는 수작업 feature를
+      못 이김(SignalGRU는 mean보다 나쁜 R²<0). 폐기 구 B3 SignalCNN 0.1777(3센서)와 같은 결론을
+      정책준수(4센서·no-leakage)로 재확인. raw-signal의 유효 경로는 I3 ReprGRU(0.099, 표현학습)임을
+      방증. exec: experiments/executions/B1/S4/2026-06-25_141939_signal_models
     legacy_results:
       - result: "FeatLSTM 0.092217 / FeatGRU 0.095122"
         bucket: superseded
@@ -240,14 +249,22 @@ experiments:
     scripts:
       - scripts/run_I1_S1_feature_component_ablation.py
       - scripts/run_I1_S2_feature_component_all_sensors_lstm.py
-    best: "Delta+Meta가 best (S1 GRU 3센서 0.09512). Delta가 핵심 성분, Raw 단독 최약(0.144). All-sensor(S2)는 focused subset보다 열위(0.11~0.14) → 센서선택 지지"
+      - scripts/run_I1_S3_stat_ablation_nomean.py
+    best: "Delta+Meta가 best (S1 GRU 3센서 0.09512). Delta가 핵심 성분, Raw 단독 최약(0.144). All-sensor(S2)는 focused subset보다 열위(0.11~0.14) → 센서선택 지지. S3: mean stat 제거(3-stat)는 거의 무손실(ΔRMSE |≤0.005|), FeatGRU는 0.1035→0.0988 개선(R²0.47→0.57)"
     note: >
       I class — A3~A7(센서/segment/차원/meta) 탐색 허용(A1·A2·A8·MSE 고정). 2026-06-23
       재실행(loss MSE, 산출물 정책). S1=GRU AC+vT+vS(3센서) 6-feature-condition ablation:
       Delta+Meta 0.09512 best(구 ref와 일치), Delta+Meta에 Raw 추가 시 악화 → 채택 정당화.
       S2=All sensors(6) × GRU/LSTM: 전 조건이 3센서 S1보다 열위, Delta 성분이 지배적.
+      S3(2026-06-25): stat-set ablation — 4센서 AC+vT+vS+aS·segment=Full·Delta+Meta 고정에서
+      stat만 단일변수 변동. 4stat[mean,rms,std,absmax](19-dim, =B2 Full 정확 재현 sanity OK)
+      vs 3stat_nomean[rms,std,absmax](15-dim). 4모델 결과 ΔRMSE(3-4): FeatLSTM +0.0010,
+      FeatGRU -0.0047, XGBoost +0.0000, RandomForest -0.0007 → mean stat은 잉여(빼도 무손실),
+      FeatGRU만 차원축소로 과적합 완화돼 0.1035→0.0988(R²0.469→0.567). best 순위(FeatLSTM>
+      FeatGRU) 유지. 트리는 변화 없음(잉여 feature 강건).
       산출물: 조건별 per-run predictions.csv + case별 vb_trajectories.
-      exec: experiments/executions/I1/S1/2026-06-23_142935_*, .../S2/2026-06-23_143839_*
+      exec: experiments/executions/I1/S1/2026-06-23_142935_*, .../S2/2026-06-23_143839_*,
+      .../S3/2026-06-25_111853_stat_ablation_nomean
     legacy_results:
       - result: "(구 feature component ablation 실행, 구 정책)"
         bucket: superseded

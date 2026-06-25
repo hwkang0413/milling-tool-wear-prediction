@@ -20,6 +20,7 @@ Output: experiments/executions/B1/S1/{timestamp}_comparison_feature_based/
 from __future__ import annotations
 
 import json
+import os
 import sys
 import time as time_mod
 import warnings
@@ -88,14 +89,22 @@ def parse_signal(value: object) -> np.ndarray:
     return np.nan_to_num(arr, nan=0.0, posinf=0.0, neginf=0.0)
 
 
+# Stat-set는 env B1_NSTAT로 토글(기본 4 = 정책 baseline). 3 → 'mean' 제거(rms+std+absmax).
+_ALL_STAT_FN = {
+    "mean": lambda a: np.mean(a),
+    "rms": lambda a: np.sqrt(np.mean(a ** 2)),
+    "std": lambda a: np.std(a),
+    "absmax": lambda a: np.abs(a).max(),
+}
+N_STAT = int(os.environ.get("B1_NSTAT", "4"))
+STAT_NAMES = ["mean", "rms", "std", "absmax"][4 - N_STAT:]   # N_STAT<4면 앞(mean)부터 제거
+
+
 def extract_features(arr: np.ndarray) -> np.ndarray:
     arr = np.asarray(arr, dtype=np.float64)
     if arr.size == 0:
         arr = np.zeros(1)
-    return np.array(
-        [np.mean(arr), np.sqrt(np.mean(arr ** 2)), np.std(arr), np.abs(arr).max()],
-        dtype=np.float64,
-    )
+    return np.array([_ALL_STAT_FN[s](arr) for s in STAT_NAMES], dtype=np.float64)
 
 
 def preprocess(process: pd.DataFrame) -> pd.DataFrame:
@@ -112,9 +121,9 @@ def preprocess(process: pd.DataFrame) -> pd.DataFrame:
 
 def mask_sensor_indices(mask: int) -> list[int]:
     return [
-        i * 4 + j
+        i * N_STAT + j
         for i in range(N_SENSORS) if (mask >> i) & 1
-        for j in range(4)
+        for j in range(N_STAT)
     ]
 
 
@@ -159,7 +168,7 @@ def build_delta_meta(
     first_run: dict[int,int],
     proc_clean: pd.DataFrame,
 ) -> dict[int, dict]:
-    n_sensor_feats = bin(MASK).count("1") * 4
+    n_sensor_feats = bin(MASK).count("1") * N_STAT
     case_rows: dict[int, list[dict]] = {c: [] for c in CASE_SCOPE}
 
     for row in proc_clean.itertuples(index=False):
@@ -454,7 +463,8 @@ def plot_results(results: dict[str, dict], out_dir: Path) -> None:
 # ─── Main ─────────────────────────────────────────────────────────────────────
 def main() -> None:
     ts      = datetime.now().strftime("%Y-%m-%d_%H%M%S")
-    out_dir = ROOT / "experiments" / "executions" / "B1" / "S1" / f"{ts}_comparison_feature_based"
+    _suffix = "" if N_STAT == 4 else f"_nstat{N_STAT}"
+    out_dir = ROOT / "experiments" / "executions" / "B1" / "S1" / f"{ts}_comparison_feature_based{_suffix}"
     for sub in ["metrics", "figures", "logs"]:
         (out_dir / sub).mkdir(parents=True, exist_ok=True)
 
@@ -484,7 +494,7 @@ def main() -> None:
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     log(f"Device: {device}")
 
-    input_dim = bin(MASK).count("1") * 4 + len(META_FEATURES)
+    input_dim = bin(MASK).count("1") * N_STAT + len(META_FEATURES)
     feature_cols = [f"f{k}" for k in range(input_dim)]
 
     results: dict[str, dict] = {}

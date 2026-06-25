@@ -46,12 +46,12 @@ from scripts._artifacts import (  # noqa: E402
     collect, locv_metrics_from_predictions, plot_case_trajectories, save_predictions,
 )
 from scripts.run_B1_S1_comparison_feature_based import (  # noqa: E402
-    CASE_SCOPE, MASK, META_FEATURES, NON_OBSERVED_RUNS, RNN_CFG, SENSORS,
+    CASE_SCOPE, MASK, META_FEATURES, NON_OBSERVED_RUNS, N_STAT, RNN_CFG, SENSORS,
     build_delta_meta, build_raw_cache, cases_to_df, obs_mask, preprocess,
 )
 from milling_experiment_framework.models.dl.tcn_encoder import TCNBlock  # noqa: E402
 
-INPUT_DIM = bin(MASK).count("1") * 4 + len(META_FEATURES)   # 19
+INPUT_DIM = bin(MASK).count("1") * N_STAT + len(META_FEATURES)   # 4stat→19, 3stat→15
 SEEDS = [0, 1, 2, 3, 4]
 ANCHOR = {"FeatLSTM(B1)": 0.095934, "FeatGRU(B1)": 0.103496}
 MODELS = ["FeatTCN", "Lasso", "ElasticNet", "PLSR", "GPR", "BNN"]
@@ -197,7 +197,8 @@ def main():
         RNN_CFG["epochs"] = args.epochs
 
     ts = datetime.now().strftime("%Y-%m-%d_%H%M%S")
-    out = ROOT / "experiments" / "executions" / "B1" / "S3" / f"{ts}_extended_models{'_smoke' if args.smoke else ''}"
+    _nstat_suffix = "" if N_STAT == 4 else f"_nstat{N_STAT}"
+    out = ROOT / "experiments" / "executions" / "B1" / "S3" / f"{ts}_extended_models{_nstat_suffix}{'_smoke' if args.smoke else ''}"
     for s in ["metrics", "figures", "logs"]:
         (out / s).mkdir(parents=True, exist_ok=True)
     log_lines = []
