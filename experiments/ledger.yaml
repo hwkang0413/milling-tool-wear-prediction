@@ -354,6 +354,52 @@ experiments:
       에선 GRU>LSTM(pretrained 0.099<0.105)이라 best는 ReprGRU 유지(B1 hand-crafted에선 반대로
       FeatLSTM>FeatGRU). exec: I3/S6/2026-06-24_*.
 
+  - id: feature-noise-aug-lstm
+    notion_id: I4
+    notion_url: null
+    title: "Feature Noise Augmentation — FeatLSTM (σ=α·std)"
+    thread: run-sequence
+    dataset: NASA
+    status: active
+    scripts:
+      - scripts/run_I4_S2_feature_noise_aug.py
+      - scripts/run_I4_S3_feature_noise_aug_ext.py
+    best: >
+      S3 NoiseAug_a15 RMSE=0.088379±0.000710 (R²=0.634/MAE=0.074) — baseline 0.095941 대비
+      Δ=-7.9%. α∈{0.02,0.05,0.10} 탐색(S2) 후 {0.15,0.20,0.30} 확장(S3). α=0.15가 최적;
+      α=0.20 plateau, α=0.30 반전. 기법: ε~N(0,(α·σ_feat)²), delta 계산 전 raw에 적용,
+      원본 raw 불변, reference run r₁도 노이즈 추가 → delta_noisy=(raw_j+ε_j)-(raw_1+ε_1).
+      α = noise_std / feature_std 비율(분산 아님). Test는 항상 clean.
+    note: >
+      I4(2026-06-26): FeatLSTM 단일모델 집중 탐색. I5(전체 B1 확장)에 의해
+      leaderboard 상으론 대체됨. exec: I4/S{2,3}/2026-06-26_*.
+
+  - id: feature-noise-aug-all-b1
+    notion_id: I5
+    notion_url: https://app.notion.com/p/38b3fe1c1eaf819ba93bfa35130570b1
+    title: "Feature Noise Augmentation — All B1 Statistical Models"
+    thread: run-sequence
+    dataset: NASA
+    status: active
+    leaderboard:
+      predictions: experiments/executions/I5/S1/2026-06-26_105338_noise_all_b1/metrics/predictions.csv
+      schema: long
+      model: best
+    scripts:
+      - scripts/run_I5_S1_noise_aug_all_b1.py
+    best: >
+      S1 FeatLSTM::NoiseAug_a15 RMSE=0.088379±0.000710 (R²=0.634/MAE=0.074) —
+      13종 통계-feature 모델 전체(ML 8+DL-Tab 2+DL-Seq 3)에 noise aug 적용, α∈{0.10~0.30}.
+      DL-Seq 최대 수혜: FeatGRU -13.5%(a25=0.0895), FeatTCN -9.5%(a30=0.1022), FeatLSTM -7.9%(a15=0.0884).
+      SVR 유일 손해(RBF 커널 거리 의존). 선형모델 높은α(a25-30) 선호, 커널/트리 낮은α(a10) 선호.
+      exec: I5/S1/2026-06-26_105338_noise_all_b1.
+    note: >
+      I5(2026-06-26): I4의 FeatLSTM 결과를 B1 전체 모델로 확장. ML/DL-Tab/DL-Seq
+      모델 유형별 noise 전략 구분(ML: per-seed 1회, DL-Tab: per-epoch+clean scaler,
+      DL-Seq: per-epoch per-case raw matrix). α = noise_std / feature_std 비율.
+      제외: CarryForward(훈련없음), SignalCNN/SignalGRU(raw-signal temporal, B1_S4).
+      소요: 1829.3s. commit 5bef74e.
+
   - id: seq-length-sensitivity
     notion_id: E1
     notion_url: https://app.notion.com/p/3803fe1c1eaf8143b732e9dba4a55a2a
