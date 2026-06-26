@@ -317,6 +317,7 @@ experiments:
       - scripts/run_I3_S5_repr_gru_run_rank.py
       - scripts/run_I3_S6_repr_lstm_forecast_pretrain.py
       - scripts/run_I3_S7_wdcnn_basic.py
+      - scripts/run_I3_S8_wdcnn_vb_pretrain.py
     best: >
       ReprGRU_pretrained 0.099082±0.008 (R²0.62/MAE0.079, S2 forecast-pretrain) —
       유일하게 FeatGRU 0.103496를 하회한 best. 지표는 LOCV-15 observed-VB,
@@ -363,6 +364,13 @@ experiments:
       forecast-pretrain 적용 시 ~0.088 예상(TCN의 -19.5% 개선 가정). 인코더 파일:
       milling_experiment_framework/models/dl/wdcnn_encoder.py.
       exec: I3/S7/2026-06-26_163101_wdcnn_basic.
+      S8(2026-06-26): WDCNN VB-supervised pretraining → WDCNN_GRU. Stage1: WDCNN_indep
+      on 14-case train (VB 직접 지도) → encoder state → Stage2: WDCNN_GRU finetune
+      (enc_lr_scale=0.1). NEGATIVE 결과: vb_pretrain=0.153047(+41% vs scratch=0.109).
+      원인: run-independent VB 학습이 encoder를 "VB 점추정기"로 고착 → sequence 정보(run-to-run
+      변화율) 소거. 반면 forecast pretext는 미래 변화 예측 → sequence 정보 보존 → GRU와 정렬.
+      결론: sequence model pretext는 task-aligned(VB 직접)보다 sequence-aligned(미래 변화)가 우선.
+      exec: I3/S8/2026-06-26_170619_wdcnn_vb_pretrain.
 
   - id: feature-noise-aug-lstm
     notion_id: I4
