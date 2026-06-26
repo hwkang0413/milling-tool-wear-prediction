@@ -1,0 +1,65 @@
+[14:53:21] === I6_S4: Sequence GatingNet (run-sequence GRU meta-learner) ===
+[14:53:21] GRU_CFG: {'hidden': 32, 'layers': 1, 'epochs': 300, 'lr': 0.001, 'weight_decay': 0.0001, 'dropout': 0.2}  |  GATE_IN_DIM=8  |  λ arms: [0.3, 0.5, 1.0]
+[14:53:21]   REF I6_S1_MLP_kl1.0   : 0.084386
+[14:53:21]   REF equal_weight      : 0.084987
+[14:53:21]   REF I5_FeatLSTM_a15   : 0.088379
+[14:53:21]   REF B5_S5_kl_1.0      : 0.088492
+[14:53:21]   REF SOTA              : 0.078300
+[14:53:21] 
+[1/3] Loading I5 predictions & process info...
+[14:53:21]   Lookup: 2445 | vb_map: 163 | Device: cuda
+[14:53:21] 
+[2/3] Running λ arms (5-seed LOCV-15)...
+[14:53:21] 
+  --- arm: SeqGate_kl0.3  λ_kl=0.3  prior_A=[0.5, 0.3, 0.2] ---
+[14:53:29]     seed=0: macro-RMSE(observed)=0.084399
+[14:53:35]     seed=1: macro-RMSE(observed)=0.084311
+[14:53:41]     seed=2: macro-RMSE(observed)=0.083707
+[14:53:48]     seed=3: macro-RMSE(observed)=0.085668
+[14:53:54]     seed=4: macro-RMSE(observed)=0.085679
+[14:53:54]   [SeqGate_kl0.3] RMSE=0.084753 ±0.000789  Δ_S1(MLP)=+0.000367
+[14:53:54] 
+  --- arm: SeqGate_kl0.5  λ_kl=0.5  prior_A=[0.5, 0.3, 0.2] ---
+[14:54:00]     seed=0: macro-RMSE(observed)=0.084219
+[14:54:06]     seed=1: macro-RMSE(observed)=0.084011
+[14:54:12]     seed=2: macro-RMSE(observed)=0.083551
+[14:54:19]     seed=3: macro-RMSE(observed)=0.085589
+[14:54:25]     seed=4: macro-RMSE(observed)=0.085324
+[14:54:25]   [SeqGate_kl0.5] RMSE=0.084539 ±0.000784  Δ_S1(MLP)=+0.000153
+[14:54:25] 
+  --- arm: SeqGate_kl1.0  λ_kl=1.0  prior_A=[0.5, 0.3, 0.2] ---
+[14:54:31]     seed=0: macro-RMSE(observed)=0.084071
+[14:54:37]     seed=1: macro-RMSE(observed)=0.083800
+[14:54:44]     seed=2: macro-RMSE(observed)=0.083444
+[14:54:50]     seed=3: macro-RMSE(observed)=0.085511
+[14:54:56]     seed=4: macro-RMSE(observed)=0.085062
+[14:54:56]   [SeqGate_kl1.0] RMSE=0.084378 ±0.000782  Δ_S1(MLP)=-0.000008
+[14:54:56] 
+[3/3] Summary (elapsed=95.3s)  best=SeqGate_kl1.0 RMSE=0.084378
+[14:54:56] 
+  arm                    RMSE      ±std   Δ_S1(MLP)    Δ_SOTA
+[14:54:56]   SeqGate_kl0.3      0.084753  0.000789   +0.000367 +0.006453
+[14:54:56]   SeqGate_kl0.5      0.084539  0.000784   +0.000153 +0.006239
+[14:54:56]   SeqGate_kl1.0      0.084378  0.000782   -0.000008 +0.006078 ← best
+[14:54:56]   I6_S1 MLP          0.084386   (reference)
+[14:54:56]   equal_weight       0.084987   (reference)
+[14:54:56]   predictions.csv: 2445 | locv_metrics.csv: 3
+[14:54:58]   weight figs: weight_trajectory_grid.png, weight_trajectory_hard_cases.png
+[14:54:58] 
+  Best-arm case-level mean weights [LSTM,GRU,GPR] + RMSE:
+[14:54:58]    Case     RMSE    LSTM    GRU    GPR  dominant
+[14:54:58]       1   0.1903   0.502  0.296  0.202  FeatLSTM ⚠
+[14:54:58]       2   0.0610   0.495  0.301  0.204  FeatLSTM
+[14:54:58]       3   0.0362   0.501  0.298  0.200  FeatLSTM
+[14:54:58]       4   0.0761   0.498  0.301  0.201  FeatLSTM
+[14:54:58]       5   0.0461   0.500  0.298  0.202  FeatLSTM
+[14:54:58]       7   0.0633   0.503  0.301  0.195  FeatLSTM
+[14:54:58]       8   0.1523   0.500  0.302  0.197  FeatLSTM ⚠
+[14:54:58]       9   0.0957   0.497  0.300  0.203  FeatLSTM
+[14:54:58]      10   0.0411   0.503  0.299  0.198  FeatLSTM
+[14:54:58]      11   0.0569   0.499  0.300  0.202  FeatLSTM
+[14:54:58]      12   0.0942   0.501  0.300  0.199  FeatLSTM ⚠
+[14:54:58]      13   0.1304   0.490  0.299  0.211  FeatLSTM
+[14:54:58]      14   0.1066   0.505  0.300  0.195  FeatLSTM
+[14:54:58]      15   0.0168   0.504  0.301  0.194  FeatLSTM
+[14:54:58]      16   0.0847   0.498  0.299  0.203  FeatLSTM
