@@ -423,6 +423,52 @@ experiments:
       GatingNet 입력 8-dim = [p_LSTM, p_GRU, p_GPR, std(p), runpos, DOC, feed, material].
       3 prior arms 비교: A[0.50,0.30,0.20], B[0.50,0.20,0.30], C[0.60,0.25,0.15]. 5-seed.
 
+# ── Candidate (미실행 아이디어 등록) ────────────────────────────────────────────
+  - id: kl-equal-ablation
+    notion_id: null
+    notion_url: null
+    title: "KL Ablation: λ=0 vs λ=1.0 + Equal-weight vs Learned Gating"
+    thread: run-sequence
+    dataset: NASA
+    status: candidate
+    scripts:
+      - scripts/run_I6_S2_kl_equal_ablation.py
+    note: >
+      [A] λ_KL=0(MSE only) vs λ_KL=1.0(current I6_S1) — KL 정규화 기여 검증.
+      [C] equal_weight(1/3 평균) vs GatingNet — 학습된 라우팅 가치 검증.
+      I6_S1 prior_A 예측 재사용. 두 ablation 하나의 스크립트로 결합(3 arm: equal/kl_0.0/kl_1.0).
+      논문 Claim ③ (KL 앙상블 > 단순 평균) 직접 근거.
+
+  - id: noise-aug-off-ensemble
+    notion_id: null
+    notion_url: null
+    title: "Noise-Aug OFF Ensemble — B1 base 모델로 동일 I6 GatingNet"
+    thread: run-sequence
+    dataset: NASA
+    status: candidate
+    scripts: []
+    note: >
+      [B] I6 GatingNet 구조 그대로, base 예측을 I5(noise-aug) 대신 B1(비-noise-aug)으로 교체.
+      FeatLSTM(baseline) + FeatGRU(baseline) + GPR(baseline) → same 8-dim gate.
+      noise aug이 ensemble 맥락에서 추가로 기여하는지 분리 검증.
+      논문 Claim ② (noise aug → ensemble 개선) 직접 근거.
+      실행 전 B1 predictions.csv에서 3모델 baseline 예측 추출 필요.
+
+  - id: sequence-gating-net
+    notion_id: null
+    notion_url: null
+    title: "Sequence GatingNet — per-run MLP → run-sequence GRU gating"
+    thread: run-sequence
+    dataset: NASA
+    status: candidate
+    scripts: []
+    note: >
+      현재 GatingNet(per-run MLP)을 소규모 GRU(hidden=32, 1-layer)로 교체.
+      입력: run 시퀀스 상의 [p_LSTM, p_GRU, p_GPR, std(p), runpos, meta] → GRU → softmax.
+      Case 1 라우팅 개선 기대: non-monotone VB 패턴은 시퀀스를 보아야 감지 가능.
+      Case 1과 Case 9는 동일 meta(DOC/feed/material)라 per-run MLP으로 구분 불가.
+      구현 난이도 낮음(I6_S1 GatingNet 교체). 기대 개선폭 가장 큼.
+
   - id: seq-length-sensitivity
     notion_id: E1
     notion_url: https://app.notion.com/p/3803fe1c1eaf8143b732e9dba4a55a2a
