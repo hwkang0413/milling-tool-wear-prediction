@@ -1,0 +1,24 @@
+[14:16:24] === I6_S2: Ablation — λ_KL(0 vs 1.0) + Equal-weight vs Learned Gating ===
+[14:16:24] Arms: equal_weight | kl_0.0 | (kl_1.0 = I6_S1 reference)
+[14:16:24]   REF I6_S1_prior_A_kl1.0: 0.084386
+[14:16:24]   REF I5_FeatLSTM_a15: 0.088379
+[14:16:24]   REF B5_S5_kl_1.0: 0.088492
+[14:16:24] 
+[1/3] Loading I5 predictions & process info...
+[14:16:24]   Lookup: 2445 entries | Device: cuda
+[14:16:24] 
+[2/3] Running ablation arms...
+[14:16:24]   [equal_weight] simple 1/3 average, no GatingNet training
+[14:16:24]   [kl_0.0] λ_KL=0.0, prior_A=[0.5, 0.3, 0.2], 5-seed LOCV
+[14:16:44] 
+[3/3] Summary (elapsed=20.5s)
+[14:16:44] 
+  arm                      RMSE     ±std      R²        MAE
+[14:16:44]   equal_weight         0.084987 0.000000  +0.744   0.068988
+[14:16:44]   kl_0.0               0.093288 0.002056  +0.658   0.075773
+[14:16:44] 
+  kl_1.0 (I6_S1)       0.084386   (reference)
+[14:16:44] 
+  Comparison vs kl_1.0 (I6_S1 prior_A):
+[14:16:44]     equal_weight      : Δ = +0.000601 (+0.71%)
+[14:16:44]     kl_0.0            : Δ = +0.008902 (+10.55%)
