@@ -400,6 +400,29 @@ experiments:
       제외: CarryForward(훈련없음), SignalCNN/SignalGRU(raw-signal temporal, B1_S4).
       소요: 1829.3s. commit 5bef74e.
 
+  - id: noise-aug-kl-ensemble
+    notion_id: I6
+    notion_url: https://app.notion.com/p/38b3fe1c1eaf81bc9688c0e813855b21
+    title: "KL Ensemble: Noise-Aug FeatLSTM + FeatGRU + GPR"
+    thread: run-sequence
+    dataset: NASA
+    status: active
+    leaderboard:
+      predictions: experiments/executions/I6/S1/2026-06-26_125946_noise_aug_kl_ensemble/metrics/predictions.csv
+      schema: long
+      model: best
+    scripts:
+      - scripts/run_I6_S1_noise_aug_kl_ensemble.py
+    best: >
+      S1 prior_A RMSE=0.084386±0.000774 (R²=0.713/MAE=0.069) —
+      I5 best-arm 예측(FeatLSTM_a15, FeatGRU_a25, GPR_a10)을 GatingNet KL_1.0 앙상블.
+      prior_A[0.5,0.3,0.2] best; B5_S5(0.088492), I5_FeatLSTM(0.088379) 대비 -4.6% RMSE.
+      exec: I6/S1/2026-06-26_125946_noise_aug_kl_ensemble.
+    note: >
+      I6(2026-06-26): I5의 3모델 best-arm 예측을 KL앙상블. 재훈련 없이 GatingNet만 학습(76s).
+      GatingNet 입력 8-dim = [p_LSTM, p_GRU, p_GPR, std(p), runpos, DOC, feed, material].
+      3 prior arms 비교: A[0.50,0.30,0.20], B[0.50,0.20,0.30], C[0.60,0.25,0.15]. 5-seed.
+
   - id: seq-length-sensitivity
     notion_id: E1
     notion_url: https://app.notion.com/p/3803fe1c1eaf8143b732e9dba4a55a2a

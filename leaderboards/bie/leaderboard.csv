@@ -1,4 +1,5 @@
 class,notion_id,title,model,rmse,rmse_std,r2,mae,n_seed,exec
+I,I6,KL Ensemble: Noise-Aug FeatLSTM + FeatGRU + GPR,prior_A,0.08438599403106287,0.00077436728256073,0.7133417268984834,0.06903569147230107,5,experiments/executions/I6/S1/2026-06-26_125946_noise_aug_kl_ensemble/metrics/predictions.csv
 B,B5,ID-SWE — Inverse-Disagreement Sequence-Weighted Ensemble,kl_1.0,0.08835762734897282,0.0,0.6628735465648982,0.07229513396133071,1,experiments/executions/B5/S5/2026-06-24_165347_gating_with_lstm_prior/metrics/predictions_kl_1.0.csv
 I,I5,Feature Noise Augmentation — All B1 Statistical Models,FeatLSTM::NoiseAug_a15,0.08837919339273206,0.0007099086633184043,0.6343317709160906,0.07440864051877542,5,experiments/executions/I5/S1/2026-06-26_105338_noise_all_b1/metrics/predictions.csv
 I,I1,Ablation: Feature component,Delta+Meta,0.09512184124390384,0.001553532169007219,0.6343432466716971,0.08045423430403013,5,experiments/executions/I1/S1/2026-06-23_142935_feature_component_ablation/metrics/predictions.csv
