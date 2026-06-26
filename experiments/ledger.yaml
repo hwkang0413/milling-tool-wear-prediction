@@ -476,6 +476,29 @@ experiments:
       유효 ablation: 고정 가중치 앙상블로 충분, gate 구조 무관. leaderboard block 없음(S1 대표).
       입력 8-dim, hidden=32 1-layer GRU, prior_A[0.5,0.3,0.2], 5-seed. 소요 95.3s.
 
+  - id: asymmetric-loss-highwear
+    notion_id: I7
+    notion_url: https://app.notion.com/p/38b3fe1c1eaf819abdccf84ea045fe1c
+    title: "I7: Asymmetric Loss for High-Wear Underprediction"
+    thread: run-sequence
+    dataset: NASA
+    status: active
+    scripts:
+      - scripts/run_I7_S1_asymmetric_loss.py
+    best: >
+      S1(2026-06-26): NEGATIVE 결과. 비대칭 손실(과소예측 e<0에 β배)은 고마모 bias는 교정하나
+      전체 RMSE 악화. β=1.0(MSE)=0.088379 최선. β↑일수록 VB≥0.45 signed −0.025→−0.003(편향 0 수렴)
+      & 고마모케이스(4/5/8/9) RMSE 0.098→0.091 개선, 그러나 전체 RMSE 0.0884→0.1017 단조 악화 +
+      VB≥0.45 |e|는 오히려 0.087→0.096 증가. 편향 제거가 분산 감소로 이어지지 않음.
+      exec: I7/S1/2026-06-26_153314_asymmetric_loss.
+    note: >
+      I7_S1. FeatLSTM NoiseAug a15 파이프라인(I5 모듈 import) 고정, 손실만 비대칭 교체.
+      β arms{1.0,1.5,2.0,3.0,5.0}, LOCV-15 5-seed. β=1.0이 I5 FeatLSTM a15 정확 재현(검증).
+      해석: 전역 비대칭은 너무 무딤 — 저/중마모(다수)까지 위로 밀어 손해. 고마모 과소예측은
+      단순 편향이 아니라 가속마모 정보손실(분산)이라 mean-shift로 안 풀림. 후속: regime-국소
+      wear-stage 가중(VB level별 weight) = I7_S2 후보. leaderboard block 없음(개선 없음).
+      소요 467.2s.
+
   - id: seq-length-sensitivity
     notion_id: E1
     notion_url: https://app.notion.com/p/3803fe1c1eaf8143b732e9dba4a55a2a
