@@ -316,6 +316,7 @@ experiments:
       - scripts/run_I3_S4_repr_gru_run_progression.py
       - scripts/run_I3_S5_repr_gru_run_rank.py
       - scripts/run_I3_S6_repr_lstm_forecast_pretrain.py
+      - scripts/run_I3_S7_wdcnn_basic.py
     best: >
       ReprGRU_pretrained 0.099082±0.008 (R²0.62/MAE0.079, S2 forecast-pretrain) —
       유일하게 FeatGRU 0.103496를 하회한 best. 지표는 LOCV-15 observed-VB,
@@ -353,6 +354,15 @@ experiments:
       cell 무관하게 ~0.02 견고**(GRU Δ-0.0249 ≈ LSTM Δ-0.0213) → 일반 성질 확인. 단 학습표현
       에선 GRU>LSTM(pretrained 0.099<0.105)이라 best는 ReprGRU 유지(B1 hand-crafted에선 반대로
       FeatLSTM>FeatGRU). exec: I3/S6/2026-06-24_*.
+      S7(2026-06-26): WDCNN 인코더(Wide first-kernel CNN, Zhang 2017) 도입. TCN 대신 raw
+      신호 표현 교체 실험. 두 arm — WDCNN_indep(run-independent MLP head)·WDCNN_GRU(ReprGRU
+      동일 sequencing). 결과: WDCNN_indep 0.176122±0.005(R²0.32), WDCNN_GRU 0.108977±0.002
+      (R²0.69). Sequence 효과 Δ=-0.067(-38%). vs TCN scratch 0.123211: WDCNN_GRU -11.5%
+      우세. vs FeatLSTM 0.095934: 아직 열위(+13.6%). 특징: Case12(FeatLSTM 과대예측 케이스)에서
+      WDCNN_GRU=0.030(최저), 고마모 Case8=0.148/Case9=0.160 — 과소예측 구조는 TCN과 동일 유지.
+      forecast-pretrain 적용 시 ~0.088 예상(TCN의 -19.5% 개선 가정). 인코더 파일:
+      milling_experiment_framework/models/dl/wdcnn_encoder.py.
+      exec: I3/S7/2026-06-26_163101_wdcnn_basic.
 
   - id: feature-noise-aug-lstm
     notion_id: I4
