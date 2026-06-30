@@ -566,6 +566,24 @@ experiments:
       sig noise sigma=BETA=0.25×채널별std, feat alpha=I8-best(LSTM:0.20, GRU:0.25).
       S2(beta sweep)는 S1에서 signal noise 유효한 경우에만 실행.
 
+  - id: oracle-combo-search
+    notion_id: I12
+    notion_url: https://app.notion.com/p/38f3fe1c1eaf811c9267cd95f6e8f1b8
+    title: "Oracle Combinatorial Model Pool Search"
+    thread: run-sequence
+    dataset: NASA
+    status: planned
+    scripts:
+      - scripts/run_I12_S1_oracle_combo_search.py
+    best: ""
+    note: >
+      I class(2026-06-30) — 80개 후보 모델(I5_S1 78종 + I8 HPO-best 2종)에서
+      C(80,3)≈82,160개 3-모델 조합 전수에 대해 oracle RMSE를 벡터화 계산.
+      목적: 현재 I11 pool(I8-LSTM+I8-GRU+I5-GPR, oracle≈0.071)보다 라우팅하기 쉬운
+      조합이 있는지 확인. oracle-best pool != 현재 pool이면 → S2 GatingNet KL 재학습.
+      pool이 이미 optimal이면 → S3 routing signal 강화(disagreement feature 추가).
+      결정 트리: S1 oracle search → (Δoracle<-0.003?) → S2 else S3.
+
   - id: hpo-kl-ensemble
     notion_id: I11
     notion_url: https://app.notion.com/p/38f3fe1c1eaf81d997a8d12715f60cb3
