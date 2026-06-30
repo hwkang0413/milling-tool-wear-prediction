@@ -584,6 +584,35 @@ experiments:
         bucket: superseded
         reason: "구 정책 — 정책준수 재실행으로 대체됨"
 
+  - id: case8-underprediction-rca
+    notion_id: E2
+    notion_url: null
+    title: "Case 8 Underprediction Root Cause Analysis"
+    thread: run-sequence
+    dataset: NASA
+    status: active
+    scripts:
+      - scripts/run_E2_S1_feature_ood.py
+      - scripts/run_E2_S2_reference_ablation.py
+      - scripts/run_E2_S3_material_stratification.py
+      - scripts/run_E2_S4_seq_truncation.py
+    best: "원인 3(cast_iron 편향) 확인 — Steel-only Δ−0.007(−4.82%, 14→6케이스에도 개선)"
+    note: >
+      E class(2026-06-30) — Case 8(steel, DOC=0.75, feed=0.50, 6 runs, VB_final=0.62)
+      과소예측 4가지 원인을 Case 8 단독 test 설정에서 대조 실험으로 검증.
+      모델: FeatGRU I8-best config(hidden=128,L=2,α=0.25), 5-seed. 기준선: RMSE=0.148579.
+      S1(원인 1 — NOT_CONFIRMED): 피처-마모 decoupling 가설 불성립. run 2에서
+        L2_norm=5.007(전 run 최고, 평균 3.647 초과) → 피처도 이상치. 재해석: 신호가
+        이상하지만 학습 분포에 "이 신호 패턴 → VB=0.18" 매핑 예제가 없음.
+      S2(원인 2 — NEUTRAL, Δ−0.003): Case 14 제거 시 noise 수준 개선. 동일 조건
+        참조 케이스 부족보다는 VB_final 불일치(1.14 vs 0.62)로 오히려 미약 방해.
+      S3(원인 3 — CONFIRMED, Δ−0.007/−4.82%): cast_iron 8케이스 제거 → 학습
+        케이스 14→6으로 감소에도 개선. cast_iron(마모율 3~7배 느림)이 모델을 느린
+        마모 방향으로 편향시킴이 입증됨. 가장 강한 단일 원인.
+      S4(원인 4 — REJECTED, Δ+0.033/+22%): max-6 truncate 시 급격 악화. 긴 시퀀스
+        자체가 방해가 아니라, 후반 run 제거로 인한 학습 데이터 손실이 훨씬 큰 악영향.
+      exec: experiments/executions/E2/S{1~4}/2026-06-30_*
+
 # ============================================================================
 # B. Notion 폐기(휴지통) / 미등록 — 결과 보존 버킷. notion_id=null.
 # ============================================================================
