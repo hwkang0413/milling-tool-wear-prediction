@@ -566,6 +566,26 @@ experiments:
       sig noise sigma=BETA=0.25×채널별std, feat alpha=I8-best(LSTM:0.20, GRU:0.25).
       S2(beta sweep)는 S1에서 signal noise 유효한 경우에만 실행.
 
+  - id: hpo-kl-ensemble
+    notion_id: I11
+    notion_url: https://app.notion.com/p/38f3fe1c1eaf81d997a8d12715f60cb3
+    title: "HPO-best + GatingNet KL Ensemble (I8 base 교체)"
+    thread: run-sequence
+    dataset: NASA
+    status: active
+    scripts:
+      - scripts/run_I11_S1_hpo_kl_ensemble.py
+    best: "S3_Both_I8/prior_A RMSE=0.083059±0.002506 (Δ_I6=−0.001327) — I6_S1(0.084386) 갱신. 전체 NEW BEST."
+    note: >
+      I class(2026-06-30) — I6_S1의 3-모델 KL 앙상블 구조 유지하되 FeatLSTM·FeatGRU를
+      I8 HPO-best로 교체. GPR(I5-a10)는 고정.
+      시나리오: S1=LSTM_I8+GRU_I5+GPR_I5, S2=LSTM_I5+GRU_I8+GPR_I5, S3=LSTM_I8+GRU_I8+GPR_I5.
+      prior arms: A[0.50,0.30,0.20]/B[0.50,0.20,0.30]/C[0.60,0.25,0.15].
+      S3_Both_I8/prior_A=0.083059가 전체 best. I8 LSTM 교체(S1, Δ=-0.001037)가 GRU 교체(S2,
+      Δ=-0.000334)보다 기여 큼. 두 모델 함께 교체(S3, Δ=-0.001327)가 최선.
+      seed 분산이 I6(±0.000774) 대비 S3(±0.002506)에서 증가 — HPO 모델 seed variance 반영.
+      exec: experiments/executions/I11/S1/2026-06-30_161214_hpo_kl_ensemble
+
   - id: lstm-gru-ensemble
     notion_id: I10
     notion_url: https://app.notion.com/p/38f3fe1c1eaf8192b4a4db2d164e95a4
