@@ -374,7 +374,7 @@ experiments:
 
   - id: feature-noise-aug-lstm
     notion_id: I4
-    notion_url: null
+    notion_url: https://app.notion.com/p/38b3fe1c1eaf81448759f678141e748f
     title: "Feature Noise Augmentation — FeatLSTM (σ=α·std)"
     thread: run-sequence
     dataset: NASA
@@ -516,6 +516,37 @@ experiments:
       단순 편향이 아니라 가속마모 정보손실(분산)이라 mean-shift로 안 풀림. 후속: regime-국소
       wear-stage 가중(VB level별 weight) = I7_S2 후보. leaderboard block 없음(개선 없음).
       소요 467.2s.
+
+  - id: dl-seq-hpo
+    notion_id: I8
+    notion_url: https://app.notion.com/p/38f3fe1c1eaf81678838e16f0518dd17
+    title: "HPO — DL-Seq Architecture Search (FeatLSTM / FeatGRU / FeatTCN)"
+    thread: run-sequence
+    dataset: NASA
+    status: active
+    scripts:
+      - scripts/run_I8_S1_hpo_featlstm.py
+      - scripts/run_I8_S2_hpo_featgru.py
+      - scripts/run_I8_S3_hpo_feattcn.py
+      - scripts/run_I8_S4_best_confirm.py
+    best: >
+      FeatLSTM 0.087941±0.002798 (S4, h=64,L=4,drop=0.198,head=128,lr=3.31e-3,wd=5.85e-4,α=0.20).
+      FeatGRU 0.088087±0.002608 (S4, h=128,L=2,drop=0.103,head=32,lr=1.08e-3,wd=1.58e-5,α=0.25).
+      FeatTCN 0.102023±0.005094 (S4, n_layers=5,ch=32,k=7,drop=0.072,lr=9.91e-4,wd=6.34e-5,α=0.20).
+    note: >
+      I class(2026-06-30) — FeatLSTM·FeatGRU·FeatTCN의 architecture+학습HP+noise_α를
+      Optuna(TPE, 50 trials/model)로 joint 최적화. Proxy=LOCV-15 seed=0, 확정=S4 5-seed.
+      탐색 공간: GRU/LSTM(hidden∈{64~512}, layers∈[1,4], dropout∈[0,0.3], head∈{16~128},
+      lr∈[5e-4,5e-3], wd∈[1e-5,1e-3], noise_α∈{0,0.10,0.15,0.20,0.25,0.30}),
+      TCN(n_layers∈[2,5], channels∈{32,64,128}, kernel∈{3,5,7}, 동일 lr/wd/noise_α).
+      기준: FeatLSTM 0.095934(B1)/0.088379(I5), FeatGRU 0.103496/0.089495, FeatTCN 0.112867/0.102200.
+      성공기준: FeatLSTM<0.085, FeatGRU<0.085, FeatTCN<0.095.
+      결과(2026-06-30): 모든 모델 I5 대비 소폭 개선. FeatLSTM −0.5%(0.088379→0.087941),
+      FeatGRU −1.6%(0.089495→0.088087), FeatTCN −0.2%(0.102200→0.102023). 성공기준 미달.
+      proxy-5seed 갭 큼(FeatLSTM Δ+0.003, GRU Δ+0.004) — seed=0 proxy 낙관 편향 확인.
+      HPO 발견: hidden_size가 B1 기본(256)보다 훨씬 작은 값 선호(LSTM=64, GRU=128) — 소규모
+      데이터(163 run)에서 overfit 억제가 용량보다 중요. Overall best는 여전히 I6(앙상블).
+      exec: experiments/executions/I8/S1~S4/2026-06-30_*
 
   - id: seq-length-sensitivity
     notion_id: E1
