@@ -548,6 +548,45 @@ experiments:
       데이터(163 run)에서 overfit 억제가 용량보다 중요. Overall best는 여전히 I6(앙상블).
       exec: experiments/executions/I8/S1~S4/2026-06-30_*
 
+  - id: signal-noise-augmentation
+    notion_id: I9
+    notion_url: null
+    title: "Signal-Level Noise Augmentation — 2×2 Ablation (raw signal vs feature noise)"
+    thread: run-sequence
+    dataset: NASA
+    status: active
+    notion_url: https://app.notion.com/p/38f3fe1c1eaf81ca86daf36bd814cf36
+    scripts:
+      - scripts/run_I9_S1_signal_noise_ablation.py
+    best: "B_FeatOnly 최선 유지. FeatLSTM 0.087941 / FeatGRU 0.088087. Signal noise 무효."
+    note: >
+      I class(2026-06-30) — raw signal Gaussian noise(Option B: K=5 사전계산)와
+      feature-level noise(기존 I5/I8 방식)를 FeatLSTM·FeatGRU(I8-best)에 대해 2×2 ablation.
+      조건: A(NoNoise)/B(FeatOnly)/C(SigOnly)/D(SigFeat).
+      sig noise sigma=BETA=0.25×채널별std, feat alpha=I8-best(LSTM:0.20, GRU:0.25).
+      S2(beta sweep)는 S1에서 signal noise 유효한 경우에만 실행.
+
+  - id: lstm-gru-ensemble
+    notion_id: I10
+    notion_url: https://app.notion.com/p/38f3fe1c1eaf8192b4a4db2d164e95a4
+    title: "FeatLSTM + FeatGRU Ensemble (I8 HPO-best)"
+    thread: run-sequence
+    dataset: NASA
+    status: active
+    scripts:
+      - scripts/run_I10_S1_lstm_gru_ensemble.py
+    best: "NEGATIVE. Ens_FullAvg(5-seed)=0.085863, Ens_PerSeed(5-seed)=0.086399±0.002637. Gap to I6_S1(0.084386)=+0.001477."
+    note: >
+      I class(2026-06-30) — I8 HPO-best FeatLSTM(h=64,L=4,α=0.20)과 FeatGRU(h=128,L=2,α=0.25)
+      단순 앙상블. seeds 0-4(I8_S4 재활용) + seeds 5-9 추가 실행(총 10-seed).
+      전략: PerSeed/(LSTM_k+GRU_k)/2, FullAvg(n_seeds×2), weight sweep(w=0.3~0.7).
+      5-seed best=Ens_FullAvg(w=0.5)=0.085863. 10-seed에서 GRU seeds 5-9가 평균 열위→
+      w=0.7LSTM이 최선(0.086139). 전반적으로 I6_S1 넘지 못함.
+      근본원인: Case 1(LSTM=0.241, GRU=0.154→Ens=0.197, Δ=+0.043)·Case 13(LSTM=0.100,
+      GRU=0.189→Ens=0.143, Δ=+0.043) — 두 케이스의 모델 간 큰 예측 불일치가 단순평균으로
+      손실 상쇄 불가. oracle routing gap=Case1 주도(I6 oracle 분석과 일치).
+      exec: experiments/executions/I10/S1/2026-06-30_154311_lstm_gru_ensemble
+
   - id: seq-length-sensitivity
     notion_id: E1
     notion_url: https://app.notion.com/p/3803fe1c1eaf8143b732e9dba4a55a2a
@@ -586,7 +625,7 @@ experiments:
 
   - id: case8-underprediction-rca
     notion_id: E2
-    notion_url: null
+    notion_url: https://app.notion.com/p/38f3fe1c1eaf818a9ed3deb108fe281e
     title: "Case 8 Underprediction Root Cause Analysis"
     thread: run-sequence
     dataset: NASA
