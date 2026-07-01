@@ -836,14 +836,14 @@ experiments:
     title: "FeatLSTM Feature Pool 확장 + 상관계수 중복 식별"
     thread: run-sequence
     dataset: NASA
-    status: active
+    status: paused
     family_override: FeatLSTM
     scripts:
       - scripts/run_I17_S1_feature_pool_correlation.py
       - scripts/run_I17_S2_reduced_pool_featlstm.py
       - scripts/run_I17_S3_sfs_search.py
       - scripts/run_I17_S4_nested_stat_type_sfs.py
-    best: "[NEGATIVE] S2: 34-dim 축소 pool FeatLSTM RMSE=0.125679±0.004589 (Δ_I8=+0.037738, 43% 악화). S3(0.071909)는 selection leakage 의심으로 비공식 — S4(nested LOCV, stat-type SFS) 결과 대기 중."
+    best: "[NEGATIVE] S2: 34-dim 축소 pool FeatLSTM RMSE=0.125679±0.004589 (Δ_I8=+0.037738, 43% 악화). S3(0.071909)는 selection leakage 의심으로 비공식. S4(nested LOCV)는 사용자 지시로 2026-07-01 outer fold 1/15(RMSE=0.102213)만 완료된 채 중단 — 결론 없음, feature 탐색 트랙 보류."
     note: >
       I class(2026-07-01, 사용자 요청) — FeatLSTM 전용 feature engineering 심화. 처음엔
       GA 기반 subset 선택을 검토했으나 사용자가 폐기 지시 — 대신 (1) 통계량 확장 → (2)
@@ -892,11 +892,17 @@ experiments:
       더 심각한 버전 — 사용자가 직접 지적). I8 HPO(Optuna)·I1 stat ablation 등 기존 결과도
       정도는 약하지만 같은 패턴을 공유함(자동화 탐색 반복 횟수가 많을수록 편향 심각).
 
-      S4(진행 중) — nested LOCV로 재설계: outer 15-fold마다 나머지 14-case만의 inner
-      LOCV-14로 SFS 재탐색(outer test case는 탐색에 전혀 관여 안 함) → 그 stat set으로
-      outer test 예측. 폴드마다 다른 stat set이 선택될 수 있음(정상). 보고되는 nested RMSE만
-      공식 기대 성능 추정치; 별도로 15-case 전체 SFS로 "배포용" stat set도 산출하되 그
-      set의 LOCV RMSE는 재주장하지 않음(재발 방지). 비용 ~3.5~4시간.
+      S4(2026-07-01, 사용자 지시로 중단) — nested LOCV로 재설계: outer 15-fold마다 나머지
+      14-case만의 inner LOCV-14로 SFS 재탐색(outer test case는 탐색에 전혀 관여 안 함) →
+      그 stat set으로 outer test 예측. 폴드마다 다른 stat set이 선택될 수 있음(정상).
+      **outer fold 1/15(test case=1, 선택 stat_set=[absmax,ptp,kurtosis], RMSE=0.102213)만
+      완료된 상태에서 "지금 하는 feature 탐색은 중단해" 지시로 프로세스 종료** — 나머지
+      14개 outer fold 미실행, nested RMSE 추정치 산출 불가. feature engineering 트랙(I17)
+      전체를 보류 상태로 전환. 논문(ICTC2026) 작성 관점 논의: leakage 심각도는 탐색
+      반복 횟수에 비례(a priori 4-stat 기본값 < 1회성 도메인 근거 기반 센서고정 < 표준
+      single-level HPO < 대규모 반복 자동탐색은 반드시 nested 필요), S3 vs S4 비교 자체를
+      "naive search가 얼마나 낙관 편향되는지 보여주는 방법론적 사례"로 논문에 쓸 수 있다는
+      점도 논의됨.
       exec: experiments/executions/class_I/I17/S1/2026-07-01_135319_feature_pool_correlation,
       class_I/I17/S2/2026-07-01_141745_reduced_pool_featlstm,
       class_I/I17/S3/2026-07-01_143020_sfs_search(비공식/leakage 의심)
