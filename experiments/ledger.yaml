@@ -830,6 +830,40 @@ experiments:
       exec: experiments/executions/class_I/I16/S1/2026-07-01_114220_*,
       class_I/I16/S2/2026-07-01_125922_finetau_and_diagnosis
 
+  - id: feature-pool-expansion
+    notion_id: I17
+    notion_url: https://app.notion.com/p/3903fe1c1eaf8193b808ddbc3fe38dbc
+    title: "FeatLSTM Feature Pool 확장 + 상관계수 중복 식별"
+    thread: run-sequence
+    dataset: NASA
+    status: active
+    family_override: FeatLSTM
+    scripts:
+      - scripts/run_I17_S1_feature_pool_correlation.py
+    best: "S1(데이터 분석, 모델 없음): 48-dim pool 중 |r|≥0.95 21쌍/8그룹 식별 — 대표만 남기면 48→34-dim. RMSE 결과 없음(S2 후속 대기)."
+    note: >
+      I class(2026-07-01, 사용자 요청) — FeatLSTM 전용 feature engineering 심화. 처음엔
+      GA 기반 subset 선택을 검토했으나 사용자가 폐기 지시 — 대신 (1) 통계량 확장 → (2)
+      |r|≥0.95 중복 feature 식별 → (3, 후속) 중복 제거 후 재학습 순서로 단순화.
+
+      센서는 고정 정책(AC+vT+vS+aS 4종) 유지. 센서당 통계 12종(기존 4종 mean/rms/std/absmax
+      + 신규 8종: skewness/kurtosis/peak-to-peak/crest factor, spectral centroid/energy/
+      dominant-freq power/entropy) → 48-dim raw feature pool.
+
+      S1: 모델 학습 없이 163-run 전체에 대해 48-dim feature 행렬 계산 → Pearson 상관계수
+      행렬 → |r|≥0.95 쌍/그룹 식별(순수 데이터 분석).
+
+      결과: |r|≥0.95 쌍 21개, 연결성분(중복 그룹) 8개(크기 2~5). 주요 원인: (1) rms≈std
+      (AC, r=1.0000, 신호 평균≈0일 때 수학적으로 연결), (2) absmax≈ptp(거의 전 센서,
+      r=0.997~0.999, 신호가 0 대칭이면 ptp≈2×absmax), (3) spec_energy≈rms/std(AC, vT,
+      Parseval 정리로 시간/주파수 영역 에너지가 수학적으로 동치 — 신규 추가한 spec_energy가
+      기존 rms/std와 거의 중복이라는 걸 확인), (4) mean≈rms(vT/vS/aS, r=0.996~0.998, 진동/
+      음향 신호가 강한 DC 성분을 가짐 — "raw 아닌 HP/LP/RMS 가공 신호" 맥락과 일치).
+      그룹별 대표 1개만 남기면 22개→8개(14개 제거), 48→34-dim으로 축소 가능.
+      후속(S2, 미착수): 축소된 pool로 FeatLSTM(I8 HPO-best 아키텍처 고정) 재학습 →
+      I15_S3(0.084666, 현 FeatLSTM best) 대비 개선 여부 확인.
+      exec: experiments/executions/class_I/I17/S1/2026-07-01_135319_feature_pool_correlation
+
   - id: hpo-kl-ensemble
     notion_id: I11
     notion_url: https://app.notion.com/p/38f3fe1c1eaf81d997a8d12715f60cb3
