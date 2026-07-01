@@ -572,10 +572,12 @@ experiments:
     title: "Oracle Combinatorial Model Pool Search"
     thread: run-sequence
     dataset: NASA
-    status: planned
+    status: active
     scripts:
       - scripts/run_I12_S1_oracle_combo_search.py
-    best: ""
+      - scripts/run_I12_S2_oracle_best_kl_ensemble.py
+      - scripts/run_I12_S3_routing_signal_enrichment.py
+    best: "I11_S1(S3_Both_I8/prior_A) 0.083059 그대로 유지 — I12 S2/S3 모두 갱신 실패."
     note: >
       I class(2026-06-30) — 80개 후보 모델(I5_S1 78종 + I8 HPO-best 2종)에서
       C(80,3)≈82,160개 3-모델 조합 전수에 대해 oracle RMSE를 벡터화 계산.
@@ -583,6 +585,27 @@ experiments:
       조합이 있는지 확인. oracle-best pool != 현재 pool이면 → S2 GatingNet KL 재학습.
       pool이 이미 optimal이면 → S3 routing signal 강화(disagreement feature 추가).
       결정 트리: S1 oracle search → (Δoracle<-0.003?) → S2 else S3.
+
+      S1 결과: oracle-best triplet = FeatGRU::NoiseAug_a30 + FeatLSTM::Baseline +
+      Ridge::NoiseAug_a10, oracle_rmse=0.066579 (rank #1/85,320). 현재 I11 pool은
+      oracle_rmse=0.071649 (rank #6262). Δ(best−I11)=−0.005070 < −0.003 → S2 진행 조건 충족.
+
+      S2 결과(NEGATIVE): oracle-best pool로 GatingNet KL 재학습(I11과 동일 구조, prior
+      A/B/C) → best=prior_C rmse_mean=0.091578(±0.000574), I11(0.083059) 대비 +0.008519
+      악화. Oracle 천장은 낮아졌으나(0.0666<0.0716) 실제 라우팅 성능은 오히려 나빠짐 —
+      pool 내 모델 간 case별 우세가 뒤바뀌는 패턴(Ridge가 Case1 약함, GPR 부재)이 gate
+      학습을 더 어렵게 만듦. exec: experiments/executions/I12/S2/2026-06-30_165028_*
+
+      S3 결과(NULL): 현 I11 pool(LSTM_I8+GRU_I8+GPR) 유지한 채 GATE_IN_DIM 8→10
+      (disagreement=max(p)-min(p), gpr_rel=p_GPR-mean(p) 추가) → best=prior_A
+      rmse_mean=0.083175(±0.002577), I11(0.083059) 대비 +0.000116로 사실상 flat.
+      Routing signal 강화만으로는 Case1 라우팅 손실(오라클 갭의 67%)을 못 줄임.
+
+      결론: 오라클 풀 확장(S2)도 routing signal 강화(S3)도 I11_S1을 갱신하지 못함.
+      Oracle-reachable gap은 pool 선택도 gate feature도 아닌 gate 학습 자체(개별 case의
+      비선형 라우팅 경계)에 있는 것으로 보임 — 현재 스코프에서 I12는 종료, I11이 계속 best.
+      exec: experiments/executions/I12/S1/2026-06-30_164327_*,
+      I12/S3/2026-06-30_165439_routing_signal_enrichment
 
   - id: hpo-kl-ensemble
     notion_id: I11
