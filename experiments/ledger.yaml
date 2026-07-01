@@ -952,7 +952,8 @@ experiments:
     family_override: FeatLSTM
     scripts:
       - scripts/run_I19_S1_physics_guided_adjustment.py
-    best: "[POSITIVE, 첫 성공] 전체 15-case RMSE 0.087941→0.087646(Δ-0.000295, 미소). Case11(유일한 외삽 case) 단독 0.060753→0.056320(Δ-0.004432, 약 7.3% 개선). 나머지 14개 case는 학습 범위 내라 변화 없음(설계대로 정확히 타겟팅)."
+      - scripts/run_I19_S2_pga_sibling_support_set.py
+    best: "[S1=POSITIVE(공식), S2=NEGATIVE(ablation)] S1(14-case 풀링 t*): 전체 0.087941→0.087646(Δ-0.000295), Case11 단독 0.060753→0.056320(-7.3%). S2(논문처럼 sibling 1개로 t* 분리): 전체 0.087941→0.121522(Δ+0.033580, 38% 악화) — t*가 좁은 sibling(예: case13의 t*=21 vs 실제 45, 2배 이상 외삽) 때문에 거듭제곱 모델 오차가 폭발(case13 Δ+0.2477, case14 Δ+0.1931). 결론: S1(풀링, 보수적 t*)을 공식 채택 유지."
     note: >
       I class(2026-07-01, 사용자 요청) — 고마모 구간 과소예측 문제(I7/I13/I18 전부
       NEGATIVE)에 대한 네 번째 각도: 학습을 바꾸는 대신 추론 시점 후처리. Kim et al.(2026,
@@ -978,7 +979,28 @@ experiments:
       완전히 겹침) — 설계대로 정확히 타겟팅됨 확인. 분석 모델(log-log 회귀) R²
       0.85~0.90(양호). I7/I13/I18 연속 NEGATIVE 이후 첫 POSITIVE — 다만 이 LOCV
       구조상 작용 범위가 Case11 1개에 국한돼 효과가 제한적.
-      exec: experiments/executions/class_I/I19/S1/2026-07-01_170938_physics_guided_adjustment
+
+      S2(2026-07-01, 사용자 요청) — 논문 Table 5 재확인 결과 원래는 source(학습)/target
+      support set(t* 결정 전용, 동일조건 case 1개)/target test(held-out)의 3-way 분할이었음
+      (S1은 이를 14-case 풀링으로 근사). NASA는 (DOC,feed,material) 조합마다 정확히 2개
+      replicate case가 있어(예: (0.75,0.25,1)→Case3,Case11, 논문 Condition1→2 시나리오와
+      정확히 일치) 이 replicate를 서로의 sibling(target support set)으로 지정해 15-LOCV
+      유지한 채 3-way 재현. t*=held-out의 sibling 관측 최대시간(1개 case), 분석모델은
+      sibling 제외한 13-case(source)만으로 fit. 예외: Case15의 조건 짝(Case6)이 CASE_SCOPE
+      제외라 sibling 없음 — 이 fold만 S1과 동일한 풀링 폴백(사용자가 이 예외를 직접 지적,
+      이미 구현에 반영돼 있었음을 확인).
+
+      결과(NEGATIVE): 전체 0.087941→0.121522(Δ+0.033580, 38% 악화). 외삽 발생 7개 case
+      중 Case11만 개선(-0.0032), 나머지 악화 — 특히 Case13(+0.2477), Case14(+0.1931) 폭발.
+      원인: sibling 1개만으로 t*를 정하면 범위가 좁아(Case13의 sibling=Case7, t*=21) 실제
+      case(45)가 t*의 2배 이상 먼 구간까지 외삽 — Taylor 모델(t^m 거듭제곱)은 이런 먼
+      외삽에서 지수 추정 오차가 기하급수적으로 증폭(Case13 run15: true=1.53, pga=2.27로
+      폭주). S1(14-case 풀링, 외삽 비율 최대 1.3배)은 t*가 커서 이런 극단적 외삽이 없었음.
+      결론: 논문에 더 충실한 설계(source/support 분리)가 이 LOCV 구조에서는 오히려 더
+      나쁨 — **S1(풀링, 보수적 t*)을 공식 결과로 유지**, S2는 "t* 선택이 PGA 안정성에
+      결정적"이라는 걸 보여준 유효한 ablation.
+      exec: experiments/executions/class_I/I19/S1/2026-07-01_170938_physics_guided_adjustment,
+      class_I/I19/S2/2026-07-01_172109_pga_sibling_support_set(ablation, NEGATIVE)
 
   - id: hpo-kl-ensemble
     notion_id: I11
