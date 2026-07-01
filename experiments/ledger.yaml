@@ -942,6 +942,44 @@ experiments:
       결론: NEGATIVE, 확정. exp 형태의 run-position 가중은 폐기.
       exec: experiments/executions/class_I/I18/S1/2026-07-01_163902_exp_late_weighted_loss
 
+  - id: physics-guided-adjustment
+    notion_id: I19
+    notion_url: https://app.notion.com/p/3903fe1c1eaf817e8598d8a995f4abc3
+    title: "Physics-Guided Adjustment (PGA) 후처리 보정"
+    thread: run-sequence
+    dataset: NASA
+    status: active
+    family_override: FeatLSTM
+    scripts:
+      - scripts/run_I19_S1_physics_guided_adjustment.py
+    best: "[POSITIVE, 첫 성공] 전체 15-case RMSE 0.087941→0.087646(Δ-0.000295, 미소). Case11(유일한 외삽 case) 단독 0.060753→0.056320(Δ-0.004432, 약 7.3% 개선). 나머지 14개 case는 학습 범위 내라 변화 없음(설계대로 정확히 타겟팅)."
+    note: >
+      I class(2026-07-01, 사용자 요청) — 고마모 구간 과소예측 문제(I7/I13/I18 전부
+      NEGATIVE)에 대한 네 번째 각도: 학습을 바꾸는 대신 추론 시점 후처리. Kim et al.(2026,
+      "Robust tool wear prediction under novel operating conditions via physics-guided
+      unsupervised domain adaptation")의 PGA 채택.
+
+      수식: VB(t)=ξ·v^p·f^q·d^r·t^m(Taylor tool-life), PGA(t,ŷ)=ŷ(t) for t≤t*;
+      ŷ(t)·(VB(t)/VB(t*)) for t>t*. t*=학습 범위에서 관측된 최대 가공시간 — 그 이후는
+      DNN 외삽을 안 믿고 물리 모델 성장비율로 재스케일링.
+
+      NASA process_info.csv에 time/DOC/feed 이미 존재(cutting speed는 스핀들 속도 고정
+      설계라 상수에 흡수). LOCV 번역: source/target 대신 train14/held-out, t*=train
+      14-case 관측 최대 time(fold별, leakage-safe — 탐색 아닌 표준 회귀 fit).
+
+      확인 결과: 15-case 중 **Case11(23-run, 최장)만** 마지막 4-run이 train14 최대(81)를
+      초과(105) — 나머지 14개 case는 전부 학습 범위 내라 PGA 무작용. I8_S4의 기존
+      FeatLSTM predictions.csv(5-seed) 재사용, 재학습 없이 후처리만 적용.
+
+      결과(POSITIVE): 전체 15-case RMSE 0.087941→0.087646(Δ-0.000295). Case11 단독
+      0.060753→0.056320(Δ-0.004432, 약 7.3% 개선) — 외삽 4-run(run20~23) 중 run20/21은
+      실측에 더 가까워짐, run22/23은 물리 모델 성장률이 실측보다 다소 가팔라 소폭
+      과대보정. 궤적 그림에서 15개 case 중 Case11만 raw/PGA 선이 갈라짐(나머지 14개
+      완전히 겹침) — 설계대로 정확히 타겟팅됨 확인. 분석 모델(log-log 회귀) R²
+      0.85~0.90(양호). I7/I13/I18 연속 NEGATIVE 이후 첫 POSITIVE — 다만 이 LOCV
+      구조상 작용 범위가 Case11 1개에 국한돼 효과가 제한적.
+      exec: experiments/executions/class_I/I19/S1/2026-07-01_170938_physics_guided_adjustment
+
   - id: hpo-kl-ensemble
     notion_id: I11
     notion_url: https://app.notion.com/p/38f3fe1c1eaf81d997a8d12715f60cb3
