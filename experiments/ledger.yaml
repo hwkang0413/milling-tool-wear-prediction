@@ -1002,6 +1002,61 @@ experiments:
       exec: experiments/executions/class_I/I19/S1/2026-07-01_170938_physics_guided_adjustment,
       class_I/I19/S2/2026-07-01_172109_pga_sibling_support_set(ablation, NEGATIVE)
 
+  - id: pga-on-i16-ensemble
+    notion_id: I20
+    notion_url: https://app.notion.com/p/3903fe1c1eaf81f3b3bcc2f4a96afa0f
+    title: "PGA on I16 Ensemble Output"
+    thread: run-sequence
+    dataset: NASA
+    status: to-run
+    family_override: Ensemble
+    scripts: []
+    best: ""
+    note: >
+      계획만 수립(2026-07-01), 실행 보류 — 사용자 지시로 다음 세션에 실행 예정.
+      I19_S1의 PGA(Physics-Guided Adjustment)는 지금까지 I8_S4의 raw FeatLSTM 예측
+      에만 적용해봤음(Case11 단독 -7.3% 개선). 현재 전체 project best인 I16 앙상블
+      (prior_E_sharper, τ=0.007, 0.080965) 출력 위에는 한 번도 적용한 적 없음.
+
+      계획: I16_S1의 5-seed 앙상블 predictions.csv 재사용(재학습 없음) + I19_S1과 동일한
+      PGA 메커니즘(t*=train 14-case 풀링 최대 가공시간 — I19_S2의 sibling 방식은 NEGATIVE로
+      확인됐으므로 사용하지 않음) 재적용. Case11 마지막 4-run(외삽 구간)에만 작용 예상.
+      I16 raw vs I16+PGA 전체 15-case RMSE 및 Case11 단독 RMSE 비교.
+
+  - id: material-conditioned-training
+    notion_id: I21
+    notion_url: https://app.notion.com/p/3903fe1c1eaf8131a075fb2bc369ffb0
+    title: "Material-Conditioned Training"
+    thread: run-sequence
+    dataset: NASA
+    status: to-run
+    family_override: FeatLSTM
+    scripts: []
+    best: ""
+    note: >
+      계획만 수립(2026-07-01), 실행 보류 — 사용자 지시로 다음 세션에 실행 예정.
+      E2(case8-underprediction-rca)에서 cast_iron 편향이 근본원인으로 확인되고
+      steel-only 서브셋 학습 시 Case8 RMSE -4.82% 개선을 확인했으나, 이 진단 결과가
+      실제 모델 학습이나 I16 pool 구성에 반영된 적은 없음(material은 현재 meta feature로만
+      무관심하게 입력됨, cast_iron/steel 구분 학습은 미시도).
+
+      NASA 15-case: material=1(cast_iron) 8개(case1,2,3,4,9,10,11,12), material=2(steel)
+      7개(case5,7,8,13,14,15,16, case6 CASE_SCOPE 제외).
+
+      계획(검토할 3가지 설계 옵션):
+      1. Material-conditioned LOCV — test case와 같은 material의 case들만으로 학습
+         (fold당 train case 수가 14→6~7로 줄어드는 trade-off 검증 필요, E2 발견을
+         가장 직접적으로 검증하는 옵션)
+      2. Material-conditioned 후처리 보정 — 기존 풀링 학습 모델은 그대로 두고, material별
+         residual bias를 train-only로 추정해 test 예측에 보정(PGA와 유사한 후처리 패턴이나
+         물리 모델 대신 material 조건부 bias 보정)
+      3. Material 명시적 게이팅/분기(아키텍처 변경, 더 침습적) — FiLM식 modulation 또는
+         material별 별도 head
+
+      비교 기준: I8 baseline(0.087941, 풀링 학습) 대비 material-conditioned 버전의 전체
+      15-case RMSE. Leakage 안전(train pool을 material로 제한하는 것은 단순 부분집합이라
+      탐색/자동화 없음).
+
   - id: hpo-kl-ensemble
     notion_id: I11
     notion_url: https://app.notion.com/p/38f3fe1c1eaf81d997a8d12715f60cb3
