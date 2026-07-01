@@ -40,23 +40,15 @@ EXCLUDE_SUBSTR = [
     "predictions_with_uncertainty", "predictions_kl_",
 ]
 
-FAMILIES = ["FeatureMLP", "FeatLSTM", "FeatGRU", "FeatTCN", "BNN",
-            "CarryForward", "RandomForest", "XGBoost", "Ridge", "Lasso",
-            "ElasticNet", "PLSR", "GPR", "SVR",
-            "WDCNN", "ReprGRU", "ReprLSTM", "ReprTCN"]
-FAMILIES_BY_LEN = sorted(FAMILIES, key=len, reverse=True)
+import sys as _sys
+if str(ROOT / "scripts") not in _sys.path:
+    _sys.path.insert(0, str(ROOT / "scripts"))
+from _model_taxonomy import FAMILIES, family_of  # noqa: E402  (공유 모듈, 중복 정의 금지)
 
 DL_FAMILIES = ["FeatureMLP", "BNN", "FeatLSTM", "FeatGRU", "FeatTCN", "WDCNN", "ReprGRU", "ReprLSTM"]
 ML_FAMILIES = ["CarryForward", "Ridge", "RandomForest", "XGBoost", "SVR", "Lasso", "ElasticNet", "PLSR", "GPR"]
 
 _PALETTE = [plt.cm.tab20(i) for i in range(20)]
-
-
-def family_of(model: str) -> str | None:
-    for f in FAMILIES_BY_LEN:
-        if model.startswith(f):
-            return f
-    return None
 
 
 def locv_rmse(df: pd.DataFrame, model: str) -> tuple[float | None, int]:

@@ -168,6 +168,7 @@ experiments:
     thread: run-sequence
     dataset: NASA
     status: active
+    family_override: FeatGRU
     leaderboard:
       predictions: experiments/executions/class_B/B4/S1/2026-06-23_121057_shuffled_ablation/metrics/predictions.csv
       schema: long
@@ -193,6 +194,7 @@ experiments:
     thread: run-sequence
     dataset: NASA
     status: active
+    kind: ensemble
     leaderboard:
       predictions: experiments/executions/class_B/B5/S5/2026-06-24_165347_gating_with_lstm_prior/metrics/predictions_kl_1.0.csv
       schema: long
@@ -241,6 +243,7 @@ experiments:
     thread: run-sequence
     dataset: NASA
     status: active
+    family_override: FeatGRU
     leaderboard:
       predictions: experiments/executions/class_I/I1/S1/2026-06-23_142935_feature_component_ablation/metrics/predictions.csv
       schema: long
@@ -425,6 +428,7 @@ experiments:
     thread: run-sequence
     dataset: NASA
     status: active
+    kind: ensemble
     leaderboard:
       predictions: experiments/executions/class_I/I6/S1/2026-06-26_125946_noise_aug_kl_ensemble/metrics/predictions.csv
       schema: long
@@ -774,6 +778,7 @@ experiments:
     thread: run-sequence
     dataset: NASA
     status: active
+    kind: ensemble
     leaderboard:
       predictions: experiments/executions/class_I/I16/S1/2026-07-01_114220_full_pool_gating/metrics/predictions.csv
       schema: long
@@ -832,6 +837,7 @@ experiments:
     thread: run-sequence
     dataset: NASA
     status: active
+    kind: ensemble
     leaderboard:
       predictions: experiments/executions/class_I/I11/S1/2026-06-30_161214_hpo_kl_ensemble/metrics/predictions.csv
       schema: long
@@ -877,6 +883,7 @@ experiments:
     thread: run-sequence
     dataset: NASA
     status: active
+    family_override: FeatGRU
     leaderboard:
       predictions: experiments/executions/class_E/E1/S1/2026-06-23_122740_sequence_length_sensitivity/metrics/predictions.csv
       schema: long
