@@ -607,6 +607,45 @@ experiments:
       exec: experiments/executions/I12/S1/2026-06-30_164327_*,
       I12/S3/2026-06-30_165439_routing_signal_enrichment
 
+  - id: immd-cross-case-alignment
+    notion_id: I13
+    notion_url: https://app.notion.com/p/3903fe1c1eaf81e7b593eaa116b5787e
+    title: "IMMD 기반 Cross-Case Domain Alignment (FeatLSTM/FeatGRU/FeatTCN)"
+    thread: run-sequence
+    dataset: NASA
+    status: active
+    scripts:
+      - scripts/_i13_immd_runner.py
+      - scripts/run_I13_S1_immd_featlstm.py
+      - scripts/run_I13_S2_immd_featgru.py
+      - scripts/run_I13_S3_immd_feattcn.py
+    best: "전부 NEGATIVE — baseline(I8 HPO-best) 유지. FeatLSTM/FeatGRU/FeatTCN 3개 전부 악화."
+    note: >
+      I class(2026-07-01) — Peng et al.(2026, docs/papers/2026_Frequency-aware...)의
+      IMMD(process-condition weighted pairwise MMD) loss를 I8 HPO-best FeatLSTM/
+      FeatGRU/FeatTCN에 auxiliary loss로 추가. I12 결론(풀 확장/gate feature 강화 무효,
+      병목=base 모델의 case 간 일반화 가능성)에 대한 대응 — gate가 아닌 base 표현학습
+      단계에서 covariate shift를 직접 완화 시도.
+
+      구현: L_total=(1-λc)·L_MSE+λc·L_IMMD (Eq.24). L_IMMD=source(train case, run-level
+      hidden)-target(held-out test case, run-level hidden, VB 라벨 미사용) 간 pairwise
+      squared distance를 공정조건(DOC/feed/material, z-scored) 유사도 sigmoid weight로
+      가중평균 (Eq.20-22). λc(epoch)=sigmoid(k·(epoch/max_epoch-b)), k=8/b=0.5(fraction)/
+      γ=1.0 고정(논문 b∈[1,15] 표기는 스케일 불일치로 판단해 fraction 재해석, grid search
+      미실시). hidden은 L2-normalize 후 거리 계산.
+
+      S1=FeatLSTM(baseline I8_S4=0.087941), S2=FeatGRU(baseline=0.088087),
+      S3=FeatTCN(baseline=0.102023). 성공기준: Δ<-0.003(I12와 동일 임계값).
+
+      결과(NEGATIVE, 3개 전부): FeatLSTM 0.091414(Δ+0.003473), FeatGRU 0.091241
+      (Δ+0.003154), FeatTCN 0.117105(Δ+0.015083, 상대 최대 악화 ~15%). 원인 진단:
+      λc(epoch) 스케줄이 학습 후반(epoch/max≈1.0)에 λc≈0.98까지 상승 — 코사인 어닐링으로
+      LR이 최소가 되는 마지막 구간에 loss가 거의 전부 IMMD로 채워져 MSE(회귀) fine-tuning
+      신호가 억눌림. TCN이 파라미터 수가 적어 가장 민감했을 가능성. λc 상한을 낮추거나 b를
+      늦추는 재조정은 후속 실험 후보(미착수) — 현 스코프에서 I13은 NEGATIVE로 종결, I8
+      HPO-best가 계속 base 모델 best.
+      exec: experiments/executions/class_I/I13/S{1,2,3}/2026-07-01_*
+
   - id: hpo-kl-ensemble
     notion_id: I11
     notion_url: https://app.notion.com/p/38f3fe1c1eaf81d997a8d12715f60cb3
