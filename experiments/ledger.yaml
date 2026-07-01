@@ -782,7 +782,7 @@ experiments:
       - scripts/_i16_pool_cache.py
       - scripts/run_I16_S1_full_pool_gating.py
       - scripts/run_I16_S2_finetau_and_diagnosis.py
-    best: "prior_E_sharper(τ=0.007) RMSE=0.080965±0.002223 (Δ_I11=−0.002094) — I11(0.083059) 갱신, 전체 NEW BEST. 성공기준(Δ<-0.003)은 미세 τ탐색(S2, 0.006~0.009)으로도 돌파 못함 — τ만으로는 한계로 확정."
+    best: "prior_E_sharper(τ=0.007) RMSE=0.080965±0.002223 (Δ_I11=−0.002094) — I11(0.083059) 갱신, 전체 NEW BEST. 성공기준(Δ<-0.003)은 미세 τ탐색(S2, 0.006~0.009)으로도 돌파 못함 — τ만으로는 한계로 확정. Case1 제외(14-case) RMSE=0.074196±0.001725(R²=0.865) — Case1이 지표를 크게 끌어올림. GatingNet 추론시간=0.0151ms/run(gate 단독, base 16모델 forward 미포함)."
     note: >
       I class(2026-07-01, 사용자 요청) — CarryForward를 제외한 전 모델 계열(16개: FeatLSTM/
       FeatGRU/FeatTCN/ReprGRU/ReprLSTM/WDCNN/BNN/XGBoost/SVR/RandomForest/GPR/ElasticNet/

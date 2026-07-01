@@ -1,8 +1,12 @@
-"""공유 산출물 헬퍼 — 산출물 정책(2026-06-23).
+"""공유 산출물 헬퍼 — 산출물 정책(2026-06-23, 2026-07-01 확장).
 
 모든 실험 스크립트는 RMSE '집계'만 저장하지 말고, 사후 분석이 가능하도록:
   (1) 모델별 per-run **test 예측을 집계 전에 기록** → metrics/predictions.csv
   (2) **case별 VB 실측 vs 예측 trajectory** → figures/vb_trajectories.{png,svg}
+  (3) **inference time** (추론 1회 소요 시간, ms) → summary.json에 기록
+  (4) **Case 1 제외 성능** (RMSE/R²/MAE) → 전체 15-case 지표와 나란히 기록
+      (Case 1은 비단조로 알려진 이상 케이스 — project_oracle_routing_bottleneck 참고;
+      전체 성능과 "Case1 제외" 성능을 함께 봐야 그 케이스가 지표를 얼마나 흔드는지 드러남)
 를 반드시 산출한다. 보간(NON_OBSERVED) run은 open marker/회색으로 시각 구분한다.
 
 사용:
@@ -10,9 +14,16 @@
     collect(rows, "FeatLSTM", seed, case, runs, vb_true, vb_pred, NON_OBSERVED_RUNS)
     df = save_predictions(rows, out_dir / "metrics")
     plot_case_trajectories(df, out_dir / "figures", title="B1_S1")
+    metrics_all = locv_metrics_from_predictions(df)
+    metrics_no_case1 = locv_metrics_from_predictions(df, exclude_cases={1})
+    with inference_timer(summary, "inference_time_ms_total"):
+        pred = model.predict(x_test)
+    summary["inference_time_ms_per_run"] = summary["inference_time_ms_total"] / n_runs
 """
 from __future__ import annotations
 
+import time as _time
+from contextlib import contextmanager
 from pathlib import Path
 
 import matplotlib
@@ -36,17 +47,23 @@ def compute_metrics(y_true, y_pred) -> dict[str, float]:
     return {"rmse": rmse, "r2": r2, "mae": mae}
 
 
-def locv_metrics_from_predictions(df: pd.DataFrame) -> pd.DataFrame:
-    """predictions.csv → 모델별 LOCV-15 observed-VB {RMSE,R²,MAE} mean±std.
+def locv_metrics_from_predictions(df: pd.DataFrame, exclude_cases: set[int] | None = None) -> pd.DataFrame:
+    """predictions.csv → 모델별 LOCV observed-VB {RMSE,R²,MAE} mean±std.
 
     프로토콜(A1): observed-VB만, **per-case 지표 → case 평균**(seed별) → seed mean±std.
     R²는 case별 NaN(표본<2)을 nanmean으로 제외. 모든 정책준수 실험에 공통 적용.
+
+    exclude_cases: 집계에서 제외할 case 번호 집합(예: {1} → Case1 제외 성능). 기본 None=전체
+    15-case. 정책(2026-07-01): 모든 실험은 전체 지표와 Case1 제외 지표를 나란히 산출한다 —
+    locv_metrics_from_predictions(df) 와 locv_metrics_from_predictions(df, exclude_cases={1}).
     """
     def _nanmean(vals):
         vals = [v for v in vals if v == v]   # drop NaN without RuntimeWarning
         return float(np.mean(vals)) if vals else float("nan")
 
     obs = df[df["observed"]] if "observed" in df.columns else df
+    if exclude_cases:
+        obs = obs[~obs["case"].isin(exclude_cases)]
     seed_rows = []
     for (model, seed), g in obs.groupby(["model", "seed"]):
         per_case = [compute_metrics(c["vb_true"], c["vb_pred"]) for _, c in g.groupby("case")]
@@ -65,6 +82,27 @@ def locv_metrics_from_predictions(df: pd.DataFrame) -> pd.DataFrame:
                   n_seed=("seed", "nunique"))
              .reset_index())
     return out
+
+
+def locv_metrics_excluding_case1(df: pd.DataFrame) -> pd.DataFrame:
+    """locv_metrics_from_predictions(df, exclude_cases={1})의 편의 래퍼."""
+    return locv_metrics_from_predictions(df, exclude_cases={1})
+
+
+@contextmanager
+def inference_timer(record: dict, key: str = "inference_time_ms"):
+    """추론 구간 소요시간(ms)을 record[key]에 기록하는 컨텍스트 매니저.
+
+    사용:
+        summary = {}
+        with inference_timer(summary, "inference_time_ms_total"):
+            pred = model.predict(x_test)   # 또는 LOCV 전체 predict 루프
+        summary["inference_time_ms_per_run"] = summary["inference_time_ms_total"] / n_runs
+    학습(fit) 시간은 포함하지 않음 — with 블록 안에는 순수 추론(예측) 호출만 넣을 것.
+    """
+    t0 = _time.perf_counter()
+    yield
+    record[key] = (_time.perf_counter() - t0) * 1000.0
 
 
 def collect(rows, model, seed, case, runs, vb_true, vb_pred, non_observed):
