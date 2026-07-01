@@ -841,6 +841,7 @@ experiments:
     scripts:
       - scripts/run_I17_S1_feature_pool_correlation.py
       - scripts/run_I17_S2_reduced_pool_featlstm.py
+      - scripts/run_I17_S3_sfs_search.py
     best: "[NEGATIVE] S2: 34-dim 축소 pool FeatLSTM RMSE=0.125679±0.004589 (Δ_I8=+0.037738, 43% 악화). 표준화 비용(+0.015)+신규 feature 비용(+0.023) confound — I8 하이퍼파라미터 재튜닝 없이는 새 feature의 순수 효과 결론 불가."
     note: >
       I class(2026-07-01, 사용자 요청) — FeatLSTM 전용 feature engineering 심화. 처음엔
