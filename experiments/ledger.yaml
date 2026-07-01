@@ -661,6 +661,7 @@ experiments:
       - scripts/_i14_monoreg_runner.py
       - scripts/run_I14_S1_monoreg_featlstm.py
       - scripts/run_I14_S2_monoreg_featgru.py
+      - scripts/run_I14_S3_monoreg_featgru_case1_included.py
     best: "FeatGRU+MonoReg RMSE=0.082686±0.001913 (Δ_I8=−0.005400) — 성공기준(Δ<-0.003) 충족, base 모델 신규 best. I11 앙상블(0.083059)보다도 낮음."
     note: >
       I class(2026-07-01) — Kim et al.(2026, docs/papers/2026_Robust tool wear
@@ -689,7 +690,13 @@ experiments:
       의의: **단일 base 모델(FeatGRU+MonoReg)이 3-모델 KL 앙상블(I11, 0.083059)보다 낮은
       RMSE 단독 달성** — 후속으로 I11 pool의 FeatGRU_I8을 FeatGRU_MonoReg로 교체하는
       앙상블 재구성 검토 가치 있음(미착수).
-      exec: experiments/executions/class_I/I14/S{1,2}/2026-07-01_*
+      S3(2026-07-01, 사용자 요청 어블레이션): Case1 제외(λ_mono=0) 없이 Case1도 mono
+      정규화 적용 → 5-seed RMSE 0.085404±0.002429(Δ vs S2 = +0.002718, 악화). Per-case 비교
+      결과 차이가 **오직 case1**에만 있음(나머지 14 case는 소수점 4자리까지 완전 동일 — mono
+      제외 여부는 해당 case가 target일 때만 영향, 다른 fold 학습 데이터엔 무관). case1
+      RMSE 0.1543→0.1951(+0.0408). 비단조 case에 monotonicity를 강제하면 그 case만 정확히
+      나빠짐을 확인 — S2의 Case1 제외 설계가 정확했음을 검증.
+      exec: experiments/executions/class_I/I14/S{1,2,3}/2026-07-01_*
 
   - id: immd-monoreg-combined
     notion_id: I15

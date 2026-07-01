@@ -97,13 +97,14 @@ def fit_predict_rnn_monoreg(
     margin: float = MONO_MARGIN,
     tau_d: float = MONO_TAU_D,
     epochs: int = EPOCHS,
+    excluded_cases: set[int] = MONO_EXCLUDED_CASES,
 ) -> np.ndarray:
     torch.manual_seed(seed)
     if device.type == "cuda":
         torch.cuda.manual_seed_all(seed)
     rng = np.random.default_rng(seed)
     train_ids = list(train_cases)
-    disable_mono = test_case_id in MONO_EXCLUDED_CASES
+    disable_mono = test_case_id in excluded_cases
 
     all_vb = np.concatenate([train_cases[c]["vb"] for c in train_ids])
     ymu, ysd = float(all_vb.mean()), max(float(all_vb.std()), 1e-8)
