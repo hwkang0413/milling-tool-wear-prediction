@@ -781,7 +781,8 @@ experiments:
     scripts:
       - scripts/_i16_pool_cache.py
       - scripts/run_I16_S1_full_pool_gating.py
-    best: "prior_E_sharper(τ=0.007) RMSE=0.080965±0.002223 (Δ_I11=−0.002094) — I11(0.083059) 갱신, 전체 NEW BEST. 단 성공기준(Δ<-0.003)은 근소 미달."
+      - scripts/run_I16_S2_finetau_and_diagnosis.py
+    best: "prior_E_sharper(τ=0.007) RMSE=0.080965±0.002223 (Δ_I11=−0.002094) — I11(0.083059) 갱신, 전체 NEW BEST. 성공기준(Δ<-0.003)은 미세 τ탐색(S2, 0.006~0.009)으로도 돌파 못함 — τ만으로는 한계로 확정."
     note: >
       I class(2026-07-01, 사용자 요청) — CarryForward를 제외한 전 모델 계열(16개: FeatLSTM/
       FeatGRU/FeatTCN/ReprGRU/ReprLSTM/WDCNN/BNN/XGBoost/SVR/RandomForest/GPR/ElasticNet/
@@ -811,7 +812,18 @@ experiments:
       결론: **I16이 신규 전체 공식 best**(0.080965, I11 대비 Δ-0.002094). 단 이 project의
       성공기준(Δ<-0.003)에는 근소 미달 — "개선은 확실하나 문턱은 못 넘음"으로 판정.
       NASA 목표(≤0.080mm) 대비 gap=0.000965mm로 최초로 1mm 미만 gap 진입.
-      exec: experiments/executions/class_I/I16/S1/2026-07-01_114220_*
+
+      S2(2026-07-01, 후속) — (1) τ 미세 탐색(0.006/0.0065/0.007/0.0075/0.008/0.0085/0.009):
+      τ=0.007이 그대로 최적(0.080965) — 더 촘촘히 찾아도 성공기준 미달 확정, τ 튜닝만으론
+      한계. (2) case5/11/13 악화 원인 진단(τ=0.007 arm, gate weight 분석): 셋 다 gate가
+      FeatLSTM+FeatGRU에 83~85% 집중하는데, **이 블렌드가 단일 최고 모델보다 나쁨** —
+      case5: gate 0.0676 vs FeatGRU단독 0.0558, case11: gate 0.0617 vs FeatGRU단독 0.0538,
+      case13: gate 0.1657 vs FeatLSTM단독 0.1330(최악). 원인: prior가 전역 평균 성능으로
+      고정돼(GRU 평균은 좋음→prior 32%) case-국소 성능 반전(예: case13에서 GRU가 유독
+      나쁨)에 gate가 충분히 적응 못함 — λ_KL=1.0 anchoring이 case별 재조정을 억제.
+      I6_S2("weights≈prior 고정")와 동일 계열의 구조적 한계 재확인.
+      exec: experiments/executions/class_I/I16/S1/2026-07-01_114220_*,
+      class_I/I16/S2/2026-07-01_125922_finetau_and_diagnosis
 
   - id: hpo-kl-ensemble
     notion_id: I11
