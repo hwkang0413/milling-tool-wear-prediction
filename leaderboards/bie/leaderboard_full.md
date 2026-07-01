@@ -4,6 +4,16 @@
 - Source: `experiments/ledger.yaml` (status=active only) · best 1줄 요약은 `leaderboard.md`
 - 자동 생성 — 수정 금지(생성기: `scripts/gen_leaderboard_full.py`).
 
+## I16: Full-Pool Prior-KL GatingNet Ensemble (16 models, CarryForward 제외)  ·  `experiments/executions/class_I/I16/S1/2026-07-01_114220_full_pool_gating/metrics/predictions.csv`
+
+| # | Model | RMSE | R² | MAE | seeds |
+|---|---|---|---|---|---|
+| 1 🏆 | `prior_E_sharper` | 0.080965 ± 0.0022 | +0.767 | 0.067016 | 5 |
+| 2 | `prior_A_sharp` | 0.081333 ± 0.0022 | +0.791 | 0.067154 | 5 |
+| 3 | `prior_D_supersharp` | 0.082185 ± 0.0021 | +0.751 | 0.068093 | 5 |
+| 4 | `prior_B_medium` | 0.082436 ± 0.0023 | +0.810 | 0.067377 | 5 |
+| 5 | `prior_C_flat` | 0.085870 ± 0.0020 | +0.808 | 0.069763 | 5 |
+
 ## I11: HPO-best + GatingNet KL Ensemble (I8 base 교체)  ·  `experiments/executions/class_I/I11/S1/2026-06-30_161214_hpo_kl_ensemble/metrics/predictions.csv`
 
 | # | Model | RMSE | R² | MAE | seeds |

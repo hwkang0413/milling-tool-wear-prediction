@@ -767,6 +767,52 @@ experiments:
       유지 — I14/I15 어느 쪽도 honest 기준으로는 앙상블을 갱신하지 못했다.
       exec: experiments/executions/class_I/I15/S{1,2,3,4}/2026-07-01_*
 
+  - id: full-pool-gating
+    notion_id: I16
+    notion_url: https://app.notion.com/p/3903fe1c1eaf81d88828f28a32be4d84
+    title: "Full-Pool Prior-KL GatingNet Ensemble (16 models, CarryForward 제외)"
+    thread: run-sequence
+    dataset: NASA
+    status: active
+    leaderboard:
+      predictions: experiments/executions/class_I/I16/S1/2026-07-01_114220_full_pool_gating/metrics/predictions.csv
+      schema: long
+      model: best
+    scripts:
+      - scripts/_i16_pool_cache.py
+      - scripts/run_I16_S1_full_pool_gating.py
+    best: "prior_E_sharper(τ=0.007) RMSE=0.080965±0.002223 (Δ_I11=−0.002094) — I11(0.083059) 갱신, 전체 NEW BEST. 단 성공기준(Δ<-0.003)은 근소 미달."
+    note: >
+      I class(2026-07-01, 사용자 요청) — CarryForward를 제외한 전 모델 계열(16개: FeatLSTM/
+      FeatGRU/FeatTCN/ReprGRU/ReprLSTM/WDCNN/BNN/XGBoost/SVR/RandomForest/GPR/ElasticNet/
+      Lasso/Ridge/FeatureMLP/PLSR, 각 all-time best 구성)을 prior-KL GatingNet으로 결합.
+      prior_i=softmax(-RMSE_i/τ) 수식으로 초기 가중치를 성능 비례 생성.
+
+      선례 B5_S8(13-model gating, prior=[LSTM 0.5,GRU 0.2,나머지 uniform])이 실제 RMSE
+      0.09279로 NEGATIVE("풀 확장 역효과+가중치 자유도 과잉"). 이번은 (1) I5/I8/I14/I15로
+      개선된 base 모델, (2) 수식화된 prior로 차별화. Oracle-16(사전 계산)=0.060474.
+
+      아키텍처는 B5_S8/I6/I11과 동일(GatingNet+KL, λ_KL=1.0). Case1 특정 예외 없음
+      (feedback_no_test_informed_locv_exceptions 준수) — prior는 전체 15-case 집계 RMSE로
+      한 번만 계산해 전체 fold 동일 적용. 성공기준: I11(0.083059) 대비 Δ<-0.003.
+
+      결과(POSITIVE, B5_S8과 반대): τ 5개 arm 탐색 — D(τ=0.005)=0.082185, E(τ=0.007)=
+      **0.080965(Δ_I11=−0.002094, best)**, A(τ=0.01)=0.081333, B(τ=0.02)=0.082436,
+      C(τ=0.05, flat)=0.085870. τ가 작을수록(뾰족할수록) 대체로 개선되나 단조는 아님 —
+      τ=0.005(FeatLSTM+FeatGRU 93.7% 집중)는 오히려 τ=0.007/0.01보다 나쁨, sweet spot은
+      τ≈0.007 부근. Flat(C)은 명확히 최악 — B5_S8의 "가중치 자유도 과잉" 진단과 일치하는
+      방향(prior가 flat할수록 gate가 자유롭게 과적합할 여지 커짐).
+
+      B5_S8과의 결정적 차이: (1) base 모델이 그때보다 훨씬 강함(I5 noise-aug/I8 HPO/I14·I15
+      반영), (2) prior가 이산적 임의값(0.5/0.2)이 아니라 성능 기반 연속 수식이라 "자유도"를
+      더 세밀하게 제어 가능했음. Per-case: case16(-0.0316)/14/4/8/12/2/7/3 등 11/15 case에서
+      개선, case13(+0.0218)/5/11는 악화 — 넓게 분산된 개선(1~2 case에 쏠리지 않음).
+
+      결론: **I16이 신규 전체 공식 best**(0.080965, I11 대비 Δ-0.002094). 단 이 project의
+      성공기준(Δ<-0.003)에는 근소 미달 — "개선은 확실하나 문턱은 못 넘음"으로 판정.
+      NASA 목표(≤0.080mm) 대비 gap=0.000965mm로 최초로 1mm 미만 gap 진입.
+      exec: experiments/executions/class_I/I16/S1/2026-07-01_114220_*
+
   - id: hpo-kl-ensemble
     notion_id: I11
     notion_url: https://app.notion.com/p/38f3fe1c1eaf81d997a8d12715f60cb3
