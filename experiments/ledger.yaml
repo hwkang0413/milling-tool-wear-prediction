@@ -654,7 +654,7 @@ experiments:
     dataset: NASA
     status: active
     leaderboard:
-      predictions: experiments/executions/class_I/I14/S2/2026-07-01_101109_monoreg_featgru/metrics/predictions.csv
+      predictions: experiments/executions/class_I/I14/S3/2026-07-01_105107_monoreg_featgru_case1_included/metrics/predictions.csv
       schema: long
       model: best
     scripts:
@@ -662,7 +662,7 @@ experiments:
       - scripts/run_I14_S1_monoreg_featlstm.py
       - scripts/run_I14_S2_monoreg_featgru.py
       - scripts/run_I14_S3_monoreg_featgru_case1_included.py
-    best: "FeatGRU+MonoReg RMSE=0.082686±0.001913 (Δ_I8=−0.005400) — 성공기준(Δ<-0.003) 충족, base 모델 신규 best. I11 앙상블(0.083059)보다도 낮음."
+    best: "[정정 2026-07-01] 공식 수치=S3(Case1 예외 없음, honest) FeatGRU RMSE=0.085404±0.002429 (Δ_I8=−0.002682) — 성공기준(Δ<-0.003) 미달, I11 앙상블(0.083059) 갱신 실패. S2(0.082686, Case1 mono 제외)는 look-ahead bias로 공식 순위/best 주장에서 제외(아래 정정 사유 참고)."
     note: >
       I class(2026-07-01) — Kim et al.(2026, docs/papers/2026_Robust tool wear
       prediction...)의 PLPR(Pseudo-Label-based Pairwise Regularization)을 우리 LOCV
@@ -694,8 +694,17 @@ experiments:
       정규화 적용 → 5-seed RMSE 0.085404±0.002429(Δ vs S2 = +0.002718, 악화). Per-case 비교
       결과 차이가 **오직 case1**에만 있음(나머지 14 case는 소수점 4자리까지 완전 동일 — mono
       제외 여부는 해당 case가 target일 때만 영향, 다른 fold 학습 데이터엔 무관). case1
-      RMSE 0.1543→0.1951(+0.0408). 비단조 case에 monotonicity를 강제하면 그 case만 정확히
-      나빠짐을 확인 — S2의 Case1 제외 설계가 정확했음을 검증.
+      RMSE 0.1543→0.1951(+0.0408).
+
+      **[정정, 2026-07-01, 사용자 지적]**: S2의 "case1 제외" 규칙(MONO_EXCLUDED_CASES={1})은
+      Case1이 비단조라는 사실 — 이전 오라클 분석(I12)에서 held-out 예측 성능을 보고 확인한
+      사실 — 을 근거로 만들어졌다. LOCV에서 Case1이 정확히 held-out target인 그 fold에만
+      특별 취급을 적용한다는 것은, 실전에서는 알 수 없는 정보(그 case가 어떻게 거동하는지)를
+      미리 알고 파이프라인을 그 case에 맞춰 조정한 것과 같다 — VB 라벨이 그래디언트에 새는
+      classic leakage는 아니지만, "어떤 fold를 봐줄지"를 test 결과로 정한 **procedural
+      leakage**다. 따라서 S2(0.082686, "I11 앙상블 갱신")는 look-ahead bias가 낀 수치이며
+      공식 리더보드/best 주장에서 제외한다. **S3(0.085404, Case1도 동일 취급)가 공식 수치**이며
+      이는 I11(0.083059)을 갱신하지 못한다 — I11이 계속 전체 공식 best.
       exec: experiments/executions/class_I/I14/S{1,2,3}/2026-07-01_*
 
   - id: immd-monoreg-combined
@@ -706,14 +715,16 @@ experiments:
     dataset: NASA
     status: active
     leaderboard:
-      predictions: experiments/executions/class_I/I15/S1/2026-07-01_103236_immd_monoreg_featlstm/metrics/predictions.csv
+      predictions: experiments/executions/class_I/I15/S3/2026-07-01_105942_immd_monoreg_featlstm_honest/metrics/predictions.csv
       schema: long
       model: best
     scripts:
       - scripts/_i15_immd_monoreg_runner.py
       - scripts/run_I15_S1_immd_monoreg_featlstm.py
       - scripts/run_I15_S2_immd_monoreg_featgru.py
-    best: "FeatLSTM+IMMD+MonoReg RMSE=0.084000±0.002712 (Δ_I8=−0.003941, Δ_I14=−0.001925) — FeatLSTM 신규 best, 성공기준 최초 충족. FeatGRU는 0.083259(Δ_I14=+0.000573, I14 단독이 여전히 GRU/전체 best)."
+      - scripts/run_I15_S3_immd_monoreg_featlstm_honest.py
+      - scripts/run_I15_S4_immd_monoreg_featgru_honest.py
+    best: "[정정 2026-07-01] 공식 수치=S3/S4(Case1 예외 없음, honest). FeatLSTM RMSE=0.084666±0.002274(Δ_I8=−0.003275, 성공기준 근소 충족), FeatGRU RMSE=0.085799±0.002013(Δ_I8=−0.002288, 미달). 둘 다 I11 앙상블(0.083059) 갱신 실패. S1/S2(0.084000/0.083259, Case1 mono 제외)는 look-ahead bias로 공식 순위/best 주장에서 제외."
     note: >
       I class(2026-07-01) — I13(IMMD, feature-space cross-case alignment, NEGATIVE)과
       I14(run-order MonoReg, output-space, POSITIVE)를 동시 적용. I13 실패 원인(고정
@@ -742,9 +753,19 @@ experiments:
 
       결론: DWA가 IMMD의 실패 원인(고정 스케줄)을 실제로 해소함을 확인(가설 검증 성공).
       IMMD+MonoReg 조합은 FeatLSTM에는 순이익, FeatGRU에는 case1/12 개선과 case9/10/11/13
-      악화가 상쇄돼 중립. 전체 project best는 I14_S2 FeatGRU(0.082686) 그대로 유지, I15_S1
-      FeatLSTM(0.084000)이 FeatLSTM 계열 신규 best로 leaderboard 등재.
-      exec: experiments/executions/class_I/I15/S{1,2}/2026-07-01_*
+      악화가 상쇄돼 중립.
+
+      **[정정, 2026-07-01, 사용자 지적]**: S1/S2는 I14와 동일한 MONO_EXCLUDED_CASES={1}
+      규칙(Case1을 mono에서 제외)을 재사용했는데, 이 규칙 자체가 Case1의 held-out 성능을
+      사전에 들여다보고 만든 것이라 procedural leakage — 위 "case1 극적 개선" 서술의 수치도
+      이 편향이 섞여 있었다. S3/S4(Case1도 다른 case와 동일하게 mono 적용, honest)로
+      재실행: **FeatLSTM 0.084666±0.002274(Δ_I8=−0.003275, 성공기준 근소 충족)**, **FeatGRU
+      0.085799±0.002013(Δ_I8=−0.002288, 미달)**. Per-case 비교 결과 S1→S3, S2→S4 차이는
+      **오직 case1**에서만 발생(LSTM +0.0100, GRU +0.0381; 나머지 14 case 완전 동일) —
+      IMMD는 case1을 제외하지 않았으므로 look-ahead 영향이 I14보다 작지만(특히 LSTM은
+      0.084000→0.084666으로 미미) 여전히 존재. 전체 project best는 I11_S1(0.083059) 그대로
+      유지 — I14/I15 어느 쪽도 honest 기준으로는 앙상블을 갱신하지 못했다.
+      exec: experiments/executions/class_I/I15/S{1,2,3,4}/2026-07-01_*
 
   - id: hpo-kl-ensemble
     notion_id: I11
@@ -753,9 +774,13 @@ experiments:
     thread: run-sequence
     dataset: NASA
     status: active
+    leaderboard:
+      predictions: experiments/executions/class_I/I11/S1/2026-06-30_161214_hpo_kl_ensemble/metrics/predictions.csv
+      schema: long
+      model: best
     scripts:
       - scripts/run_I11_S1_hpo_kl_ensemble.py
-    best: "S3_Both_I8/prior_A RMSE=0.083059±0.002506 (Δ_I6=−0.001327) — I6_S1(0.084386) 갱신. 전체 NEW BEST."
+    best: "S3_Both_I8/prior_A RMSE=0.083059±0.002506 (Δ_I6=−0.001327) — I6_S1(0.084386) 갱신. 전체 NEW BEST(2026-07-01 기준에도 유효 — I14/I15의 look-ahead 정정 이후 재확인)."
     note: >
       I class(2026-06-30) — I6_S1의 3-모델 KL 앙상블 구조 유지하되 FeatLSTM·FeatGRU를
       I8 HPO-best로 교체. GPR(I5-a10)는 고정.
