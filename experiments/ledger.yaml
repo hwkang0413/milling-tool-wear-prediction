@@ -89,7 +89,7 @@ experiments:
     dataset: NASA
     status: active
     leaderboard:
-      predictions: experiments/executions/B1/S1/2026-06-23_114012_comparison_feature_based/metrics/predictions.csv
+      predictions: experiments/executions/class_B/B1/S1/2026-06-23_114012_comparison_feature_based/metrics/predictions.csv
       schema: long
       model: best
     scripts:
@@ -132,7 +132,7 @@ experiments:
     dataset: NASA
     status: active   # 완료 (S1+S2, 5-segment). idx_start 오염 이슈 폐기됨(2026-06-23)
     leaderboard:
-      predictions: experiments/executions/B2/S1/2026-06-23_173526_segment_ablation/metrics/predictions.csv
+      predictions: experiments/executions/class_B/B2/S1/2026-06-23_173526_segment_ablation/metrics/predictions.csv
       schema: long
       model: best
     scripts:
@@ -169,7 +169,7 @@ experiments:
     dataset: NASA
     status: active
     leaderboard:
-      predictions: experiments/executions/B4/S1/2026-06-23_121057_shuffled_ablation/metrics/predictions.csv
+      predictions: experiments/executions/class_B/B4/S1/2026-06-23_121057_shuffled_ablation/metrics/predictions.csv
       schema: long
       model: best
     aliases: [H19]
@@ -194,7 +194,7 @@ experiments:
     dataset: NASA
     status: active
     leaderboard:
-      predictions: experiments/executions/B5/S5/2026-06-24_165347_gating_with_lstm_prior/metrics/predictions_kl_1.0.csv
+      predictions: experiments/executions/class_B/B5/S5/2026-06-24_165347_gating_with_lstm_prior/metrics/predictions_kl_1.0.csv
       schema: long
       model: kl_1.0
     aliases: [B6]
@@ -242,7 +242,7 @@ experiments:
     dataset: NASA
     status: active
     leaderboard:
-      predictions: experiments/executions/I1/S1/2026-06-23_142935_feature_component_ablation/metrics/predictions.csv
+      predictions: experiments/executions/class_I/I1/S1/2026-06-23_142935_feature_component_ablation/metrics/predictions.csv
       schema: long
       model: best
     aliases: [H20]
@@ -278,7 +278,7 @@ experiments:
     dataset: NASA
     status: active
     leaderboard:
-      predictions: experiments/executions/I2/S1/2026-06-23_171620_delta_representation_ablation/metrics/predictions.csv
+      predictions: experiments/executions/class_I/I2/S1/2026-06-23_171620_delta_representation_ablation/metrics/predictions.csv
       schema: long
       model: best
     scripts:
@@ -302,7 +302,7 @@ experiments:
     dataset: NASA
     status: active
     leaderboard:
-      predictions: experiments/executions/I3/S2/2026-06-24_100441_repr_gru_forecast_pretrain/metrics/predictions.csv
+      predictions: experiments/executions/class_I/I3/S2/2026-06-24_100441_repr_gru_forecast_pretrain/metrics/predictions.csv
       schema: long
       model: best
     renumber_note: >
@@ -400,7 +400,7 @@ experiments:
     dataset: NASA
     status: active
     leaderboard:
-      predictions: experiments/executions/I5/S1/2026-06-26_105338_noise_all_b1/metrics/predictions.csv
+      predictions: experiments/executions/class_I/I5/S1/2026-06-26_105338_noise_all_b1/metrics/predictions.csv
       schema: long
       model: best
     scripts:
@@ -426,7 +426,7 @@ experiments:
     dataset: NASA
     status: active
     leaderboard:
-      predictions: experiments/executions/I6/S1/2026-06-26_125946_noise_aug_kl_ensemble/metrics/predictions.csv
+      predictions: experiments/executions/class_I/I6/S1/2026-06-26_125946_noise_aug_kl_ensemble/metrics/predictions.csv
       schema: long
       model: best
     scripts:
@@ -646,6 +646,51 @@ experiments:
       HPO-best가 계속 base 모델 best.
       exec: experiments/executions/class_I/I13/S{1,2,3}/2026-07-01_*
 
+  - id: monoreg-run-order
+    notion_id: I14
+    notion_url: https://app.notion.com/p/3903fe1c1eaf815b9473e350499b17c7
+    title: "Run-order Monotonicity-Consistency Regularization (PLPR 변형, FeatLSTM/FeatGRU)"
+    thread: run-sequence
+    dataset: NASA
+    status: active
+    leaderboard:
+      predictions: experiments/executions/class_I/I14/S2/2026-07-01_101109_monoreg_featgru/metrics/predictions.csv
+      schema: long
+      model: best
+    scripts:
+      - scripts/_i14_monoreg_runner.py
+      - scripts/run_I14_S1_monoreg_featlstm.py
+      - scripts/run_I14_S2_monoreg_featgru.py
+    best: "FeatGRU+MonoReg RMSE=0.082686±0.001913 (Δ_I8=−0.005400) — 성공기준(Δ<-0.003) 충족, base 모델 신규 best. I11 앙상블(0.083059)보다도 낮음."
+    note: >
+      I class(2026-07-01) — Kim et al.(2026, docs/papers/2026_Robust tool wear
+      prediction...)의 PLPR(Pseudo-Label-based Pairwise Regularization)을 우리 LOCV
+      구조에 맞게 단순화한 변형. 원 PLPR은 target 도메인에 순서 정보가 없어 epoch-lagged
+      pseudo-label로 상대 순서를 추론하지만, 우리는 held-out case의 run 순서(=시간 순서)가
+      이미 근사적 마모 순서이므로 pseudo-label 추론 없이 run 순서를 직접 ranking 정답으로
+      사용. VB 실측값은 미사용(observed-VB-only 정책 준수).
+
+      구현: L_mono=held-out case 자체 예측값의 run-order pair(i<j) margin ranking loss,
+      g(d)=1-exp(-d/τ_d) 거리 가중(추가 refinement). L_total=λ_source·L_MSE+λ_mono·L_mono,
+      λ는 DWA(Liu 2019 방식, {source,mono} 2-term)로 매 epoch 자동조정 — I13(IMMD) 실패
+      원인(고정 sigmoid λc 스케줄이 학습 후반 MSE 신호를 지움)에 대한 직접 대응.
+      Case1(비단조 확인됨, project_oracle_routing_bottleneck)은 λ_mono=0 강제.
+      고정값: margin ε=0.05, τ_d=3.0, DWA τ=2.0(grid search 미실시).
+
+      S1=FeatLSTM(baseline I8_S4=0.087941), S2=FeatGRU(baseline=0.088087). FeatTCN
+      제외(사용자 지시). 성공기준: Δ<-0.003, hard case(8/9/12/13) 개선 여부 별도 확인.
+
+      결과(POSITIVE): FeatLSTM 0.085925±0.001838(Δ−0.002016, 방향은 개선이나 기준 −0.003
+      미달), FeatGRU 0.082686±0.001913(Δ−0.005400, **기준 충족**). Case1 fold는 baseline과
+      완전 동일(λ_mono=0 검증됨 — 두 모델 모두 소수점 6자리까지 일치). Per-case 비교(vs I8):
+      대부분 case 광범위 개선(특히 case2/4/5/16), **case12(과대예측·delta baseline offset
+      케이스)는 양쪽 모델 모두 소폭 악화** — monotonicity 제약이 기존 과대예측 경향을 강화한
+      것으로 추정. hard case 8/9/13은 GRU 기준 개선, 13은 이미 최악이라 소폭 악화.
+      의의: **단일 base 모델(FeatGRU+MonoReg)이 3-모델 KL 앙상블(I11, 0.083059)보다 낮은
+      RMSE 단독 달성** — 후속으로 I11 pool의 FeatGRU_I8을 FeatGRU_MonoReg로 교체하는
+      앙상블 재구성 검토 가치 있음(미착수).
+      exec: experiments/executions/class_I/I14/S{1,2}/2026-07-01_*
+
   - id: hpo-kl-ensemble
     notion_id: I11
     notion_url: https://app.notion.com/p/38f3fe1c1eaf81d997a8d12715f60cb3
@@ -695,7 +740,7 @@ experiments:
     dataset: NASA
     status: active
     leaderboard:
-      predictions: experiments/executions/E1/S1/2026-06-23_122740_sequence_length_sensitivity/metrics/predictions.csv
+      predictions: experiments/executions/class_E/E1/S1/2026-06-23_122740_sequence_length_sensitivity/metrics/predictions.csv
       schema: long
       model: best
     aliases: [H21]
