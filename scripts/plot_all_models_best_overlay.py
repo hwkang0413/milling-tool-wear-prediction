@@ -10,7 +10,8 @@ predictions.csv를 스캔해 RMSE가 가장 낮은 실행을 찾아 case별로 o
 여러 모델의 조합이므로. B1_S2(case1 제외 14-case 평가)와 *_nstat3(3-stat 변형, 정책 외)도
 비교 기준이 다르거나 정책 미준수라 제외. I14_S2/I15_S1/S2(Case1 mono 제외, look-ahead
 bias로 정정됨, feedback_no_test_informed_locv_exceptions 참고)도 제외 — honest 버전
-(I14_S3/I15_S3/S4)만 사용.
+(I14_S3/I15_S3/S4)만 사용. I17_S3(SFS selection leakage 의심, 비공식,
+feedback_locv_selection_bias_search_vs_manual 참고)도 제외.
 
 Output: experiments/analysis/{ts}_all_models_best_overlay/
   all_overlay.{png,svg}, dl_overlay.{png,svg}, ml_overlay.{png,svg}
@@ -37,6 +38,7 @@ EXCLUDE_SUBSTR = [
     "/B1/S2/",  # case1 제외 14-case 평가(비교 기준 상이)
     "I14/S2/2026-07-01_101109_monoreg_featgru",       # look-ahead bias (정정됨)
     "I15/S1/2026-07-01_103236", "I15/S2/2026-07-01_103621",  # look-ahead bias (정정됨)
+    "I17/S3/2026-07-01_143020_sfs_search",  # selection leakage 의심(비공식, feedback_locv_selection_bias_search_vs_manual 참고)
     "predictions_with_uncertainty", "predictions_kl_",
 ]
 
