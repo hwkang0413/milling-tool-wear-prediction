@@ -840,7 +840,8 @@ experiments:
     family_override: FeatLSTM
     scripts:
       - scripts/run_I17_S1_feature_pool_correlation.py
-    best: "S1(데이터 분석, 모델 없음): 48-dim pool 중 |r|≥0.95 21쌍/8그룹 식별 — 대표만 남기면 48→34-dim. RMSE 결과 없음(S2 후속 대기)."
+      - scripts/run_I17_S2_reduced_pool_featlstm.py
+    best: "[NEGATIVE] S2: 34-dim 축소 pool FeatLSTM RMSE=0.125679±0.004589 (Δ_I8=+0.037738, 43% 악화). 표준화 비용(+0.015)+신규 feature 비용(+0.023) confound — I8 하이퍼파라미터 재튜닝 없이는 새 feature의 순수 효과 결론 불가."
     note: >
       I class(2026-07-01, 사용자 요청) — FeatLSTM 전용 feature engineering 심화. 처음엔
       GA 기반 subset 선택을 검토했으나 사용자가 폐기 지시 — 대신 (1) 통계량 확장 → (2)
@@ -860,9 +861,25 @@ experiments:
       기존 rms/std와 거의 중복이라는 걸 확인), (4) mean≈rms(vT/vS/aS, r=0.996~0.998, 진동/
       음향 신호가 강한 DC 성분을 가짐 — "raw 아닌 HP/LP/RMS 가공 신호" 맥락과 일치).
       그룹별 대표 1개만 남기면 22개→8개(14개 제거), 48→34-dim으로 축소 가능.
-      후속(S2, 미착수): 축소된 pool로 FeatLSTM(I8 HPO-best 아키텍처 고정) 재학습 →
-      I15_S3(0.084666, 현 FeatLSTM best) 대비 개선 여부 확인.
-      exec: experiments/executions/class_I/I17/S1/2026-07-01_135319_feature_pool_correlation
+
+      S2(2026-07-01) — 축소된 34-dim pool(+meta=37-dim)로 FeatLSTM(I8 HPO-best 아키텍처/
+      하이퍼파라미터 고정) LOCV-15 5-seed 재학습. **1차 시도(정규화 없음)는 RMSE=0.177로
+      2배 이상 악화** — AC_spec_energy(~1e8)와 AC_mean(~0.1) 사이 24억 배 스케일 차이로
+      큰 feature가 지배(원본 4-stat pool은 스케일 균질해 문제 없었음). per-feature z-score
+      표준화(train-only, fold별) 추가로 치명적 실패는 해결(0.177→0.126)했으나 여전히
+      baseline보다 나쁨. Sanity check로 confound 분해: I8 baseline(16-dim, 무표준화)=
+      0.087941; 16-dim을 새 데이터로딩+원본 fit_predict_rnn_hpo(무표준화)로 재현=0.0875
+      (데이터 구성 검증); 16-dim을 표준화 파이프라인 통과=0.103(**표준화 자체 비용
+      ≈+0.015**); **34-dim 최종=0.125679(**신규 feature 비용 ≈+0.023**)**. 원인: I8
+      하이퍼파라미터(lr=3.31e-3 등)가 무표준화 raw delta 스케일에 맞춰 튜닝된 것이라
+      표준화로 입력 분포가 바뀌면 더이상 최적이 아님 — "새 feature가 나쁨"과 "하이퍼파라미터
+      미재튜닝" 두 confound가 섞여 있음을 확인.
+
+      결론: 현 스코프(I8 하이퍼파라미터 고정)에서 **NEGATIVE**. skew/kurtosis/spectral
+      feature의 순수 효과는 이 실험만으로 단정 불가 — 새 pool에 대한 Optuna HPO 재실행
+      (I8과 동일 절차)이 공정한 비교를 위해 필요하나 별도 스코프(미착수).
+      exec: experiments/executions/class_I/I17/S1/2026-07-01_135319_feature_pool_correlation,
+      class_I/I17/S2/2026-07-01_141745_reduced_pool_featlstm
 
   - id: hpo-kl-ensemble
     notion_id: I11
