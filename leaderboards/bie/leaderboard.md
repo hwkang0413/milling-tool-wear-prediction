@@ -7,16 +7,17 @@
 | # | Class | Exp | Model | RMSE | R² | MAE | seeds |
 |---|---|---|---|---|---|---|---|
 | 1 🏆 | I | I14: Run-order Monotonicity-Consistency Regularization (PLPR 변형, FeatLSTM/FeatGRU) | `FeatGRU` | 0.082686 ± 0.0019 | +0.778 | 0.067747 | 5 |
-| 2 | I | I6: KL Ensemble: Noise-Aug FeatLSTM + FeatGRU + GPR | `prior_A` | 0.084386 ± 0.0008 | +0.713 | 0.069036 | 5 |
-| 3 | B | B5: ID-SWE — Inverse-Disagreement Sequence-Weighted Ensemble | `kl_1.0` | 0.088358 ± 0.0000 | +0.663 | 0.072295 | 1 |
-| 4 | I | I5: Feature Noise Augmentation — All B1 Statistical Models | `FeatLSTM::NoiseAug_a15` | 0.088379 ± 0.0007 | +0.634 | 0.074409 | 5 |
-| 5 | I | I1: Ablation: Feature component | `Delta+Meta` | 0.095122 ± 0.0016 | +0.634 | 0.080454 | 5 |
-| 6 | B | B1: Comparison: Feature-based Model | `FeatLSTM` | 0.095934 ± 0.0014 | +0.496 | 0.080759 | 5 |
-| 7 | B | B2: Ablation: Segment | `FeatLSTM::Full` | 0.095934 ± 0.0014 | +0.496 | 0.080759 | 5 |
-| 8 | I | I2: Delta Representation Ablation | `FeatLSTM::baseline` | 0.095934 ± 0.0014 | +0.496 | 0.080759 | 5 |
-| 9 | I | I3: Learned Representation: TCN-GRU | `ReprGRU_pretrained` | 0.099082 ± 0.0076 | +0.621 | 0.079028 | 5 |
-| 10 | B | B4: Shuffled-Sequence Ablation — Run-sequence model이 순서를 쓰는가 | `GRU_ordered` | 0.103496 ± 0.0021 | +0.469 | 0.087392 | 5 |
-| 11 | E | E1: Sequence Length Sensitivity — 이전 N run 이력 의존성 | `N=all` | 0.103496 ± 0.0021 | +0.469 | 0.087392 | 5 |
+| 2 | I | I15: IMMD + MonoReg 결합 (3-way DWA, FeatLSTM/FeatGRU) | `FeatLSTM` | 0.084000 ± 0.0027 | +0.751 | 0.070755 | 5 |
+| 3 | I | I6: KL Ensemble: Noise-Aug FeatLSTM + FeatGRU + GPR | `prior_A` | 0.084386 ± 0.0008 | +0.713 | 0.069036 | 5 |
+| 4 | B | B5: ID-SWE — Inverse-Disagreement Sequence-Weighted Ensemble | `kl_1.0` | 0.088358 ± 0.0000 | +0.663 | 0.072295 | 1 |
+| 5 | I | I5: Feature Noise Augmentation — All B1 Statistical Models | `FeatLSTM::NoiseAug_a15` | 0.088379 ± 0.0007 | +0.634 | 0.074409 | 5 |
+| 6 | I | I1: Ablation: Feature component | `Delta+Meta` | 0.095122 ± 0.0016 | +0.634 | 0.080454 | 5 |
+| 7 | B | B1: Comparison: Feature-based Model | `FeatLSTM` | 0.095934 ± 0.0014 | +0.496 | 0.080759 | 5 |
+| 8 | B | B2: Ablation: Segment | `FeatLSTM::Full` | 0.095934 ± 0.0014 | +0.496 | 0.080759 | 5 |
+| 9 | I | I2: Delta Representation Ablation | `FeatLSTM::baseline` | 0.095934 ± 0.0014 | +0.496 | 0.080759 | 5 |
+| 10 | I | I3: Learned Representation: TCN-GRU | `ReprGRU_pretrained` | 0.099082 ± 0.0076 | +0.621 | 0.079028 | 5 |
+| 11 | B | B4: Shuffled-Sequence Ablation — Run-sequence model이 순서를 쓰는가 | `GRU_ordered` | 0.103496 ± 0.0021 | +0.469 | 0.087392 | 5 |
+| 12 | E | E1: Sequence Length Sensitivity — 이전 N run 이력 의존성 | `N=all` | 0.103496 ± 0.0021 | +0.469 | 0.087392 | 5 |
 
 ## Excluded (non-policy / 구 정책 — 비교 제외)
 

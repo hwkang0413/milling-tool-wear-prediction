@@ -691,6 +691,54 @@ experiments:
       앙상블 재구성 검토 가치 있음(미착수).
       exec: experiments/executions/class_I/I14/S{1,2}/2026-07-01_*
 
+  - id: immd-monoreg-combined
+    notion_id: I15
+    notion_url: https://app.notion.com/p/3903fe1c1eaf812db548fdd08be00933
+    title: "IMMD + MonoReg 결합 (3-way DWA, FeatLSTM/FeatGRU)"
+    thread: run-sequence
+    dataset: NASA
+    status: active
+    leaderboard:
+      predictions: experiments/executions/class_I/I15/S1/2026-07-01_103236_immd_monoreg_featlstm/metrics/predictions.csv
+      schema: long
+      model: best
+    scripts:
+      - scripts/_i15_immd_monoreg_runner.py
+      - scripts/run_I15_S1_immd_monoreg_featlstm.py
+      - scripts/run_I15_S2_immd_monoreg_featgru.py
+    best: "FeatLSTM+IMMD+MonoReg RMSE=0.084000±0.002712 (Δ_I8=−0.003941, Δ_I14=−0.001925) — FeatLSTM 신규 best, 성공기준 최초 충족. FeatGRU는 0.083259(Δ_I14=+0.000573, I14 단독이 여전히 GRU/전체 best)."
+    note: >
+      I class(2026-07-01) — I13(IMMD, feature-space cross-case alignment, NEGATIVE)과
+      I14(run-order MonoReg, output-space, POSITIVE)를 동시 적용. I13 실패 원인(고정
+      sigmoid λc(epoch) 스케줄이 학습 후반 MSE를 지움)을 I14에서 검증된 DWA로 해소한 채
+      IMMD를 재검증 — I14 ledger note에서 예견한 후속.
+
+      구현: L_total=λ_source·L_MSE+λ_immd·L_IMMD+λ_mono·L_mono, λ는 3-way DWA(Liu 2019
+      일반화, K=3)로 매 epoch 자동조정. Case1 fold는 mono만 비활성(IMMD는 유지) → 그 fold는
+      {source,immd} 2-way DWA로 자동 축소. IMMD/mono 세부식은 I13/I14 그대로 재사용.
+
+      S1=FeatLSTM(비교: I8=0.087941, I14=0.085925), S2=FeatGRU(비교: I8=0.088087,
+      I14=0.082686, 현 전체 best). FeatTCN 제외(I14와 동일 스코프). 성공기준: I14(MonoReg
+      only) 대비 추가 개선(Δ<0), 특히 I14에서 악화된 case12 개선 여부로 IMMD의 보완 효과 확인.
+
+      결과(혼재): FeatLSTM 0.084000±0.002712 — I8 대비 −0.003941(성공기준 최초 충족),
+      I14(MonoReg only) 대비도 −0.001925 추가 개선. FeatGRU 0.083259±0.001568 — I8 대비는
+      −0.004827로 크지만, I14(MonoReg only, 0.082686) 대비는 +0.000573로 사실상 flat(오히려
+      근소 악화) — GRU는 I14 단독이 최선으로 유지.
+
+      Per-case(가설 검증): **case1**(비단조, IMMD 미제외) 극적 개선 — LSTM 0.2413→0.1676
+      (−0.0737), GRU 0.1543→0.1273(−0.0270). **case12**(I14에서 악화됐던 과대예측 케이스)도
+      개선 — LSTM 0.1120→0.0866(I8 0.1052보다도 낮음), GRU 0.0863→0.0810. IMMD의 feature-space
+      정렬이 case12 가설(보완 효과)을 확인시킴. 대신 case9/10/11/13은 양쪽 모델 다 소폭~크게
+      악화(특히 LSTM case13 0.0966→0.1326) — case1/12 개선분과 상쇄되어 GRU는 순 효과 flat,
+      LSTM은 순 개선.
+
+      결론: DWA가 IMMD의 실패 원인(고정 스케줄)을 실제로 해소함을 확인(가설 검증 성공).
+      IMMD+MonoReg 조합은 FeatLSTM에는 순이익, FeatGRU에는 case1/12 개선과 case9/10/11/13
+      악화가 상쇄돼 중립. 전체 project best는 I14_S2 FeatGRU(0.082686) 그대로 유지, I15_S1
+      FeatLSTM(0.084000)이 FeatLSTM 계열 신규 best로 leaderboard 등재.
+      exec: experiments/executions/class_I/I15/S{1,2}/2026-07-01_*
+
   - id: hpo-kl-ensemble
     notion_id: I11
     notion_url: https://app.notion.com/p/38f3fe1c1eaf81d997a8d12715f60cb3

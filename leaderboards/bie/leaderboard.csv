@@ -1,5 +1,6 @@
 class,notion_id,title,model,rmse,rmse_std,r2,mae,n_seed,exec
 I,I14,"Run-order Monotonicity-Consistency Regularization (PLPR 변형, FeatLSTM/FeatGRU)",FeatGRU,0.08268647275897192,0.0019133738188776362,0.7782296173755439,0.06774659128001626,5,experiments/executions/class_I/I14/S2/2026-07-01_101109_monoreg_featgru/metrics/predictions.csv
+I,I15,"IMMD + MonoReg 결합 (3-way DWA, FeatLSTM/FeatGRU)",FeatLSTM,0.08400036252387563,0.0027118231841198118,0.7514668735723515,0.07075517002197788,5,experiments/executions/class_I/I15/S1/2026-07-01_103236_immd_monoreg_featlstm/metrics/predictions.csv
 I,I6,KL Ensemble: Noise-Aug FeatLSTM + FeatGRU + GPR,prior_A,0.08438599403106287,0.00077436728256073,0.7133417268984834,0.06903569147230107,5,experiments/executions/class_I/I6/S1/2026-06-26_125946_noise_aug_kl_ensemble/metrics/predictions.csv
 B,B5,ID-SWE — Inverse-Disagreement Sequence-Weighted Ensemble,kl_1.0,0.08835762734897282,0.0,0.6628735465648982,0.07229513396133071,1,experiments/executions/class_B/B5/S5/2026-06-24_165347_gating_with_lstm_prior/metrics/predictions_kl_1.0.csv
 I,I5,Feature Noise Augmentation — All B1 Statistical Models,FeatLSTM::NoiseAug_a15,0.08837919339273206,0.0007099086633184043,0.6343317709160906,0.07440864051877542,5,experiments/executions/class_I/I5/S1/2026-06-26_105338_noise_all_b1/metrics/predictions.csv
