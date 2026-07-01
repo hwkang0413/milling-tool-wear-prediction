@@ -842,7 +842,8 @@ experiments:
       - scripts/run_I17_S1_feature_pool_correlation.py
       - scripts/run_I17_S2_reduced_pool_featlstm.py
       - scripts/run_I17_S3_sfs_search.py
-    best: "[NEGATIVE] S2: 34-dim 축소 pool FeatLSTM RMSE=0.125679±0.004589 (Δ_I8=+0.037738, 43% 악화). 표준화 비용(+0.015)+신규 feature 비용(+0.023) confound — I8 하이퍼파라미터 재튜닝 없이는 새 feature의 순수 효과 결론 불가."
+      - scripts/run_I17_S4_nested_stat_type_sfs.py
+    best: "[NEGATIVE] S2: 34-dim 축소 pool FeatLSTM RMSE=0.125679±0.004589 (Δ_I8=+0.037738, 43% 악화). S3(0.071909)는 selection leakage 의심으로 비공식 — S4(nested LOCV, stat-type SFS) 결과 대기 중."
     note: >
       I class(2026-07-01, 사용자 요청) — FeatLSTM 전용 feature engineering 심화. 처음엔
       GA 기반 subset 선택을 검토했으나 사용자가 폐기 지시 — 대신 (1) 통계량 확장 → (2)
@@ -879,8 +880,26 @@ experiments:
       결론: 현 스코프(I8 하이퍼파라미터 고정)에서 **NEGATIVE**. skew/kurtosis/spectral
       feature의 순수 효과는 이 실험만으로 단정 불가 — 새 pool에 대한 Optuna HPO 재실행
       (I8과 동일 절차)이 공정한 비교를 위해 필요하나 별도 스코프(미착수).
+
+      S3(2026-07-01) — 사용자가 GA 대신 Sequential Forward Selection(greedy)으로 3~5개
+      feature subset 탐색을 지시. 48-dim pool(개별 raw feature, 센서 섞임 허용) 대상
+      198회 평가 → 5-feature subset {AC_absmax, vS_absmax, vS_ptp, AC_spec_energy,
+      vS_spec_energy} proxy RMSE=0.069864, 5-seed 확인 RMSE=**0.071909±0.003590**
+      (Δ_I8=-0.016032, 18% 개선). **그러나 이 수치는 selection leakage 의심으로 비공식
+      처리** — SFS의 모든 평가가 outer 15-case 전체를 LOCV로 돌린 집계 RMSE를 fitness로
+      써서 feature를 골랐고, 최종 보고도 같은 15-case LOCV로 했음(Ambroise & McLachlan
+      2002류 selection bias, [[feedback_no_test_informed_locv_exceptions]]과 같은 계열의
+      더 심각한 버전 — 사용자가 직접 지적). I8 HPO(Optuna)·I1 stat ablation 등 기존 결과도
+      정도는 약하지만 같은 패턴을 공유함(자동화 탐색 반복 횟수가 많을수록 편향 심각).
+
+      S4(진행 중) — nested LOCV로 재설계: outer 15-fold마다 나머지 14-case만의 inner
+      LOCV-14로 SFS 재탐색(outer test case는 탐색에 전혀 관여 안 함) → 그 stat set으로
+      outer test 예측. 폴드마다 다른 stat set이 선택될 수 있음(정상). 보고되는 nested RMSE만
+      공식 기대 성능 추정치; 별도로 15-case 전체 SFS로 "배포용" stat set도 산출하되 그
+      set의 LOCV RMSE는 재주장하지 않음(재발 방지). 비용 ~3.5~4시간.
       exec: experiments/executions/class_I/I17/S1/2026-07-01_135319_feature_pool_correlation,
-      class_I/I17/S2/2026-07-01_141745_reduced_pool_featlstm
+      class_I/I17/S2/2026-07-01_141745_reduced_pool_featlstm,
+      class_I/I17/S3/2026-07-01_143020_sfs_search(비공식/leakage 의심)
 
   - id: hpo-kl-ensemble
     notion_id: I11
