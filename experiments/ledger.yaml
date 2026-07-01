@@ -907,6 +907,41 @@ experiments:
       class_I/I17/S2/2026-07-01_141745_reduced_pool_featlstm,
       class_I/I17/S3/2026-07-01_143020_sfs_search(비공식/leakage 의심)
 
+  - id: exp-late-run-weighted-loss
+    notion_id: I18
+    notion_url: https://app.notion.com/p/3903fe1c1eaf81e68ecde18af93940aa
+    title: "Run-Late 지수 가중 손실 (Exponential Late-Run Loss Weighting)"
+    thread: run-sequence
+    dataset: NASA
+    status: active
+    family_override: FeatLSTM
+    scripts:
+      - scripts/run_I18_S1_exp_late_weighted_loss.py
+    best: "[NEGATIVE] β=0(baseline)=0.087941이 최선, β>0 전부 단조 악화(β=5: 0.137901, Δ+0.049960). 초반30% RMSE는 β에 따라 4.3배 폭증(0.047→0.201)하는데 후반30% RMSE는 거의 고정(0.117~0.119) — 트레이드오프가 아니라 순수 손실."
+    note: >
+      I class(2026-07-01, 사용자 요청) — 고마모 구간 과소예측 문제(I7 비대칭손실 NEGATIVE,
+      I13 IMMD 표현공간 NEGATIVE)에 대한 세 번째 각도: 손실 크기를 run 위치로 가중.
+      w(τ)=exp(β·τ), τ=(t-1)/(T-1)∈[0,1](case별 정규화 run 위치), case 내 평균 1로
+      재정규화(전체 loss 스케일 불변). β=0이면 w≡1로 기존 무가중 MSE와 수학적으로 동일
+      (sanity check, 실측 0.087941=I8 baseline과 정확히 일치로 구현 검증됨).
+
+      Leakage 주의(직전 I17_S3 selection leakage 발견 직후라 사용자가 명시 지시) — β를
+      자동 탐색하지 않고 사전 지정한 소수 값 {0,1,2,3,5}만 표준 single-level LOCV-15로
+      투명하게 전부 보고(최고값만 골라 감추지 않음). I8과 동일 아키텍처/하이퍼파라미터
+      고정, 원본 19-dim pool 사용(I17 pool 미사용, I17은 보류 상태).
+
+      결과: β=0,1,2,3,5 → RMSE 0.087941/0.089954/0.091161/0.096354/0.137901로 단조 악화.
+      β=5 궤적 그림에서 모델이 초반 run을 사실상 무시하고 거의 평평한 고마모 예측을 내는
+      실패 모드 확인. 사용자 관찰("후반 예측 정확도는 그대론데 초반 run 예측이 약해졌어")을
+      정량 검증: 전체 15-case를 초반30%/후반30% 구간으로 나눠 RMSE 재계산 → 후반30%
+      RMSE는 β 무관 거의 고정(0.1165~0.1193, 잡음 수준)인 반면 초반30% RMSE는 β=0→5에서
+      약 4.3배 폭증(0.0469→0.2008). 즉 트레이드오프가 아니라 순수 손실 — exp(β·τ)가
+      τ≈0(초반) 손실 기여를 거의 0으로 억누르면서, 후반 가중을 올려도 다른 case로부터의
+      일반화 한계 때문에 후반 정확도 자체는 개선되지 않음. Hard case(1,8,11,13) 후반
+      편향도 대체로 개선 없음/악화(case11: -0.051→-0.083, case13: -0.102→-0.120).
+      결론: NEGATIVE, 확정. exp 형태의 run-position 가중은 폐기.
+      exec: experiments/executions/class_I/I18/S1/2026-07-01_163902_exp_late_weighted_loss
+
   - id: hpo-kl-ensemble
     notion_id: I11
     notion_url: https://app.notion.com/p/38f3fe1c1eaf81d997a8d12715f60cb3
