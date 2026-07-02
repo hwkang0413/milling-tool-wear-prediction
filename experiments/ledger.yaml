@@ -97,6 +97,7 @@ experiments:
       - scripts/run_B1_S2_comparison_excl_case1.py
       - scripts/run_B1_S3_extended_models.py
       - scripts/run_B1_S4_signal_models.py
+      - scripts/run_B1_S5_all_sensor_comparison.py
     best: "FeatLSTM 0.095934 ±0.0014 (S1, 4센서·MSE 정책준수, 15-case LOCV). FeatGRU 0.103496"
     note: >
       2026-06-23 정책준수 재실행(mask=45/AC+vT+vS+aS, MSE, 19-dim). S1=15-case 전체,
@@ -119,6 +120,21 @@ experiments:
       못 이김(SignalGRU는 mean보다 나쁜 R²<0). 폐기 구 B3 SignalCNN 0.1777(3센서)와 같은 결론을
       정책준수(4센서·no-leakage)로 재확인. raw-signal의 유효 경로는 I3 ReprGRU(0.099, 표현학습)임을
       방증. exec: experiments/executions/B1/S4/2026-06-25_141939_signal_models
+      S5(2026-07-02, 사용자 요청) — 4-sensor 고정 정책(A3)이 동일 LOCV-15 케이스로 수행한
+      63-subset 전수탐색(H11_S1/S2/S3, B5_S1)에서 도출되어 selection bias 소지가 있다는 검토
+      결과([[project_oracle_routing_bottleneck]] 계열과 별개, 신규 발견) 이후, 정책을 재검증하는
+      게 아니라(nested CV 아님, leakage 문제 자체는 미해소) 4-sensor vs 6-sensor(전체 센서,
+      mask=63, 27-dim) 차이의 크기만 가늠하기 위한 단순 counter-check. 나머지(Segment=Full,
+      Delta+Meta, MSE, LOCV-15 observed-VB-only, 5-seed) S1과 동일.
+      결과: **8모델 전부 6-sensor에서 CarryForward naive baseline(0.096361, 센서 무관)보다
+      나쁨** — Ridge 0.147571, RandomForest 0.135995, XGBoost 0.113095, SVR 0.118862,
+      FeatureMLP 0.128668, FeatGRU 0.114839(S1 4센서 0.103496 대비 Δ+0.011343, +11.0%),
+      FeatLSTM 0.117919(S1 4센서 0.095934 대비 Δ+0.021985, +22.9%). 4-sensor 대비 열화폭이
+      상당히 큼(특히 FeatLSTM +22.9%) — 이는 4-sensor 선택이 실질적 신호 차이를 반영한다는
+      해석과, I17_S3에서 확인된 "같은 LOCV로 고른 선택이 그 LOCV에서 유난히 큰 개선을 보이는
+      것 자체가 selection bias의 방증" 패턴이라는 해석 둘 다 가능 — 이 결과만으로 판별 불가.
+      nested CV 재검증의 필요성을 낮추기보다 오히려 높이는 쪽 증거. exec:
+      experiments/executions/class_B/B1/S5/2026-07-02_162801_all_sensor_comparison
     legacy_results:
       - result: "FeatLSTM 0.092217 / FeatGRU 0.095122"
         bucket: superseded
