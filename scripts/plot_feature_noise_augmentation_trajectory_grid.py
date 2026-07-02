@@ -3,14 +3,18 @@
 목적: 각 (sensor, stat) feature마다 noise augmentation 적용 시 trajectory가 어떻게
 형성되는지 직접 보여주는 그림(개념도가 아니라 실제 데이터 기반).
 
-Case: LOCV-15 중 run 수가 가장 많은(가장 긴 trajectory) Case 11(23 runs)을 사용.
+원래는 LOCV-15 중 run 수가 가장 많은(가장 긴 trajectory) Case 11(23 runs) 1개만
+그렸으나, 2026-07-02에 전체 15-case로 확장 — case별로 그 case를 held-out으로 뒀을 때
+train-only 14-case에서 계산한 σ(LOCV 정합)를 사용해 동일한 grid를 case마다 별도 저장.
 alpha=0.20(I8 HPO-best FeatLSTM 채택값) 고정, 매 epoch 재샘플링을 흉내내 여러 노이즈
 샘플을 겹쳐 그린다(clean trajectory 위에 노이즈 구름으로 표시).
 
-Saved to: experiments/analysis/{ts}_feature_noise_augmentation_trajectory_grid/
+Saved to: 기존 experiments/analysis/2026-07-01_151835_feature_noise_augmentation_trajectory_grid/
+(신규 실행 시 새 타임스탬프 디렉터리 대신 --out-dir로 기존 디렉터리를 지정해 추가 산출)
 """
 from __future__ import annotations
 
+import argparse
 import sys
 from datetime import datetime
 from pathlib import Path
@@ -75,28 +79,20 @@ def build_raw_cases() -> tuple[dict[int, dict], list[str]]:
     return cases, active_sensor_abbr
 
 
-def main() -> None:
-    ts = datetime.now().strftime("%Y-%m-%d_%H%M%S")
-    out_dir = ROOT / "experiments" / "analysis" / f"{ts}_feature_noise_augmentation_trajectory_grid"
-    out_dir.mkdir(parents=True, exist_ok=True)
-
-    cases, sensor_abbr = build_raw_cases()
-    run_counts = {c: len(v["runs"]) for c, v in cases.items()}
-    focus_case = max(run_counts, key=run_counts.get)
-    print(f"Run counts per case: {run_counts}")
-    print(f"Using case with the longest trajectory: Case {focus_case} ({run_counts[focus_case]} runs)")
-
-    train_cases = {c: v for c, v in cases.items() if c != focus_case}
+def plot_case(case_id: int, cases: dict[int, dict], sensor_abbr: list[str], out_dir: Path,
+              run_counts: dict[int, int]) -> Path:
+    """case_id를 held-out으로 둔 LOCV-정합 σ(train-only 14-case)로 grid 1장을 그려 저장."""
+    train_cases = {c: v for c, v in cases.items() if c != case_id}
     sigma = compute_sigma(train_cases, NOISE_ALPHA)   # [16], train-only (LOCV)
 
-    test = cases[focus_case]
+    test = cases[case_id]
     raw_clean, runs, vb = test["raw"], test["runs"], test["vb"]
     x = runs.astype(float)
     rng = np.random.default_rng(0)
 
     fig, axes = plt.subplots(4, 4, figsize=(20, 14), sharex=False)
     fig.suptitle(
-        f"Feature Noise Augmentation Trajectory — Case {focus_case} (longest, L={run_counts[focus_case]} runs)\n"
+        f"Feature Noise Augmentation Trajectory — Case {case_id} (L={run_counts[case_id]} runs)\n"
         f"α={NOISE_ALPHA:.2f} (I8 HPO-best FeatLSTM value)  |  σ_f = α · std(train raw[:,f])  "
         f"(computed from the other 14 LOCV-train cases)  |  {N_EPOCH_SAMPLES} epoch-resamples overlaid per feature",
         fontsize=12.5, fontweight="bold", y=1.02,
@@ -142,14 +138,36 @@ def main() -> None:
               fontsize=9, framealpha=0.92)
 
     fig.tight_layout()
-    out_png = out_dir / "feature_noise_augmentation_trajectory_grid.png"
-    out_svg = out_dir / "feature_noise_augmentation_trajectory_grid.svg"
+    out_png = out_dir / f"feature_noise_augmentation_trajectory_grid_case{case_id:02d}.png"
+    out_svg = out_dir / f"feature_noise_augmentation_trajectory_grid_case{case_id:02d}.svg"
     fig.savefig(out_png, dpi=150, bbox_inches="tight")
     fig.savefig(out_svg, bbox_inches="tight")
     plt.close(fig)
+    return out_png
 
-    print(f"Saved: {out_png}")
-    print(f"Saved: {out_svg}")
+
+def main() -> None:
+    parser = argparse.ArgumentParser()
+    parser.add_argument(
+        "--out-dir", type=Path, default=None,
+        help="산출물을 저장할 기존 디렉터리(기본: 2026-07-01_151835_feature_noise_augmentation_trajectory_grid, "
+             "즉 원래 Case11 단독 그림이 저장된 디렉터리에 case별 파일을 추가 산출)",
+    )
+    args = parser.parse_args()
+
+    out_dir = args.out_dir or (
+        ROOT / "experiments" / "analysis" / "2026-07-01_151835_feature_noise_augmentation_trajectory_grid"
+    )
+    out_dir.mkdir(parents=True, exist_ok=True)
+
+    cases, sensor_abbr = build_raw_cases()
+    run_counts = {c: len(v["runs"]) for c, v in cases.items()}
+    print(f"Run counts per case: {run_counts}")
+
+    for case_id in sorted(cases):
+        out_png = plot_case(case_id, cases, sensor_abbr, out_dir, run_counts)
+        print(f"Saved: {out_png}")
+
     print(f"EXECUTION_DIR={out_dir}")
 
 
