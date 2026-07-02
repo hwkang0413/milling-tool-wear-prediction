@@ -9,6 +9,9 @@ ICTC 2026 논문 작업의 Notion 마스터 페이지와 하위 페이지 맥락
 > 본 문서의 §3 confound-free 표와 §6 매핑표는 **작성 시점의 구 스냅샷**이며,
 > 최신 번호·제목·상태는 **§7 또는 ledger**를 따른다. (2026-06-23 실험 관리 체계 정비)
 
+> 🔤 **표기(기호·모델명·용어) 통일은 `docs/notation.md` 참조** (Notion Knowledge Base → Notation
+> 섹션이 원본, 이 파일은 로컬 미러). 새 기호/모델명 도입 전 항상 먼저 확인. (2026-07-02)
+
 ## 0. 페이지 맵
 
 | 페이지 | 역할 | URL |
@@ -25,13 +28,13 @@ ICTC 2026 논문 작업의 Notion 마스터 페이지와 하위 페이지 맥락
 
 ## 1. 핵심 연구 가설 (Outline → Problem Definition)
 
-> **run 간 순차적 의존성을 명시적으로 모델링하는 run-sequence 모델(GRU/LSTM/RNN)** 은
-> **run을 서로 독립적으로 처리하는 run-independent 모델(RF/XGBoost 등)** 대비
+> **run 간 순차적 의존성을 명시적으로 모델링하는 Run-level Sequential Approach** 는
+> **run을 서로 독립적으로 처리하는 Run-independent Approach** 대비
 > 더 낮은 VB 예측 오차(LOCV RMSE)를 달성한다.
 
-- **근거**: 공구 마모는 누적 열화(cumulative degradation) — 이전 run까지의 마모 이력이 현재 VB 추정에 유의미한 정보를 제공. run-independent 모델은 run 간 순서(마모 trajectory) 정보를 잃는다.
-- **기각 조건**: run-sequence RMSE ≥ run-independent RMSE (LOCV 평균). 기각 시 해석 = run-level feature만으로 충분, 시퀀스 모델링 실익 없음.
-- **검증 설계**: Feature-GRU(run 시퀀스) vs XGBoost/RF(run 독립), LOCV, observed-VB-only RMSE.
+- **근거**: 공구 마모는 누적 열화(cumulative degradation) — 이전 run까지의 마모 이력이 현재 VB 추정에 유의미한 정보를 제공. Run-independent Approach는 run 간 순서(마모 trajectory) 정보를 잃는다.
+- **기각 조건**: Run-level Sequential Approach RMSE ≥ Run-independent Approach RMSE (LOCV 평균). 기각 시 해석 = run-level feature만으로 충분, 시퀀스 모델링 실익 없음.
+- **검증 설계**: Run-level Sequential Approach(FeatGRU/FeatLSTM/FeatTCN/ReprGRU/ReprLSTM/WDCNN_GRU) vs Run-independent Approach(XGBoost/RandomForest/SVR/GPR/ElasticNet/Lasso/Ridge/PLSR/FeatureMLP/BNN/WDCNN_indep), LOCV, observed-VB-only RMSE. (표기 캐노니컬: `docs/notation.md` §A)
 
 ### Introduction 논리 (KNOWN / UNKNOWN / WHY-HOW)
 - KNOWN: 마모는 비가역·단조 증가, run은 누적 과정, 연속 run은 비독립.
@@ -45,7 +48,10 @@ ICTC 2026 논문 작업의 Notion 마스터 페이지와 하위 페이지 맥락
 ## 2. 데이터셋 (Outline → Dataset and Domain, Knowledge Base)
 
 ### D1: NASA Ames Milling
-- 167 run, 센서 시계열 길이 9000. **유효 run = 144개** (VB 없음 23개 + 비정상/길이≠9000 2개 제외).
+- 167 nominal run, 센서 시계열 길이 9000(길이≠9000 이상 없음 — 2026-07-02 재검증, 구 "144개/2개" 서술 정정).
+  Gap 3종: 원본 결측 3-run(Case3 Run4/13, Case14 Run7) + 신호품질 제외 2-run(EXCLUDED_RUNS) +
+  VB만 결측 21-run(대부분 보간, Case7 Run8만 trailing이라 드롭). 15-case scope 유효 run=163개
+  (RMSE 집계용 관측 VB=145개). 상세: Notion KB `데이터 품질/이상 run 카탈로그`.
 - 라벨 VB = flank wear \[mm\]. 16 case 중 case 6(run 1개)·이상 run 제외 → 유효 **15 case**.
 - 통제 변수: DOC{0.75, 1.5} × Feed{0.25, 0.5} × Material{cast iron, stainless steel}.
 - 센서 6종: smcAC/smcDC(전류), vib_table/vib_spindle(진동), AE_table/AE_spindle(음향). **전류 외 신호는 raw가 아니라 HP/LP/RMS 가공됨.**
