@@ -1008,20 +1008,27 @@ experiments:
     title: "PGA on I16 Ensemble Output"
     thread: run-sequence
     dataset: NASA
-    status: to-run
+    status: active
     family_override: Ensemble
-    scripts: []
-    best: ""
+    scripts:
+    - scripts/run_I20_S1_pga_on_i16_ensemble.py
+    best: "POSITIVE(소폭). I16 raw 0.080965→I16+PGA 0.080786(Δ-0.000179). Case11 단독 0.061624→0.058934(Δ-0.002690, 약 4.4% 개선)."
     note: >
-      계획만 수립(2026-07-01), 실행 보류 — 사용자 지시로 다음 세션에 실행 예정.
-      I19_S1의 PGA(Physics-Guided Adjustment)는 지금까지 I8_S4의 raw FeatLSTM 예측
-      에만 적용해봤음(Case11 단독 -7.3% 개선). 현재 전체 project best인 I16 앙상블
-      (prior_E_sharper, τ=0.007, 0.080965) 출력 위에는 한 번도 적용한 적 없음.
+      2026-07-02 실행(계획은 2026-07-01). I19_S1의 PGA(Physics-Guided Adjustment)는
+      I8_S4의 raw FeatLSTM 예측에만 적용했었음(Case11 단독 -7.3% 개선). 현재 전체
+      project best인 I16 앙상블(prior_E_sharper, τ=0.007) 출력에 동일 메커니즘
+      (t*=train 14-case 풀링 최대 가공시간, I19_S2의 sibling 방식은 NEGATIVE로 확인돼
+      미사용) 재적용.
 
-      계획: I16_S1의 5-seed 앙상블 predictions.csv 재사용(재학습 없음) + I19_S1과 동일한
-      PGA 메커니즘(t*=train 14-case 풀링 최대 가공시간 — I19_S2의 sibling 방식은 NEGATIVE로
-      확인됐으므로 사용하지 않음) 재적용. Case11 마지막 4-run(외삽 구간)에만 작용 예상.
-      I16 raw vs I16+PGA 전체 15-case RMSE 및 Case11 단독 RMSE 비교.
+      결과(POSITIVE): 전체 15-case RMSE 0.080965→0.080786(Δ-0.000179, 약 0.22% 개선).
+      Case11 단독 0.061624→0.058934(Δ-0.002690, 약 4.4% 개선) — I19_S1(FeatLSTM 단독,
+      -7.3%)보다 개선폭이 작음. 이유: 앙상블 자체가 이미 다른 base 모델을 혼합해 극단
+      외삽 예측을 어느 정도 완화하고 있어(gating이 raw FeatLSTM보다 보수적 예측) PGA가
+      재보정할 여지가 더 작았음. 여전히 Case11에서만 작용(나머지 14-case 무영향),
+      leakage 없음(I19_S1과 동일 방식, 회귀 fit만 사용). NASA 목표(≤0.080mm) gap을
+      0.000965mm→0.000786mm로 소폭 축소했으나 돌파는 아직 미달.
+
+      exec: experiments/executions/class_I/I20/S1/2026-07-02_090141_pga_on_i16_ensemble
 
   - id: material-conditioned-training
     notion_id: I21
@@ -1029,33 +1036,35 @@ experiments:
     title: "Material-Conditioned Training"
     thread: run-sequence
     dataset: NASA
-    status: to-run
+    status: active
     family_override: FeatLSTM
-    scripts: []
-    best: ""
+    scripts:
+    - scripts/run_I21_S1_material_conditioned_locv.py
+    best: "NEGATIVE. Material-conditioned LOCV(옵션1) 0.117770±0.000986 vs I8 pooled baseline 0.087941(Δ+0.029829, +34% 악화). cast_iron subset 0.113168 / steel subset 0.123030, 둘 다 baseline보다 나쁨."
     note: >
-      계획만 수립(2026-07-01), 실행 보류 — 사용자 지시로 다음 세션에 실행 예정.
-      E2(case8-underprediction-rca)에서 cast_iron 편향이 근본원인으로 확인되고
-      steel-only 서브셋 학습 시 Case8 RMSE -4.82% 개선을 확인했으나, 이 진단 결과가
-      실제 모델 학습이나 I16 pool 구성에 반영된 적은 없음(material은 현재 meta feature로만
-      무관심하게 입력됨, cast_iron/steel 구분 학습은 미시도).
+      2026-07-02 실행(계획은 2026-07-01). E2_S3(Case8 RCA)에서 "steel-only 학습 시
+      Case8 RMSE -4.82% 개선"을 확인했으나 이 진단이 전체 15-case LOCV로 확장/재학습에
+      반영된 적은 없었음. S1(옵션1, 가장 직접적인 검증): 매 fold마다 test case와 동일
+      material의 나머지 case로만 학습(cast_iron→7-case, steel→6-case, 다른 material은
+      완전 제외). I8_S4 best FeatLSTM config(hidden=64,layers=4,noise_alpha=0.2 등)
+      그대로 재사용, material-conditioned 버전 전용 재탐색 없음(leakage 안전 — 부분집합
+      규칙은 pre-registered, 자동탐색 아님).
 
-      NASA 15-case: material=1(cast_iron) 8개(case1,2,3,4,9,10,11,12), material=2(steel)
-      7개(case5,7,8,13,14,15,16, case6 CASE_SCOPE 제외).
+      결과(NEGATIVE): 전체 15-case RMSE 0.087941(I8 pooled)→0.117770±0.000986(Δ+0.029829,
+      약 +34% 악화). cast_iron subset RMSE=0.113168, steel subset RMSE=0.123030 — 둘 다
+      pooled baseline보다 나쁨. E2_S3는 Case8 "단일 case" 기준으로는 steel-only가 유리했지만,
+      전체 15-case로 일반화하면 **학습 데이터 절반 감소(14→6~7)의 손해가 material 편향
+      제거의 이득을 압도**함 — E2의 "cast_iron 편향" 진단 자체는 유효하나 그 해법으로
+      "동일 material만 학습"은 이 데이터 규모(case당 run 수가 적은 LOCV)에서는 비효율적.
 
-      계획(검토할 3가지 설계 옵션):
-      1. Material-conditioned LOCV — test case와 같은 material의 case들만으로 학습
-         (fold당 train case 수가 14→6~7로 줄어드는 trade-off 검증 필요, E2 발견을
-         가장 직접적으로 검증하는 옵션)
-      2. Material-conditioned 후처리 보정 — 기존 풀링 학습 모델은 그대로 두고, material별
-         residual bias를 train-only로 추정해 test 예측에 보정(PGA와 유사한 후처리 패턴이나
-         물리 모델 대신 material 조건부 bias 보정)
-      3. Material 명시적 게이팅/분기(아키텍처 변경, 더 침습적) — FiLM식 modulation 또는
-         material별 별도 head
+      옵션2(post-hoc bias correction)/옵션3(아키텍처 게이팅)은 미실행 — 옵션2는 fold별
+      "train-only in-sample bias"를 계산하려면 저장되지 않은 train-case 예측이 필요해
+      재학습 없이는 sibling-fold의 OOF 잔차를 우회 사용해야 하는데, 이는 해당 sibling
+      fold 모델이 test case 자신을 학습에 포함했던 모델이라 fold 간 얽힘(entanglement)
+      우려가 있어 보류 — 재학습 기반의 엄밀한 재설계가 필요(향후 과제). 옵션3은 아키텍처
+      변경이 침습적이라 별도 세션 필요.
 
-      비교 기준: I8 baseline(0.087941, 풀링 학습) 대비 material-conditioned 버전의 전체
-      15-case RMSE. Leakage 안전(train pool을 material로 제한하는 것은 단순 부분집합이라
-      탐색/자동화 없음).
+      exec: experiments/executions/class_I/I21/S1/2026-07-02_090155_material_conditioned_locv
 
   - id: hpo-kl-ensemble
     notion_id: I11
