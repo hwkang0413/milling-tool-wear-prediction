@@ -1066,6 +1066,47 @@ experiments:
 
       exec: experiments/executions/class_I/I21/S1/2026-07-02_090155_material_conditioned_locv
 
+  - id: sequence-gating-full-pool
+    notion_id: I22
+    notion_url: https://app.notion.com/p/3913fe1c1eaf81198c15f5c13a97ca94
+    title: "Sequence GatingNet (causal GRU) on I16 Full-Pool"
+    thread: run-sequence
+    dataset: NASA
+    status: active
+    family_override: Ensemble
+    scripts:
+    - scripts/run_I22_S1_seq_gating_full_pool.py
+    best: "NEGATIVE(경미). SeqGate_kl1.0=0.081766±0.002155 vs I16_S1 MLP gate(raw) 0.080965(Δ+0.000801, +1.0% 악화). λ_KL {0.3,0.5,1.0} 전부 유사(0.0818~0.0817), MLP보다 나은 arm 없음."
+    note: >
+      2026-07-02 실행. I6_S4(3-모델 pool: FeatLSTM/FeatGRU/GPR)에서 per-run MLP 게이트를
+      causal GRU(단방향, run 이력 참조)로 바꿔봤으나 NULL이었음(0.084378 vs MLP 0.084386,
+      노이즈 내 동률) — I6_S3 진단은 "단일 run feature로는 Case1 vs Case9(동일 DOC/feed/
+      material) 구분 불가"라는 정보이론적 병목을 원인으로 지목. 사용자 질문: I16의 16-모델
+      pool(시퀀스 DL/표현학습 DL/트리/선형/GPR/BNN 등 계열 다양)로 확장되면서 매 run의
+      disagreement 패턴이 3차원보다 훨씬 풍부해졌는데(게이트 입력 21차원), 이 정보 자체가
+      case 정체성 신호를 더 담고 있어 GRU가 이번엔 다르게 작동하지 않을까?
+
+      검증: I6_S4와 동일한 SeqGatingNet(단방향 GRU, causal, leakage-free) 아키텍처를
+      N_BASE=16으로 확장 적용. prior는 I16_S1/S2에서 이미 확정된 tau=0.007(prior_E_sharper)
+      고정 재사용(이 실험을 위한 재탐색 없음). λ_KL {0.3,0.5,1.0} 소규모 비교(I6_S4와 동일
+      스윕, 자동탐색 아님).
+
+      결과(NEGATIVE, 경미): 전체 15-case RMSE 0.080965(I16_S1 MLP raw)→0.081766(최선
+      λ=1.0, Δ+0.000801, +1.0% 악화). 3개 λ arm 전부 MLP보다 나쁨(0.0818~0.0817 범위).
+      Case별 분해 결과 **Case1은 사실상 그대로**(0.1757→0.1750, Δ-0.0007, 무의미한 수준) —
+      GRU가 이력을 봐도 Case1의 정체성을 여전히 구분 못함, I6_S4의 진단(정보이론적 병목은
+      pool 크기와 무관)이 16-모델 pool에서도 재확인됨. 반면 **Case13이 뚜렷이 악화**
+      (0.1655→0.1770, Δ+0.0115, 전체 열화의 주요 원인) — GRU의 추가 파라미터(hidden=32
+      GRU cell)가 case13처럼 이미 어려운 case에서 과적합/불안정성을 오히려 키운 것으로 추정.
+      Case5/12는 소폭 개선(-0.0017/-0.0016)했으나 Case13의 악화를 상쇄하지 못함.
+
+      결론: "pool을 키우면 disagreement 패턴이 풍부해져 GRU가 다르게 작동할 것"이라는
+      가설은 기각 — 근본 병목(단일/누적 run feature에 case 식별 정보 자체가 없음)은 pool
+      구성과 무관한 구조적 한계임이 재확인됨. 다음 레버는 게이트 구조 변경이 아니라
+      feature 자체에 case 식별 신호를 주입하는 방향(공정조건-조건부 prior 등)으로 유지.
+
+      exec: experiments/executions/class_I/I22/S1/2026-07-02_103907_seq_gating_full_pool
+
   - id: hpo-kl-ensemble
     notion_id: I11
     notion_url: https://app.notion.com/p/38f3fe1c1eaf81d997a8d12715f60cb3
