@@ -48,6 +48,18 @@ meta:
     - B class: A1~A8 전부 반드시 준수(입력측 고정, 동일조건 비교 라인).
     - I class: HPO 탐색 위해 A3·A4·A5·A6·A7 변동 허용(A1·A2·A8은 고정).
     - E class: 미규정(추후).
+  sensor_policy_rationale: |
+    A3(4센서 AC+vT+vS+aS, smcDC·AE_table 제외)의 논문 서술 근거는 **도메인 신호 품질**로
+    통일한다(2026-07-02 확정). smcDC는 데이터셋 전반에서 로그함수형 포화 패턴을 보여
+    Delta(run-to-run 변화량) 기반 feature 설계상 후반 run으로 갈수록 정보량이 구조적으로
+    줄어들고(일반 근거), Case 10에서는 실제 clipping 결함이 관측됨(구체 사례). AE_table은
+    LOCV-15 scope 내 Case 2/7/8에서 반복적 신호 불안정이 카탈로그로 확인됨(3/15 case, 부분적
+    근거 — 전체 배제를 단독으로 정당화하기엔 약함).
+    **한계(Limitations 서술 필요, 2026-07-02 결정)**: 이 4-sensor 선택은 실제로는 동일
+    LOCV-15 케이스에 대한 63-subset 전수탐색(H11_S1/S2/S3, B5_S1)에서 먼저 발견되었고
+    도메인 근거는 사후 보강임([[feedback_fixed_sensor_policy]] 참조). 도메인 근거가
+    AE_table에 대해서는 완전하지 않아(3/15 case), 이 선택이 nested CV 없이 최종 확정된
+    것은 아니다 — 논문 Limitations에 "체계적(nested-CV) 센서 탐색은 향후 과제"로 명시할 것.
   loss_policy: |
     DL 손실함수는 MSE로 고정(2026-06-23). 구 ε-안정화 RMSE 방침(2026-06-22) 폐기.
     ε-RMSE로 산출된 기존 결과는 superseded → MSE 재실행 대상.
