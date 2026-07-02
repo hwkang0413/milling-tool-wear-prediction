@@ -1107,6 +1107,51 @@ experiments:
 
       exec: experiments/executions/class_I/I22/S1/2026-07-02_103907_seq_gating_full_pool
 
+  - id: runpos-weight-flattening
+    notion_id: I23
+    notion_url: https://app.notion.com/p/3913fe1c1eaf8104a6bcf15c18698961
+    title: "Run-Position Dependent Weight Flattening"
+    thread: run-sequence
+    dataset: NASA
+    status: active
+    family_override: Ensemble
+    scripts:
+    - scripts/run_I23_S1_runpos_weight_flattening.py
+    best: "POSITIVE(소폭). alpha_max=0.1 최선: 0.080965(I16_S1 raw)→0.080857(Δ-0.000108). alpha_max>0.2부터 U자형 재악화. Case1 단독 -0.0063(약 3.6%)로 개선 재원, Case13 +0.0099로 상쇄, Case1 제외 지표는 오히려 소폭 악화(0.074196→0.074532)."
+    note: >
+      2026-07-02 실행. I22(causal GRU 게이트 주입)가 NEGATIVE로 끝난 뒤, 게이트 구조를
+      바꾸는 대신 이미 학습된 I16_S1 MLP 게이트의 출력 가중치를 통계적으로 후처리하는
+      방식을 사용자가 제안: 현재 가중치 분포가 FeatLSTM/FeatGRU 두 모델에 강하게 쏠려
+      있는데(카이제곱형), run 진행도에 비례해 완만하게 uniform 쪽으로 당기고 싶다(단,
+      너무 강하게 uniform화하지는 말 것).
+
+      수식: w'(t) = (1-alpha(t))*w_gate(t) + alpha(t)*uniform_16, alpha(t) = alpha_max
+      * runpos(t) (case별 정규화 run 위치). runpos=0(run1)에서 alpha=0(원본 그대로),
+      runpos=1(마지막 run)에서 alpha=alpha_max 최대. 게이트 자체(prior=tau=0.007,
+      I16_S1/S2 확정)는 재학습 없이 그대로 재사용 — flatten은 순수 추론 시점 후처리라
+      1회 게이트 학습으로 모든 alpha_max arm을 동시 평가(재학습 비용 0). alpha_max
+      스윕 {0.0,0.1,0.2,0.3,0.4}은 I16_S1의 prior tau 5-arm 스윕과 동일 규모의 소규모
+      비교(자동탐색 아님, leakage-care).
+
+      결과(POSITIVE, 소폭): alpha_max=0.1에서 최적 — 0.080965→0.080857(Δ-0.000108).
+      alpha_max=0.2까지는 비슷(-0.000091)하다가 0.3부터 U자형으로 재악화(0.3: +0.00006,
+      0.4: +0.000353) — "너무 강하게 uniform화하지 말 것"이라는 사용자 우려가 그대로
+      확인됨(I16_S1 raw=alpha_max 0.0 지점이 다른 한쪽 극단).
+
+      Case별 분해: **Case1 단독 -0.0063**(0.1757→0.1694, 약 3.6% 개선)으로 전체 개선의
+      실질적 재원 — uniform 쪽으로 당김으로써 FeatLSTM/FeatGRU의 과대한 후반 외삽이
+      다른 모델로 약간 희석되며 완화. 반면 **Case13은 +0.0099로 악화** — Case13은
+      FeatLSTM 단독이 pool 내 최고(0.1330)인 case라, 가중치를 분산시키면 오히려 손해.
+      Case1 제외 지표(locv_metrics_case1_excluded.csv)는 alpha=0.0의 0.074196에서
+      alpha=0.1의 0.074532로 **오히려 소폭 악화** — 즉 전체 개선은 거의 전적으로 Case1
+      개선분이고, 나머지 14-case는 평균적으로 상쇄(일부는 손해, 일부는 이득이 섞임).
+
+      결론: I19(PGA, Case11 국소)와 마찬가지로 국소적(Case1) 승리 — 다만 재학습 없는
+      순수 후처리로, I20(PGA)과 타겟 case가 겹치지 않아(Case1 vs Case11) 향후 스태킹
+      (I16+PGA+flattening) 시 상호보완 가능성 있음(미검증, 후보로 남김).
+
+      exec: experiments/executions/class_I/I23/S1/2026-07-02_110250_runpos_weight_flattening
+
   - id: hpo-kl-ensemble
     notion_id: I11
     notion_url: https://app.notion.com/p/38f3fe1c1eaf81d997a8d12715f60cb3
