@@ -1038,6 +1038,10 @@ experiments:
     dataset: NASA
     status: active
     family_override: FeatLSTM
+    leaderboard:
+      predictions: experiments/executions/class_I/I21/S1/2026-07-02_090155_material_conditioned_locv/metrics/predictions.csv
+      schema: long
+      model: best
     scripts:
     - scripts/run_I21_S1_material_conditioned_locv.py
     best: "NEGATIVE. Material-conditioned LOCV(옵션1) 0.117770±0.000986 vs I8 pooled baseline 0.087941(Δ+0.029829, +34% 악화). cast_iron subset 0.113168 / steel subset 0.123030, 둘 다 baseline보다 나쁨."
@@ -1073,6 +1077,11 @@ experiments:
     thread: run-sequence
     dataset: NASA
     status: active
+    kind: ensemble
+    leaderboard:
+      predictions: experiments/executions/class_I/I22/S1/2026-07-02_103907_seq_gating_full_pool/metrics/predictions.csv
+      schema: long
+      model: best
     family_override: Ensemble
     scripts:
     - scripts/run_I22_S1_seq_gating_full_pool.py
@@ -1114,6 +1123,11 @@ experiments:
     thread: run-sequence
     dataset: NASA
     status: active
+    kind: ensemble
+    leaderboard:
+      predictions: experiments/executions/class_I/I23/S1/2026-07-02_110250_runpos_weight_flattening/metrics/predictions.csv
+      schema: long
+      model: best
     family_override: Ensemble
     scripts:
     - scripts/run_I23_S1_runpos_weight_flattening.py

@@ -4,11 +4,13 @@
 - 같은 `model_family` 내에서 RMSE 오름차순. Ensemble 항목은 family=`Ensemble`로 별도 묶음.
 - 자동 생성 — 수정 금지(생성기: `scripts/gen_leaderboard.py`).
 
-## Ensemble  (best=0.080965)
+## Ensemble  (best=0.080857)
 
 | Exp | Variant | RMSE | R² | MAE | seeds |
 |---|---|---|---|---|---|
+| I23: Run-Position Dependent Weight Flattening | `flatten_a0.1` | 0.080857 ± 0.0022 | +0.775 | 0.066865 | 5 |
 | I16: Full-Pool Prior-KL GatingNet Ensemble (16 models, CarryForward 제외) | `prior_E_sharper` | 0.080965 ± 0.0022 | +0.767 | 0.067016 | 5 |
+| I22: Sequence GatingNet (causal GRU) on I16 Full-Pool | `SeqGate_kl1.0` | 0.081766 ± 0.0022 | +0.766 | 0.067671 | 5 |
 | I11: HPO-best + GatingNet KL Ensemble (I8 base 교체) | `S3_Both_I8/prior_A` | 0.083059 ± 0.0025 | +0.745 | 0.068254 | 5 |
 | I6: KL Ensemble: Noise-Aug FeatLSTM + FeatGRU + GPR | `prior_A` | 0.084386 ± 0.0008 | +0.713 | 0.069036 | 5 |
 | B5: ID-SWE — Inverse-Disagreement Sequence-Weighted Ensemble | `kl_1.0` | 0.088358 ± 0.0000 | +0.663 | 0.072295 | 1 |
@@ -22,6 +24,7 @@
 | B1: Comparison: Feature-based Model | `Baseline` | 0.095934 ± 0.0014 | +0.496 | 0.080759 | 5 |
 | B2: Ablation: Segment | `Full` | 0.095934 ± 0.0014 | +0.496 | 0.080759 | 5 |
 | I2: Delta Representation Ablation | `baseline` | 0.095934 ± 0.0014 | +0.496 | 0.080759 | 5 |
+| I21: Material-Conditioned Training | `FeatLSTM` | 0.117770 ± 0.0010 | +0.462 | 0.101302 | 5 |
 
 ## FeatGRU  (best=0.085404)
 
