@@ -121,6 +121,7 @@ experiments:
       - scripts/run_B1_S3_extended_models.py
       - scripts/run_B1_S4_signal_models.py
       - scripts/run_B1_S5_all_sensor_comparison.py
+      - scripts/run_B1_S6_extrapolated_case7_run8.py
     best: "FeatLSTM 0.095934 ±0.0014 (S1, 4센서·MSE 정책준수, 15-case LOCV). FeatGRU 0.103496"
     note: >
       2026-06-23 정책준수 재실행(mask=45/AC+vT+vS+aS, MSE, 19-dim). S1=15-case 전체,
@@ -158,6 +159,20 @@ experiments:
       것 자체가 selection bias의 방증" 패턴이라는 해석 둘 다 가능 — 이 결과만으로 판별 불가.
       nested CV 재검증의 필요성을 낮추기보다 오히려 높이는 쪽 증거. exec:
       experiments/executions/class_B/B1/S5/2026-07-02_162801_all_sensor_comparison
+      S6(2026-07-02, 사용자 요청) — 데이터 gap 감사([[project_dataset_gap_audit]])에서 발견한
+      Case7 Run8(신호는 있으나 trailing-edge VB 결측이라 조용히 드롭되던 run)을 선형외삽
+      VB=0.477404(EXTRAPOLATED_RUNS, meta.extrapolated_runs_policy 참조)로 채워 포함시킨
+      뒤 B1_S1과 비교. 나머지(mask=45 4센서, Full, MSE, LOCV-15, 5-seed) S1과 동일 —
+      단일변수(Case7 run 수 7→8) 비교. 결과(POSITIVE, 소폭): CarryForward 0.096361(±0),
+      Ridge 0.138250(Δ−0.0002), RandomForest 0.122061(Δ−0.0004), XGBoost 0.115710(Δ+0.0015),
+      SVR 0.117829(Δ−0.0001), FeatureMLP 0.127014(Δ+0.0007) — ML/Tab 계열은 노이즈 수준 혼조.
+      **FeatGRU 0.100995(Δ−0.002501, −2.4%), FeatLSTM 0.094252(Δ−0.001682, −1.8%)** — 시퀀스
+      모델만 뚜렷이 개선, 새 best=FeatLSTM 0.094252(구 0.095934 경신). 해석: 시퀀스 모델은
+      Case7의 run 수가 하나 늘어난 것 자체(추가 학습 시점)에서 이득을 보는 반면, tabular/독립
+      모델은 단순히 학습 row 1개 추가라 노이즈 범위 내. B1_S1 공식 수치는 소급 변경하지 않음
+      (재현성 보존) — 이 결과는 데이터 완결성 개선판 대안으로 병기, 공식 채택은 A2(데이터
+      정책) 갱신 + 전체 재실행 여부를 별도 결정 필요. exec:
+      experiments/executions/class_B/B1/S6/2026-07-02_170536_extrapolated_case7_run8
     legacy_results:
       - result: "FeatLSTM 0.092217 / FeatGRU 0.095122"
         bucket: superseded

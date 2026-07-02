@@ -581,7 +581,7 @@ def main() -> None:
     summary = {
         "experiment": "B1_S6_extrapolated_case7_run8",
         "mask": MASK, "sensor_subset": mask_label(MASK), "segment": "Full",
-        "extrapolated_runs": EXTRAPOLATED_RUNS,
+        "extrapolated_runs": {f"{c}_{r}": v for (c, r), v in EXTRAPOLATED_RUNS.items()},
         "models": MODELS, "seeds": SEEDS,
         "results": results,
         "ref_b1_s1": REF_B1_S1,
