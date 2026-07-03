@@ -2,22 +2,32 @@
 
 VB(공구 flank wear) 예측을 위해 지금까지 시도한 접근과 그 결과를 한 곳에 정리한다.
 판정 범례: ✅ 채택 · ⚠️ 중립/무이득 · ❌ 기각 · 🔴 폐기(인용금지) · 🚧 진행/미완.
-(기준일 2026-06-23. 실험 ID/매핑 단일 출처는 `experiments/ledger.yaml`, 배경은 `ICTC2026_research_context.md`.)
+(기준일 2026-06-23, 2026-07-03 부분 갱신[B1_S7/B1_S8/B4_S2/E3_S1]. 실험 ID/매핑 단일 출처는 `experiments/ledger.yaml`, 배경은 `ICTC2026_research_context.md`.)
+
+> 🔤 표기(기호·모델명·용어) 통일은 `docs/notation.md` 참조 (원본은 Notion Knowledge Base → Notation). (2026-07-02)
 
 ---
 
 ## 0. 한 줄 요약
 
-- **핵심 가설**: run 간 순차 의존성을 모델링하는 run-sequence 모델(GRU/LSTM)이 run-independent(RF/XGBoost)보다 낮은 LOCV RMSE를 낸다.
-- **현재 결론**: 통제변수(A1~A8)+MSE 손실을 확정하고 Notion Experiment DB를 전면 개정 → **현행 7개 실험 전부 재실행 대상**. **공식 best는 Class B 실험 전부 완료 후 확정(현재 미정)**.
+- **핵심 가설**: run 간 순차 의존성을 모델링하는 Run-level Sequential Approach(GRU/LSTM/TCN)가 Run-independent Approach(RF/XGBoost 등)보다 낮은 LOCV RMSE를 낸다.
+- **현재 결론(2026-07-03 갱신)**: 통제변수(A1~A8)+MSE 손실 확정 + EXTRAPOLATED_RUNS 공식 Baseline Protocol 승격 → **B1_S7(16모델 통합비교)로 공식 best 확정**. B4_S2(shuffle ablation 확장)로 가설이 hand-crafted/학습 representation 축 양쪽에서 재확인됨.
 - **목표 (LOCV RMSE)**: NASA ≤0.080 / PHM2010 ≤10 µm. sequence 우위는 **데이터셋 의존적**(NASA 약, PHM2010 delta에서 역전).
 
 | 데이터셋 | 목표 LOCV RMSE | 공식 best | 참고(superseded) |
 |---|---|---|---|
-| NASA Ames | ≤ 0.080 mm | **TBD (Class B 완료 후)** | FeatLSTM 0.097576 (4센서, ε-RMSE·Notion폐기) / 0.092217 (3센서) |
+| NASA Ames (B1, 16모델 공식비교) | ≤ 0.080 mm | **FeatLSTM 0.094252**(B1_S7, 2026-07-03) | FeatLSTM 0.097576 (4센서, ε-RMSE·Notion폐기) / 0.092217 (3센서) |
+| NASA Ames (전체 프로젝트, I-class 앙상블) | ≤ 0.080 mm | I16_S1+I20 PGA **0.080786** | — |
 | PHM2010 (VB_max) | ≤ 10 µm | (후속연구) | FeatLSTM 20.23 µm (delta feature) |
 
-> ⚠️ **공식 best 미정(2026-06-23)**: 직전 잠정 best 0.097576(구 B7)은 ε-RMSE 손실 + Notion 폐기로 **superseded**. 구 0.092217은 3센서(A3 미준수). Class B(A1~A8+MSE) 재실행 완료 후 새 공식 best를 확정한다. Notion `Common Setup → Control Variable` 참조.
+> ✅ **B1 공식 best 확정(2026-07-03)**: B1_S7(16모델, EXTRAPOLATED_RUNS 반영)에서 FeatLSTM
+> 0.094252 best, FeatGRU 0.100995 2위 — Run-level Sequential Approach가 1·2위 독점, 나머지
+> run-independent 계열은 CarryForward(0.096361)보다도 대체로 열위. 상세: §2, `experiments/
+> ledger.yaml` feat-model-comparison §S7.
+
+> ⚠️ **LOCV-15 해석 caveat(2026-07-03)**: 15-case 중 14개는 같은 (DOC,feed,material) 형제
+> case가 항상 train에 존재 — cross-condition이 아니라 **cross-specimen 일반화** 테스트임.
+> 상세: memory `project_locv_sibling_condition_caveat`.
 
 ---
 
@@ -36,12 +46,13 @@ VB(공구 flank wear) 예측을 위해 지금까지 시도한 접근과 그 결�
 
 | 실험 | 방법 | 핵심 결과 (LOCV RMSE, mm) | 판정 |
 |---|---|---|---|
-| **B1** Comparison: Feature-based Model | Feature 기반 GRU/LSTM/MLP/Ridge/RF/XGBoost/SVR 종합 비교 (AC+vT+vS 3센서, 15-dim) | FeatLSTM 0.0922, FeatGRU 0.0951, XGBoost ~0.109, RF 0.129 | ✅ sequence(LSTM) 우위 — 단 3센서라 정책 미준수, 공식 best 아님 |
-| **B7** 고정 센서 개별 평가 | AC+vT+vS+aS 4센서(19-dim), 6모델 개별 5-seed | **FeatLSTM 0.097576**, FeatGRU 0.1052, XGB 0.1145, SVR 0.1179, RF 0.1234, Ridge 0.1385 | ✅ **NASA 공식 best(정책 준수)** |
+| **B1_S7** 16-모델 공식 baseline(2026-07-03) | Delta+Meta 13종 + raw-signal 학습 representation 3종, mask=45(4센서), EXTRAPOLATED_RUNS | **FeatLSTM 0.094252**(best), FeatGRU 0.100995(2위), WDCNN 0.108799, FeatTCN 0.112825, … CarryForward 0.096361(참고선) | ✅ **NASA 공식 best(현행 정책 준수)** — Run-level Sequential이 1·2위 독점 |
+| **B1_S8** 물리기반 재귀 심볼릭회귀(2026-07-03) | Han/Awasthi/Bollas 2025(gplearn 이식), initA/B/C(W₀ 초기화 3-way) | 전부 0.23~0.24대, R² 음수 | ❌ **NEGATIVE** — CarryForward보다도 열위, 재귀 예측 plateau |
 | **B3** Model x (Entry+Steady) | Entry+Steady 입력에 10개 모델 전부 신규 실행 | 🚧 시작 전 (10모델 재실행 필요) | — |
-| **B4** Shuffled-Sequence Ablation | run 순서를 셔플해 sequence 모델이 실제 순서를 쓰는지 검증 | (순서 정보 기여 검증용) | 🚧 |
+| **B4_S1** Shuffled-Sequence Ablation | FeatGRU 하나로 run 순서 셔플 검증 | ordered 0.103496 → shuffled 0.130415(+26.0%) | ✅ 순서 정보 유의 사용 |
+| **B4_S2** Shuffle ablation 확장(2026-07-03) | Feat/Repr 6모델(FeatGRU/LSTM/TCN, ReprGRU/LSTM/TCN)로 확장, ReprTCN 신규 구현 | 6개 전부 shuffled>ordered(+13.1%~+42.6%) | ✅ 가설이 representation 축까지 일반화 |
 
-- **스크립트**: `run_B1_S1_comparison_feature_based.py`, `run_B1_S2_comparison_excl_case1.py`, `run_B2_S1_shuffled_ablation.py`(B4), `run_B7_S1_fixed_sensor_individual.py`.
+- **스크립트**: `run_B1_S7_all16_official_baseline.py`, `run_B1_S8_physics_symbolic_regression.py`, `run_B2_S1_shuffled_ablation.py`(B4_S1), `run_B4_S2_shuffled_ablation_repr.py`.
 
 ---
 
@@ -49,8 +60,9 @@ VB(공구 flank wear) 예측을 위해 지금까지 시도한 접근과 그 결�
 
 | 실험 | 방법 | 결과 | 판정 |
 |---|---|---|---|
-| **E1** Sequence Length Sensitivity | 이전 N run 이력 길이에 따른 성능 민감도 | 이력 의존성 정량화 | 🚧 |
-| **E2** Hidden State 분석 | GRU 내부 표현 vs VB trajectory 대조 | 코드 미존재 | 🚧 계획 |
+| **E1** Sequence Length Sensitivity | 이전 N run 이력 길이에 따른 성능 민감도 | 이력 의존성 정량화 — causal window는 비단조·평탄 | ✅ 완료 |
+| **E2** Case 8 Underprediction RCA | 4가지 원인 가설 대조 실험 | cast_iron 편향이 지배 원인(Δ−4.82%) | ✅ 완료 |
+| **E3_S1** Cumulative Descriptor 메커니즘(2026-07-03) | Mo et al. 2023 누적 서술자, Case1(hand-crafted 축)/Case2(raw 신호 축) × XGBoost/FeatGRU | 전부 baseline보다 악화(+5.6%~+40.1%) | ❌ **NEGATIVE** — 전체 S-DNN의 B1 편입 보류 |
 
 ---
 

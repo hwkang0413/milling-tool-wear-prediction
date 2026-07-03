@@ -2,7 +2,7 @@
 
 ICTC 2026 논문 작업의 Notion 마스터 페이지와 하위 페이지 맥락을 repo에 고정한 문서.
 어느 디바이스에서 clone해도 연구 배경/가설/도메인 지식을 Notion 접근 없이 파악할 수 있게 한다.
-(스냅샷 기준일: 2026-06-23. Notion이 최신 원본이며, 본 문서는 요약·맥락 보존용.)
+(스냅샷 기준일: 2026-06-23, 2026-07-03 부분 갱신[§2 데이터/§3 Performance Objective/§3.1 신규실험]. Notion이 최신 원본이며, 본 문서는 요약·맥락 보존용.)
 
 > 📒 **실험 ID ↔ 스크립트 ↔ Notion 매핑의 단일 출처는 이제 `experiments/ledger.yaml`**
 > (생성 리포트 `experiments/EXPERIMENTS.md`, `python scripts/gen_experiment_report.py`).
@@ -52,6 +52,12 @@ ICTC 2026 논문 작업의 Notion 마스터 페이지와 하위 페이지 맥락
   Gap 3종: 원본 결측 3-run(Case3 Run4/13, Case14 Run7) + 신호품질 제외 2-run(EXCLUDED_RUNS) +
   VB만 결측 21-run(대부분 보간, Case7 Run8만 trailing이라 드롭). 15-case scope 유효 run=163개
   (RMSE 집계용 관측 VB=145개). 상세: Notion KB `데이터 품질/이상 run 카탈로그`.
+  **2026-07-02 갱신**: Case7 Run8은 이제 선형외삽(VB=0.477404, `EXTRAPOLATED_RUNS`)으로 채워
+  학습에 포함(RMSE 집계에서는 여전히 제외) — 이게 **공식 Baseline Protocol**로 승격되어
+  유효 run=**164개**로 조정. 상세: `experiments/ledger.yaml` meta.extrapolated_runs_policy.
+  **2026-07-03 발견**: 15-case 중 14개는 정확히 같은 (DOC,feed,material) 조합의 "형제 case"가
+  항상 train에 존재(Case15만 예외) — LOCV-15는 cross-condition이 아니라 **cross-specimen
+  일반화**를 테스트함(Limitations 서술 필요). 상세: memory `project_locv_sibling_condition_caveat`.
 - 라벨 VB = flank wear \[mm\]. 16 case 중 case 6(run 1개)·이상 run 제외 → 유효 **15 case**.
 - 통제 변수: DOC{0.75, 1.5} × Feed{0.25, 0.5} × Material{cast iron, stainless steel}.
 - 센서 6종: smcAC/smcDC(전류), vib_table/vib_spindle(진동), AE_table/AE_spindle(음향). **전류 외 신호는 raw가 아니라 HP/LP/RMS 가공됨.**
@@ -120,10 +126,16 @@ Segment-aware 입력 선택과 Run-sequence Modeling을 독립적인 두 기여 
 ### Performance Objective (현재 best)
 | 데이터셋 | 목표 (LOCV RMSE) | 달성 | Best |
 |---|---|---|---|
-| NASA Ames | ≤ 0.080 mm | No | **TBD** — Class B 완료 후 확정 |
+| NASA Ames (B1 공식 baseline, 16모델) | ≤ 0.080 mm | No | **FeatLSTM 0.094252**(B1_S7, 2026-07-03) |
+| NASA Ames (전체 프로젝트, I-class 앙상블 포함) | ≤ 0.080 mm | 근접 | **I16_S1+I20 PGA, 0.080786** — gap 0.000786mm |
 | PHM2010 | ≤ 10 µm | No | (후속연구) FeatLSTM 22.04 (raw feature) |
 
-> ⚠️ **공식 best 미정(2026-06-23)**: Notion DB 전면 개정 + 통제변수(A1~A8)·MSE 확정으로 현행 실험 전부 재실행 대상. 직전 잠정 best 0.097576(구 B7)은 ε-RMSE·Notion폐기로 superseded, 0.092217은 3센서(A3 미준수). **Class B 전부 완료 후** 새 공식 best 확정. Notion `Common Setup → Control Variable` / `ICTC2026_methods_and_results.md` §13 참조.
+> ✅ **B1 공식 baseline 확정(2026-07-03)**: EXTRAPOLATED_RUNS 정책을 반영한 B1_S7에서 16개 모델
+> (Delta+Meta 13종 + raw-signal 학습 representation 3종) 통합 비교 완료 — **FeatLSTM 0.094252**
+> 이 B1 수준 공식 best, FeatGRU가 2위(0.100995)로 Run-level Sequential Approach가 1·2위 독점.
+> 상세: `experiments/ledger.yaml` feat-model-comparison(B1) §S7, memory `project_dataset_gap_audit`.
+> 전체 프로젝트 best는 I-class 앙상블(I16+I20)이 여전히 별도로 앞섬(0.080786) — B1은 "통제된
+> 모델 비교" 트랙, I-class는 "탐색/앙상블" 트랙으로 성격이 다름.
 
 > 단, E5_S1(Delta feature)에서 PHM2010 sequence 모델이 RF를 역전 (FeatLSTM delta 20.23 / FeatGRU raw+delta 20.39µm) — 본 repo 실험 라인 참조.
 
@@ -148,6 +160,24 @@ Segment-aware 입력 선택과 Run-sequence Modeling을 독립적인 두 기여 
 - **Cai2020 hybrid LSTM (RMSE 0.0626, 1-seed)**: 이전 run의 **실측(ground-truth) VB**를 test 시에도 입력 feature로 사용하는 구조 — 실제 배포 시점에는 알 수 없는 값을 안다고 가정하는 비현실적 설정이므로 배제. 이 모델 제외 + 고정 센서 정책(AC+vT+vS+aS) 적용 후 NASA 공식 best는 FeatLSTM 0.097576(B7)이다(구 0.092217은 3센서 비정책). (원 기록처였던 Notion 구-[B3] 페이지는 2026-06-22 번호 재배치 중 삭제됨 — §3 "데이터 보존 경고" 참고)
 
 ---
+
+### 3.1 2026-07-03 신규 실험 요약
+
+- **B4_S2**(shuffle ablation 확장): B4의 핵심 질문("run 순서를 실제로 쓰는가")을 FeatGRU
+  단일모델에서 6개 모델(FeatGRU/FeatLSTM/FeatTCN + ReprGRU/ReprLSTM/ReprTCN)로 확장. **ReprTCN
+  신규 구현**(`milling_experiment_framework/models/dl/repr_tcn_regressor.py`). 6개 전부
+  shuffled>ordered 확정(+13.1%~+42.6%) — 핵심 가설이 hand-crafted feature 축뿐 아니라
+  raw-signal 학습 representation 축까지 일반화됨.
+- **B1_S8**(물리기반 재귀 심볼릭회귀, NEGATIVE): Han/Awasthi/Bollas 2025 논문(GPTIPS/유전
+  프로그래밍 재귀모델)을 gplearn으로 이식해 우리 LOCV-15 프로토콜(원 논문의 case별 시간순
+  split과 다름)에서 평가 — 재귀 롤아웃이 초반 몇 run 만에 plateau해 CarryForward(0.096361)
+  보다도 열위. 초기값(W₀) 3-way(상수/실측라벨/독립모델추정) 비교도 전부 negative.
+- **E3_S1**(Cumulative Descriptor 메커니즘, NEGATIVE): Mo et al. 2023 논문의 누적 서술자
+  변환(이미 구현돼 있던 `CumulativeDescriptor` 클래스 재사용)이 우리 데이터에서 실제 효과가
+  있는지 사전검증 — Case1-style(hand-crafted 축)/Case2-style(raw 신호 축) 둘 다, XGBoost/
+  FeatGRU 둘 다 baseline보다 악화(+5.6%~+40.1%). 논문의 단조성 개선 효과는 비음수 에너지형
+  피처(AE hit)에 의존하는 조건부 결과로 추정 — 전체 S-DNN(4-learner+Ridge-AdaBoost)의 B1
+  편입은 보류.
 
 ## 4. 핵심 인사이트 (Idea)
 
