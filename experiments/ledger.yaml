@@ -1421,6 +1421,45 @@ experiments:
         자체가 방해가 아니라, 후반 run 제거로 인한 학습 데이터 손실이 훨씬 큰 악영향.
       exec: experiments/executions/E2/S{1~4}/2026-06-30_*
 
+  - id: cumulative-descriptor-ablation
+    notion_id: E3
+    notion_url: null
+    title: "Cumulative Descriptor Mechanism Ablation (Mo et al. 2023)"
+    thread: run-sequence
+    dataset: NASA
+    status: active
+    scripts:
+      - scripts/run_E3_S1_cumulative_descriptor_ablation.py
+    best: "NEGATIVE — Case1/Case2 스타일 둘 다, XGBoost/FeatGRU 둘 다 baseline보다 열위. B1 편입 보류."
+    note: >
+      E class(2026-07-03) — docs/papers/2023_A cumulative descriptor enhanced ensemble deep
+      neural networks...pdf(Mo/Wang/Zhang/Hu, Adv.Eng.Informatics)의 cumulative descriptor
+      메커니즘이 실제 효과가 있는지 B1 편입 전 사전검증(사용자 지시: "효과 확인되면 B1에서
+      실험할 계획"). 코드베이스에 이미 구현돼 있던 CumulativeDescriptor 클래스(프로젝트 초기
+      segment-aware 시절 잔존물, milling_experiment_framework/models/dl/cumulative_descriptor.py)
+      를 재사용 — 수식(cumsum/sqrt(abs(cumsum)))이 논문 Eq.(1)과 정확히 일치함을 재확인.
+      다운스트림 모델(XGBoost=Run-independent 대표, FeatGRU=Run-level Sequential 대표)은
+      고정하고 입력 표현만 3가지로 비교(B1 공식 baseline: mask=45, EXTRAPOLATED_RUNS,
+      LOCV-15): baseline(기존 Delta+Meta) / **Case1-style**(논문 §3.1 방식 — 4-stat 원본
+      벡터에 run축 cumsum, cross-run 이력 반영) / **Case2-style**(논문 §3.2/NASA 방식 —
+      raw 신호에 시간축 cumsum 후 재추출, run 내부만·cross-run 정보 없음).
+      **결과(5-seed, 전부 NEGATIVE)**: XGBoost baseline 0.115710 → case1 0.122165(Δ+5.6%) →
+      case2 0.134173(Δ+16.0%). FeatGRU baseline 0.100995 → case1 0.141508(Δ+40.1%) →
+      case2 0.133117(Δ+31.8%). **두 표현 다, 두 모델 다 baseline보다 명백히 악화** —
+      trajectory 확인 결과도 cumulative 변형이 noisier/추적 부정확.
+      **해석**: 논문 저자들의 원본 피처(AE hit 기반 RT/E/AF 등 14종, 전부 비음수라 cumsum이
+      자동으로 거의 완벽한 단조성을 만듦)와 달리, 우리 4-stat(mean/rms/std/absmax)은 mean이
+      부호 있는 값일 수 있고 raw 신호(AC/DC 전류) 자체도 진동성이라 cumsum의 단조성 보장이
+      깨짐 — "cumulative descriptor가 항상 이롭다"는 논문 주장이 **비음수 에너지형 피처에
+      의존하는 특수 조건부 결과**였을 가능성. 또한 Case2-style은 run마다 새로 리셋되는
+      within-run 변환이라 애초에 cross-run 마모 이력을 반영하지 않음(설계상 한계, 이전
+      대화에서 지적됨).
+      **결론(사용자 게이트 조건 미충족)**: 메커니즘 자체가 우리 데이터/파이프라인에서 효과가
+      없으므로, 논문의 전체 S-DNN(4-base-learner 앙상블 + Ridge-AdaBoost 메타러너)을 B1에
+      정식 편입하는 건 보류. 재검토가 필요하다면 비음수로 변환한 피처(예: rms/absmax만,
+      부호있는 mean 제외)로 재시도하거나 원 논문처럼 AE hit 기반 피처를 새로 추출하는 방안이
+      후보. exec: experiments/executions/class_E/E3/S1/2026-07-03_143124_cumulative_descriptor_ablation
+
 # ============================================================================
 # B. Notion 폐기(휴지통) / 미등록 — 결과 보존 버킷. notion_id=null.
 # ============================================================================
