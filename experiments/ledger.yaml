@@ -82,6 +82,19 @@ meta:
     학습된 representation으로 쓴다 — B-class A1~A8 전항목 고정 원칙의 의도적 예외(사용자
     명시 요청으로 16-모델 통합 비교에 포함). I-class 전용 기법(forecast-pretraining 등)은
     안 쓰고 from-scratch만 사용해 "모델별 특수 기법 없음"이라는 B-class 취지는 유지.
+  locv_semantics_caveat: |
+    **2026-07-03 발견**: NASA 16-case는 원래 (DOC,feed,material) 8개 조합을 각 2번씩
+    반복해서 만든 것 — 15-case scope(Case6 제외) 기준 15개 중 **14개는 정확히 같은 조합의
+    "형제 case"가 항상 train set에 존재**(Case15만 형제=Case6이 제외돼 예외). 따라서 우리
+    LOCV-15는 "한 번도 안 본 공정조건에 대한 일반화"를 테스트하는 게 아니라 **"이미 관측된
+    조건 하에서 다른 개별 공구/run-시퀀스에 대한 일반화"**를 테스트함. META_FEATURES=[DOC,
+    feed,material]을 직접 입력으로 쓰는 모델(FeatGRU/FeatLSTM 등 B1 대부분 + B1_S8
+    SymRegRecursive)은 형제 case를 통해 간접적으로 조건 정보에 접근 가능 — 특히 D/F/H를
+    수식에 노골적으로 사용하는 B1_S8에서 두드러짐. 논문 Limitations에 명시 필요(정정: 이건
+    기존 프로토콜의 결함이 아니라 해석 범위의 문제 — "cross-condition generalization"이
+    아니라 "cross-specimen generalization"이라고 정확히 명명해야 함). 후속 검토 후보:
+    leave-one-condition-out(8-fold) 버전으로 형제-누수 기여도 정량화(미착수, 사용자 결정
+    대기).
   loss_policy: |
     DL 손실함수는 MSE로 고정(2026-06-23). 구 ε-안정화 RMSE 방침(2026-06-22) 폐기.
     ε-RMSE로 산출된 기존 결과는 superseded → MSE 재실행 대상.
@@ -134,6 +147,7 @@ experiments:
       - scripts/run_B1_S5_all_sensor_comparison.py
       - scripts/run_B1_S6_extrapolated_case7_run8.py
       - scripts/run_B1_S7_all16_official_baseline.py
+      - scripts/run_B1_S8_physics_symbolic_regression.py
     best: "FeatLSTM 0.095934 ±0.0014 (S1, 4센서·MSE 정책준수, 15-case LOCV). FeatGRU 0.103496"
     note: >
       2026-06-23 정책준수 재실행(mask=45/AC+vT+vS+aS, MSE, 19-dim). S1=15-case 전체,
@@ -204,6 +218,26 @@ experiments:
       A5 정책 예외)은 hand-crafted Delta+Meta 기반 FeatGRU/FeatLSTM에 못 미침 — from-scratch
       raw representation은 이 데이터 규모에서 수작업 특징을 아직 못 따라감. exec:
       experiments/executions/class_B/B1/S7/2026-07-03_085413_all16_official_baseline
+      S8(2026-07-03) — Han/Awasthi/Bollas 2025(J.Manuf.Syst., docs/papers/2025_Physic-informed
+      symbolic regression...pdf) feasibility 검토 후 구현·B1 편입. 원 논문 구조(AC current
+      band power를 health indicator로 삼는 2단계 재귀 심볼릭회귀: feature model
+      ln(I_i)=g(ln(I_{i-1}),T_i,D_i,F_i,H_i), wear model ln(W_i)=h(ln(W_{i-1}),Î_i,D_i,F_i))를
+      GPTIPS(MATLAB, 미가용) 대신 gplearn으로 대체 구현, **A3 예외**(AC current 1채널만 사용,
+      ReprGRU류의 A5 예외와 같은 성격) 명시. **가장 중요한 차이**: 원 논문은 case별 시간순
+      70/30 split(같은 case 정보 일부 유출)인데 본 실행은 우리 A1(LOCV-15, held-out 완전
+      미노출)을 그대로 적용 — 원 논문 RMSE(0.041~0.095)와 직접 비교 불가(원 논문 쪽이 더 쉬운
+      과제). 재귀 롤아웃 초기값(W_0) 3-way 비교(같은 GP 모델 재사용, 롤아웃만 다름):
+      initA(W_0=0.0 상수, CarryForward 컨벤션) / initB(W_0=held-out 실제 라벨, CBM "현재상태
+      앎" 표준가정) / initC(W_0=독립 XGBoost 모델 추정치, 라벨 완전 미사용). **결과(5-seed)**:
+      initA 0.230787±0.0219 / initB 0.232292±0.0258 / initC 0.236965±0.0333 — **세 변형 모두
+      CarryForward(0.096361)에 크게 열위, R²도 전부 음수**(NEGATIVE). 흥미롭게도 initB(실제
+      라벨)가 initA(상수 0)보다 오히려 나쁜 case도 있음(Case2/12) — GP wear model이 학습셋
+      대부분(12/15 case)의 W_0=0 분포에 맞춰 적합돼 W_0≠0인 out-of-distribution 앵커에서
+      재귀가 불안정해지는 것으로 추정. **근본 원인**: trajectory 시각화 결과 재귀모델이 초반
+      몇 run 만에 평평하게 수렴(plateau)해 실제 VB의 지속적 증가를 못 따라감 — 원 논문의
+      case별 split(짧은 외삽 구간, 같은 case 초반 패턴으로 학습)에서는 안 드러났을 문제가
+      cross-case LOCV(완전히 다른 case로 일반화)에서 노출된 것으로 해석. exec:
+      experiments/executions/class_B/B1/S8/2026-07-03_105913_physics_symbolic_regression
     legacy_results:
       - result: "FeatLSTM 0.092217 / FeatGRU 0.095122"
         bucket: superseded

@@ -127,7 +127,7 @@ def save_predictions(rows, out_dir):
     return df
 
 
-def plot_case_trajectories(df, out_dir, title="", models=None, ncol=5):
+def plot_case_trajectories(df, out_dir, title="", models=None, ncol=5, filename="vb_trajectories"):
     """case별 VB 실측 vs 예측(모델별 seed-평균) trajectory. 보간 run은 open/회색."""
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -164,6 +164,6 @@ def plot_case_trajectories(df, out_dir, title="", models=None, ncol=5):
     if title:
         fig.suptitle(title, y=0.99, fontsize=12)
     fig.tight_layout(rect=[0, 0.04, 1, 0.96])
-    fig.savefig(out_dir / "vb_trajectories.png", dpi=140, bbox_inches="tight")
-    fig.savefig(out_dir / "vb_trajectories.svg", bbox_inches="tight")
+    fig.savefig(out_dir / f"{filename}.png", dpi=140, bbox_inches="tight")
+    fig.savefig(out_dir / f"{filename}.svg", bbox_inches="tight")
     plt.close(fig)
