@@ -156,6 +156,19 @@
 | 77 | PLSR | `Baseline` | 0.134729 ± 0.0000 | +0.497 | 0.114003 | 5 |
 | 78 | Ridge | `Baseline` | 0.138453 ± 0.0000 | +0.479 | 0.116613 | 5 |
 
+## I1: Ablation: Feature component  ·  `experiments/executions/class_I/I1/S4/2026-07-06_130731_stat_ablation_extrapolated/metrics/predictions.csv`
+
+| # | Family | Variant | RMSE | R² | MAE | seeds |
+|---|---|---|---|---|---|---|
+| 1 🏆 | FeatLSTM | `3stat_nomean` | 0.093037 ± 0.0015 | +0.530 | 0.078090 | 5 |
+| 2 | FeatLSTM | `4stat` | 0.094252 ± 0.0018 | +0.493 | 0.079453 | 5 |
+| 3 | FeatGRU | `3stat_nomean` | 0.096631 ± 0.0006 | +0.574 | 0.080306 | 5 |
+| 4 | FeatGRU | `4stat` | 0.100995 ± 0.0014 | +0.458 | 0.084687 | 5 |
+| 5 | XGBoost | `4stat` | 0.115710 ± 0.0000 | +0.637 | 0.088764 | 1 |
+| 6 | XGBoost | `3stat_nomean` | 0.115984 ± 0.0000 | +0.633 | 0.090503 | 1 |
+| 7 | RandomForest | `3stat_nomean` | 0.121971 ± 0.0004 | +0.621 | 0.099459 | 5 |
+| 8 | RandomForest | `4stat` | 0.122061 ± 0.0006 | +0.620 | 0.099320 | 5 |
+
 ## B1: Comparison: Feature-based Model  ·  `experiments/executions/class_B/B1/S10/2026-07-06_115904_final_all_models/metrics/predictions.csv`
 
 | # | Family | Variant | RMSE | R² | MAE | seeds |
@@ -201,17 +214,6 @@
 | 10 | ReprTCN | `shuffled` | 0.151164 ± 0.0070 | +0.379 | 0.120337 | 5 |
 | 11 | ReprGRU | `shuffled` | 0.161237 ± 0.0134 | -0.053 | 0.125574 | 5 |
 | 12 | ReprLSTM | `shuffled` | 0.172953 ± 0.0204 | -0.065 | 0.136785 | 5 |
-
-## I1: Ablation: Feature component  ·  `experiments/executions/class_I/I1/S1/2026-06-23_142935_feature_component_ablation/metrics/predictions.csv`
-
-| # | Family | Variant | RMSE | R² | MAE | seeds |
-|---|---|---|---|---|---|---|
-| 1 🏆 | FeatGRU | `Delta+Meta` | 0.095122 ± 0.0016 | +0.634 | 0.080454 | 5 |
-| 2 | FeatGRU | `Raw+Delta+Meta` | 0.097013 ± 0.0031 | +0.600 | 0.080558 | 5 |
-| 3 | FeatGRU | `Raw+Delta` | 0.104629 ± 0.0028 | +0.599 | 0.087336 | 5 |
-| 4 | FeatGRU | `Delta` | 0.109367 ± 0.0012 | +0.587 | 0.090279 | 5 |
-| 5 | FeatGRU | `Raw+Meta` | 0.121192 ± 0.0024 | -0.245 | 0.101684 | 5 |
-| 6 | FeatGRU | `Raw` | 0.143955 ± 0.0032 | -0.653 | 0.117916 | 5 |
 
 ## B2: Ablation: Segment  ·  `experiments/executions/class_B/B2/S1/2026-06-23_173526_segment_ablation/metrics/predictions.csv`
 

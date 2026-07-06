@@ -438,9 +438,8 @@ experiments:
     thread: run-sequence
     dataset: NASA
     status: active
-    family_override: FeatGRU
     leaderboard:
-      predictions: experiments/executions/class_I/I1/S1/2026-06-23_142935_feature_component_ablation/metrics/predictions.csv
+      predictions: experiments/executions/class_I/I1/S4/2026-07-06_130731_stat_ablation_extrapolated/metrics/predictions.csv
       schema: long
       model: best
     aliases: [H20]
@@ -448,7 +447,8 @@ experiments:
       - scripts/run_I1_S1_feature_component_ablation.py
       - scripts/run_I1_S2_feature_component_all_sensors_lstm.py
       - scripts/run_I1_S3_stat_ablation_nomean.py
-    best: "Delta+Meta가 best (S1 GRU 3센서 0.09512). Delta가 핵심 성분, Raw 단독 최약(0.144). All-sensor(S2)는 focused subset보다 열위(0.11~0.14) → 센서선택 지지. S3: mean stat 제거(3-stat)는 거의 무손실(ΔRMSE |≤0.005|), FeatGRU는 0.1035→0.0988 개선(R²0.47→0.57)"
+      - scripts/run_I1_S4_stat_ablation_extrapolated.py
+    best: "[S4 공식, 2026-07-06, EXTRAPOLATED_RUNS 포함] 3stat_nomean에서 FeatLSTM 0.093037(±0.001517) — 4stat(B1 공식 0.094252) 대비 -0.0012 개선, 4모델(FeatLSTM/FeatGRU/XGBoost/RandomForest) 중 최고. FeatGRU도 0.100995→0.096631(-0.0044, R²+0.116) 개선. S1(구값, EXTRAPOLATED_RUNS 이전) 0.09512는 참고용."
     note: >
       I class — A3~A7(센서/segment/차원/meta) 탐색 허용(A1·A2·A8·MSE 고정). 2026-06-23
       재실행(loss MSE, 산출물 정책). S1=GRU AC+vT+vS(3센서) 6-feature-condition ablation:
@@ -463,6 +463,19 @@ experiments:
       산출물: 조건별 per-run predictions.csv + case별 vb_trajectories.
       exec: experiments/executions/I1/S1/2026-06-23_142935_*, .../S2/2026-06-23_143839_*,
       .../S3/2026-06-25_111853_stat_ablation_nomean
+      S4(2026-07-06, 사용자 지시) — S3를 EXTRAPOLATED_RUNS(Case7 Run8=0.477404) 포함
+      공식 baseline 프로토콜로 재실행. 모델 스코프는 그대로 4개(FeatLSTM/FeatGRU/XGBoost/
+      RandomForest) 유지. configs/models/{featlstm,featgru,xgboost,random_forest}.yaml에서
+      하이퍼파라미터 로드(2026-07-06 확정된 "configs 활용" 정책 첫 적용 사례). 4stat 결과
+      전부 B1 공식 수치와 정확히 일치(FeatLSTM 0.094252/FeatGRU 0.100995/XGBoost 0.115710/
+      RandomForest 0.122061, sanity 확인). **3stat_nomean 결과**: FeatLSTM 0.093037±0.001517
+      (Δ=-0.0012, **4stat 대비·B1 공식 대비 모두 개선** — 4모델 통틀어 신규 최저), FeatGRU
+      0.096631±0.000595(Δ=-0.0044, R²+0.116로 가장 큰 개선폭), XGBoost 0.115984(Δ+0.0003,
+      사실상 flat), RandomForest 0.121971(Δ-0.0001, flat). S3(EXTRAPOLATED_RUNS 이전)와
+      방향은 동일(mean stat 제거가 FeatGRU/FeatLSTM에 유리, 트리는 무관)하나, S4에서는
+      FeatLSTM도 뚜렷이 개선되는 것으로 갱신(S3는 FeatLSTM +0.0010으로 근소 악화였음 —
+      Case7 Run8 포함이 이 방향을 바꿈). exec:
+      experiments/executions/class_I/I1/S4/2026-07-06_130731_stat_ablation_extrapolated
     legacy_results:
       - result: "(구 feature component ablation 실행, 구 정책)"
         bucket: superseded
