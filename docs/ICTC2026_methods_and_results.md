@@ -2,7 +2,7 @@
 
 VB(공구 flank wear) 예측을 위해 지금까지 시도한 접근과 그 결과를 한 곳에 정리한다.
 판정 범례: ✅ 채택 · ⚠️ 중립/무이득 · ❌ 기각 · 🔴 폐기(인용금지) · 🚧 진행/미완.
-(기준일 2026-06-23, 2026-07-03 부분 갱신[B1_S7/B1_S8/B4_S2/E3_S1]. 실험 ID/매핑 단일 출처는 `experiments/ledger.yaml`, 배경은 `ICTC2026_research_context.md`.)
+(기준일 2026-06-23, 2026-07-03 부분 갱신[B1_S7/B1_S8/B4_S2/E3_S1], 2026-07-06 부분 갱신[§13.6 configs/ 단일출처]. 실험 ID/매핑 단일 출처는 `experiments/ledger.yaml`, 배경은 `ICTC2026_research_context.md`.)
 
 > 🔤 표기(기호·모델명·용어) 통일은 `docs/notation.md` 참조 (원본은 Notion Knowledge Base → Notation). (2026-07-02)
 
@@ -209,3 +209,20 @@ VB(공구 flank wear) 예측을 위해 지금까지 시도한 접근과 그 결�
   - **A8 시드** — 과거 1-seed(Cai2020)·3-seed(H8) 잔존.
   - **손실함수** — ε-RMSE 사용 결과(B7 포함) MSE 재실행 필요.
 - **요지**: 현재 어떤 라인도 통제 변수를 **전부** 만족하지 않음(B7도 손실함수에서 위반). B class 재실행 시 A1~A8 + MSE를 모두 만족시켜야 진정한 공식 best가 확정됨.
+
+### 13.6 하이퍼파라미터·통제변수 단일 출처 — `configs/` (2026-07-06)
+위 A1~A8 표와 각 모델의 아키텍처/학습 하이퍼파라미터를 리터럴로 여러 스크립트에 복붙해온
+관행을 정리하고, `configs/` 디렉터리를 단일 출처로 전환했다:
+- `configs/common/nasa_control_variables.yaml` — 위 A1~A8 표 그대로(YAML).
+- `configs/models/<name>.yaml` — Model DB(Notion Experiment > Model)에 등록된 16개 공식
+  baseline 모델(Ridge~WDCNN) + ReprTCN + `han2025_symbolicregression`. 논문 인용 파일명 규칙은
+  일반 모델은 평범한 이름, 특정 논문 재현은 `<lastname><year>_<approach>.yaml`.
+- `configs/techniques/<name>.yaml` — Not-model 기법(`peng2026_immd`, `kim2026_plpr_monoreg`,
+  `kim2026_pga`, `mo2023_cumulative_descriptor`)의 수식·하이퍼파라미터.
+- 로더: `scripts/_configs.py`.
+
+참조 구현으로 `scripts/run_B1_S7_all16_official_baseline.py`(공식 16-모델 baseline)만
+이 방식으로 리팩터링했고, 기존 하드코딩 리터럴과 값이 정확히 일치함을 확인 + `--smoke` 전체
+실행으로 동작 검증했다. **B1_S1~S6/I1~I23 등 이미 결과가 보고된 과거 스크립트는 재현성 보존을
+위해 소급 리팩터링하지 않는다** — 그대로 자기완결적 스냅샷 유지. 논문 Methods/하이퍼파라미터
+표 작성 시 이 디렉터리를 직접 인용할 것(상세: `experiments/ledger.yaml` meta.model_config_policy).

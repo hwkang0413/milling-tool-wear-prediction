@@ -1,0 +1,21 @@
+# FeatGRU — Run-level Sequential Approach 핵심 모델 (hand-crafted Delta+Meta 19-dim 입력).
+# 출처: scripts/run_B1_S7_all16_official_baseline.py (RNN_CFG, cell_type=GRU).
+name: FeatGRU
+model_type: DL
+family: run-sequence-rnn
+input_representation: "Delta+Meta 19-dim"
+architecture:
+  cell_type: GRU
+  hidden_size: 256
+  num_layers: 3
+  dropout: 0.1
+  head_hidden: 32
+training:
+  optimizer: Adam
+  lr: 0.001
+  weight_decay: 0.0001
+  epochs: 200
+  grad_clip: 1.0
+  lr_schedule: CosineAnnealingLR
+seeds: [0, 1, 2, 3, 4]
+official_baseline_rmse: 0.100995   # B1_S6/S7, EXTRAPOLATED_RUNS 포함, 5-seed mean

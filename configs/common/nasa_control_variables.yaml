@@ -1,0 +1,75 @@
+# NASA Ames 공통 통제변수 (A1~A8) — Notion Experiment > Common Setup 표와 1:1 대응.
+# 단일 출처: 새 실험 스크립트는 이 파일을 scripts/_configs.py로 로드해서 쓸 것.
+# 확정 이력: A1~A8 2026-06-23, EXTRAPOLATED_RUNS(A2 갱신) 2026-07-02
+# (experiments/ledger.yaml meta.extrapolated_runs_policy 참조).
+
+a1_evaluation_protocol:
+  description: "LOCV-15, observed-VB-only, LOCV case 평균 RMSE (mean ± std)"
+  case_scope: [1, 2, 3, 4, 5, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]   # case 6 제외
+  loco_folds: 15
+
+a2_data_and_label:
+  dependent_variable: VB
+  interpolation: "linear (index 기준, limit_area=inside)"
+  run1_removed: true
+  excluded_runs:          # 비정상 run 제거
+    - [2, 1]
+    - [12, 1]
+  extrapolated_runs:      # 2026-07-02 공식 Baseline Protocol로 승격
+    "7,8": 0.477404       # Case7 Run8, time-linear extrapolation, R2=0.9682
+  non_observed_runs:      # VB 보간/대치 run — RMSE 집계에서 제외 (관측치 아님)
+    - [1, 2]
+    - [1, 3]
+    - [1, 5]
+    - [1, 16]
+    - [2, 6]
+    - [8, 4]
+    - [11, 7]
+    - [11, 14]
+    - [11, 17]
+    - [12, 4]
+    - [12, 10]
+    - [13, 1]
+    - [13, 2]
+    - [14, 1]
+    - [14, 5]
+    - [15, 1]
+    - [16, 1]
+    - [16, 2]
+    - [16, 4]
+    - [7, 8]
+
+a3_sensor_set:
+  sensors: [smcAC, vib_table, vib_spindle, AE_spindle]   # AC+vT+vS+aS
+  mask: 45              # bitmask over all_sensors below (bit i set = sensor i included)
+  all_sensors: [smcAC, smcDC, vib_table, vib_spindle, AE_table, AE_spindle]
+  excluded_sensors: [smcDC, AE_table]
+
+a4_segment:
+  source: "datasets/nasa/cutting_segment_index.csv"
+  setting: Full
+
+a5_feature_dim:
+  hand_crafted: "Delta+Meta 19-dim (4 sensors x 4 stats [mean,rms,std,absmax] + 3 meta)"
+  n_stat: 4
+  stat_names: [mean, rms, std, absmax]
+  exception: >
+    ReprGRU/ReprLSTM/ReprTCN/WDCNN(zhang2017_WDCNN)은 raw 4-sensor 신호를 학습된
+    representation으로 사용 — A5 미준수, B-class 16-모델 통합비교(B1_S7)에서
+    사용자 명시 요청으로 예외 인정.
+
+a6_meta_features: [DOC, feed, material]
+
+a7_input_length: Full
+
+a8_metric_and_seed:
+  primary: RMSE
+  secondary: [MAE, R2]
+  seeds_stochastic: [0, 1, 2, 3, 4]     # 확률모델(DL 전반, RandomForest)
+  seeds_deterministic: 1                 # 결정론 모델(Ridge/SVR/XGBoost/Lasso/ElasticNet/PLSR/GPR/CarryForward)
+  loss: MSE                              # 구 epsilon-RMSE 방침 폐기(2026-06-23)
+
+class_compliance:
+  B: "A1~A8 전부 준수 (ablation은 대상 변수만 독립변수로 변동, 그 외 고정)"
+  I: "A3~A7 HPO 탐색 허용, A1·A2·A8 고정"
+  E: "추후 규정"

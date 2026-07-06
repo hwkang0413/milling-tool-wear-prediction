@@ -1,0 +1,19 @@
+# FeatTCN — run-axis Temporal Convolutional Network (Bai et al. 2018 TCN 아키텍처) over
+# Delta+Meta 19-dim run-sequence. 출처: scripts/run_B1_S7_all16_official_baseline.py (TCN_FEAT_CFG).
+name: FeatTCN
+model_type: DL
+family: run-sequence-tcn
+input_representation: "Delta+Meta 19-dim"
+architecture:
+  channels: [64, 64, 64]
+  kernel_size: 3
+  dropout: 0.1
+training:
+  optimizer: Adam
+  lr: 0.001            # RNN_CFG 공유 (동일 training loop)
+  weight_decay: 0.0001
+  epochs: 200
+  grad_clip: 1.0
+  lr_schedule: CosineAnnealingLR
+seeds: [0, 1, 2, 3, 4]
+official_baseline_rmse: 0.112825   # B1_S7, EXTRAPOLATED_RUNS 포함, 5-seed mean

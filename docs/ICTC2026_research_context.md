@@ -2,7 +2,7 @@
 
 ICTC 2026 논문 작업의 Notion 마스터 페이지와 하위 페이지 맥락을 repo에 고정한 문서.
 어느 디바이스에서 clone해도 연구 배경/가설/도메인 지식을 Notion 접근 없이 파악할 수 있게 한다.
-(스냅샷 기준일: 2026-06-23, 2026-07-03 부분 갱신[§2 데이터/§3 Performance Objective/§3.1 신규실험]. Notion이 최신 원본이며, 본 문서는 요약·맥락 보존용.)
+(스냅샷 기준일: 2026-06-23, 2026-07-03 부분 갱신[§2 데이터/§3 Performance Objective/§3.1 신규실험], 2026-07-06 부분 갱신[§7.6 configs/ 단일출처]. Notion이 최신 원본이며, 본 문서는 요약·맥락 보존용.)
 
 > 📒 **실험 ID ↔ 스크립트 ↔ Notion 매핑의 단일 출처는 이제 `experiments/ledger.yaml`**
 > (생성 리포트 `experiments/EXPERIMENTS.md`, `python scripts/gen_experiment_report.py`).
@@ -285,3 +285,14 @@ NASA 라인(B/I/E·H 시리즈)은 `datasets/nasa/raw_signal.csv`(gitignored)가
 - **E5** PHM2010 Feature-GRU LOCV baseline / **E6** PHM2010 Delta-feature 비대칭 해소 (PHM2010, active).
 - **I3/I4** Entry_Steady (discarded — `idx_start` 오염, 인용·재사용 금지).
 - **prefix-fixed**(H12~H16) / **cai2020** (discarded — §3 "배제된 접근" 참조).
+
+### 7.6 하이퍼파라미터 단일 출처 = `configs/` (2026-07-06)
+`experiments/ledger.yaml`이 실험 서사(무엇을 왜 했는가)의 단일 출처라면, **모델·기법의
+하이퍼파라미터/통제변수 값**의 단일 출처는 이제 `configs/`다:
+- `configs/common/nasa_control_variables.yaml` — A1~A8 표(YAML 미러).
+- `configs/models/<name>.yaml` — Notion Model DB에 등록된 모델별 아키텍처·학습 설정.
+- `configs/techniques/<name>.yaml` — IMMD/PLPR·MonoReg/PGA/CumulativeDescriptor 같은
+  Not-model 기법의 수식·하이퍼파라미터.
+- 로더 `scripts/_configs.py`. 참조 구현은 `run_B1_S7_all16_official_baseline.py`(공식
+  16-모델 baseline)만 리팩터링해 값 일치·`--smoke` 실행을 검증했고, 과거 스크립트는 재현성
+  보존을 위해 소급 변경하지 않는다. 상세: `ICTC2026_methods_and_results.md` §13.6.

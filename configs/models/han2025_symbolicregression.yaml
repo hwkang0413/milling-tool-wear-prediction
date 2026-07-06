@@ -1,0 +1,30 @@
+# han2025_symbolicRegression — Physics-informed recursive symbolic regression 재현.
+# Han, Awasthi & Bollas (2025), "Physic-informed symbolic regression for tool wear and
+# remaining useful life predictions in manufacturing" (J. Manuf. Syst. 80).
+# 출처: scripts/run_B1_S8_physics_symbolic_regression.py (GP_CFG).
+name: han2025_symbolicRegression
+model_type: ML
+family: symbolic-regression-recursive
+source_paper: "Han, Awasthi & Bollas (2025), docs/papers/2025_Physic-informed symbolic regression...pdf"
+deviation_from_paper: >
+  원 논문은 case별 시간순 70/30 split(정보 일부 유출); 본 구현은 LOCV-15(held-out 완전
+  미노출) 적용 — RMSE 직접 비교 불가. GPTIPS(MATLAB) 대신 gplearn 사용.
+gp_config:
+  population_size: 300
+  generations: 40
+  tournament_size: 15
+  function_set: [add, sub, mul, div]
+  init_depth: [2, 4]
+  const_range: [-2.0, 2.0]
+  parsimony_coefficient: 0.003
+  stopping_criteria: 1.0e-6
+recursive_structure:
+  feature_model: "ln(I_i) = g(ln(I_{i-1}), T_i, D_i, F_i, H_i)"
+  wear_model: "ln(W_i) = h(ln(W_{i-1}), I_hat_i, D_i, F_i)"
+  health_indicator: "AC current FFT band power (A3 예외: 단일 센서만 사용)"
+init_variants:
+  initA: "W_0 = 0.0 고정 (CarryForward 컨벤션)"
+  initB: "W_0 = held-out case 실제 관측 라벨 (CBM 표준 가정)"
+  initC: "W_0 = 독립 XGBoost 추정치 (라벨 완전 미사용, 가장 엄격)"
+seeds: [0, 1, 2, 3, 4]
+result: "NEGATIVE — initA 0.230787 / initB 0.232292 / initC 0.236965, 전부 CarryForward(0.096361)에 열위, R2 음수 (재귀모델 plateau 문제)"

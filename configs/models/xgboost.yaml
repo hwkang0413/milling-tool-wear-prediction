@@ -1,0 +1,19 @@
+# XGBoost — gradient boosted trees, run-independent tabular baseline.
+# 출처: scripts/run_B1_S7_all16_official_baseline.py (XGB_CFG).
+name: XGBoost
+model_type: ML
+family: run-independent-tree
+library: xgboost.XGBRegressor
+hyperparameters:
+  learning_rate: 0.03
+  n_estimators: 600
+  max_depth: 3
+  min_child_weight: 8
+  subsample: 0.8
+  colsample_bytree: 0.9
+  gamma: 0.0
+  reg_alpha: 0.0
+  reg_lambda: 1.0
+  n_jobs: 4
+seeds: [0]   # 결정론적(1-seed)
+official_baseline_rmse: 0.115710

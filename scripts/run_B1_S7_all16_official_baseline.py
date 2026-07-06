@@ -63,30 +63,32 @@ for _p in (str(ROOT), str(ROOT / "scripts")):
 from _artifacts import (  # noqa: E402
     collect, locv_metrics_from_predictions, plot_case_trajectories, save_predictions,
 )
+from _configs import load_model_config, load_nasa_control_variables  # noqa: E402
 from milling_experiment_framework.models.dl.tcn_encoder import TCNBlock, TCNEncoder  # noqa: E402
 from milling_experiment_framework.models.dl.wdcnn_encoder import WDCNNEncoder  # noqa: E402
 from milling_experiment_framework.models.dl.repr_gru_regressor import ReprGRU  # noqa: E402
 
 # ─── Constants (official baseline protocol, 2026-07-02) ──────────────────────
-CASE_SCOPE    = [1, 2, 3, 4, 5, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]
-SENSORS       = ["smcAC", "smcDC", "vib_table", "vib_spindle", "AE_table", "AE_spindle"]
-SENSORS_4     = ["smcAC", "vib_table", "vib_spindle", "AE_spindle"]
+# 단일 출처: configs/common/nasa_control_variables.yaml (A1~A8) +
+# configs/models/*.yaml (모델별 하이퍼파라미터). 논문 집필 시 이 파일들을 직접 인용할 것 —
+# 값을 바꾸려면 여기가 아니라 configs/ YAML을 고칠 것.
+_CV = load_nasa_control_variables()
+CASE_SCOPE    = _CV["a1_evaluation_protocol"]["case_scope"]
+SENSORS       = _CV["a3_sensor_set"]["all_sensors"]
+SENSORS_4     = _CV["a3_sensor_set"]["sensors"]
 SENSOR_ABBR   = {"smcAC": "AC", "smcDC": "DC", "vib_table": "vT",
                  "vib_spindle": "vS", "AE_table": "aT", "AE_spindle": "aS"}
-EXCLUDED_RUNS = {(2, 1), (12, 1)}
-EXTRAPOLATED_RUNS = {(7, 8): 0.477404}   # B1_S6, ledger meta.extrapolated_runs_policy
-NON_OBSERVED_RUNS = {
-    (1,2),(1,3),(1,5),(1,16),(2,6),(8,4),(11,7),(11,14),(11,17),
-    (12,4),(12,10),(13,1),(13,2),(14,1),(14,5),(15,1),(16,1),(16,2),(16,4),
-    (7,8),
-}
-META_FEATURES = ["DOC", "feed", "material"]
-SEEDS         = [0, 1, 2, 3, 4]
+EXCLUDED_RUNS = {tuple(x) for x in _CV["a2_data_and_label"]["excluded_runs"]}
+EXTRAPOLATED_RUNS = {tuple(int(p) for p in k.split(",")): v
+                      for k, v in _CV["a2_data_and_label"]["extrapolated_runs"].items()}
+NON_OBSERVED_RUNS = {tuple(x) for x in _CV["a2_data_and_label"]["non_observed_runs"]}
+META_FEATURES = _CV["a6_meta_features"]
+SEEDS         = list(_CV["a8_metric_and_seed"]["seeds_stochastic"])
 THRESH        = 1e6
 N_SENSORS     = len(SENSORS)
 N_CHANNELS_4  = len(SENSORS_4)
 N_STAT        = 4
-MASK          = 45   # AC+vT+vS+aS
+MASK          = _CV["a3_sensor_set"]["mask"]   # AC+vT+vS+aS
 INPUT_DIM     = bin(MASK).count("1") * N_STAT + len(META_FEATURES)   # 19
 
 HAND_CRAFTED_MODELS = ["Ridge", "RandomForest", "XGBoost", "SVR", "FeatureMLP",
@@ -96,20 +98,51 @@ MODELS = ["CarryForward"] + HAND_CRAFTED_MODELS + REPR_MODELS   # 17 rows, "16" 
 STOCHASTIC = {"RandomForest", "FeatureMLP", "FeatGRU", "FeatLSTM", "FeatTCN", "BNN",
               "ReprGRU", "ReprLSTM", "WDCNN"}
 
-RNN_CFG = dict(hidden_size=256, num_layers=3, dropout=0.1, head_hidden=32,
-               lr=1e-3, weight_decay=1e-4, epochs=200, grad_clip=1.0)
-TCN_FEAT_CFG = dict(channels=(64, 64, 64), kernel_size=3, dropout=0.1)          # FeatTCN (run-axis)
-TCN_REPR_CFG = dict(channels=(16, 16, 32), kernel_size=7, dropout=0.1,
-                     latent_dim=19, pooling="avg_max")                          # ReprGRU/LSTM encoder
-WDCNN_CFG = dict(latent_dim=19, first_kernel=64, first_stride=16,
-                  channels=(16, 32, 64, 64, 64), kernel_size=3, pool=2,
-                  dropout=0.1, pooling="avg_max")
-XGB_CFG = dict(learning_rate=0.03, n_estimators=600, max_depth=3, min_child_weight=8,
-               subsample=0.8, colsample_bytree=0.9, gamma=0.0, reg_alpha=0.0,
-               reg_lambda=1.0, n_jobs=4)
-RF_CFG  = dict(n_estimators=200, max_depth=None, n_jobs=4)
-BNN_CFG = dict(hidden=(128, 64), p=0.2, epochs=300, lr=1e-3, wd=1e-4, mc=30)
-MLP_HIDDEN, MLP_EPOCHS, MLP_LR = [128, 64], 200, 1e-3
+_featlstm_cfg = load_model_config("featlstm")   # RNN_CFG shared verbatim by FeatGRU/FeatLSTM
+RNN_CFG = dict(hidden_size=_featlstm_cfg["architecture"]["hidden_size"],
+               num_layers=_featlstm_cfg["architecture"]["num_layers"],
+               dropout=_featlstm_cfg["architecture"]["dropout"],
+               head_hidden=_featlstm_cfg["architecture"]["head_hidden"],
+               lr=_featlstm_cfg["training"]["lr"],
+               weight_decay=_featlstm_cfg["training"]["weight_decay"],
+               epochs=_featlstm_cfg["training"]["epochs"],
+               grad_clip=_featlstm_cfg["training"]["grad_clip"])
+_feattcn_cfg = load_model_config("feattcn")
+TCN_FEAT_CFG = dict(channels=tuple(_feattcn_cfg["architecture"]["channels"]),
+                     kernel_size=_feattcn_cfg["architecture"]["kernel_size"],
+                     dropout=_feattcn_cfg["architecture"]["dropout"])          # FeatTCN (run-axis)
+_reprgru_cfg = load_model_config("reprgru")
+TCN_REPR_CFG = dict(channels=tuple(_reprgru_cfg["encoder"]["channels"]),
+                     kernel_size=_reprgru_cfg["encoder"]["kernel_size"],
+                     dropout=_reprgru_cfg["encoder"]["dropout"],
+                     latent_dim=_reprgru_cfg["encoder"]["latent_dim"],
+                     pooling=_reprgru_cfg["encoder"]["pooling"])               # ReprGRU/LSTM encoder
+_wdcnn_cfg = load_model_config("zhang2017_wdcnn")
+WDCNN_CFG = dict(latent_dim=_wdcnn_cfg["encoder"]["latent_dim"],
+                  first_kernel=_wdcnn_cfg["encoder"]["first_kernel"],
+                  first_stride=_wdcnn_cfg["encoder"]["first_stride"],
+                  channels=tuple(_wdcnn_cfg["encoder"]["channels"]),
+                  kernel_size=_wdcnn_cfg["encoder"]["kernel_size"],
+                  pool=_wdcnn_cfg["encoder"]["pool"],
+                  dropout=_wdcnn_cfg["encoder"]["dropout"],
+                  pooling=_wdcnn_cfg["encoder"]["pooling"])
+_xgb_cfg = load_model_config("xgboost")["hyperparameters"]
+XGB_CFG = dict(learning_rate=_xgb_cfg["learning_rate"], n_estimators=_xgb_cfg["n_estimators"],
+               max_depth=_xgb_cfg["max_depth"], min_child_weight=_xgb_cfg["min_child_weight"],
+               subsample=_xgb_cfg["subsample"], colsample_bytree=_xgb_cfg["colsample_bytree"],
+               gamma=_xgb_cfg["gamma"], reg_alpha=_xgb_cfg["reg_alpha"],
+               reg_lambda=_xgb_cfg["reg_lambda"], n_jobs=_xgb_cfg["n_jobs"])
+_rf_cfg = load_model_config("random_forest")["hyperparameters"]
+RF_CFG  = dict(n_estimators=_rf_cfg["n_estimators"], max_depth=_rf_cfg["max_depth"],
+               n_jobs=_rf_cfg["n_jobs"])
+_bnn_cfg = load_model_config("bnn")
+BNN_CFG = dict(hidden=tuple(_bnn_cfg["architecture"]["hidden"]), p=_bnn_cfg["architecture"]["dropout"],
+               epochs=_bnn_cfg["training"]["epochs"], lr=_bnn_cfg["training"]["lr"],
+               wd=_bnn_cfg["training"]["weight_decay"], mc=_bnn_cfg["training"]["mc_samples"])
+_mlp_cfg = load_model_config("featuremlp")
+MLP_HIDDEN = list(_mlp_cfg["architecture"]["hidden"])
+MLP_EPOCHS = _mlp_cfg["training"]["epochs"]
+MLP_LR = _mlp_cfg["training"]["lr"]
 STAT_NAMES = ["mean", "rms", "std", "absmax"]
 _ALL_STAT_FN = {
     "mean": lambda a: np.mean(a), "rms": lambda a: np.sqrt(np.mean(a ** 2)),

@@ -1,0 +1,17 @@
+# kim2026_PLPR (MonoReg 변형) — run-order monotonicity-consistency 정규화.
+# Kim et al. (2026), "Robust tool wear prediction under novel operating conditions via
+# physics-guided unsupervised domain adaptation".
+# 출처: scripts/_i14_monoreg_runner.py (I14, ledger id=monoreg-run-order).
+name: kim2026_PLPR
+model_type: Not-model
+source_paper: "Kim et al. (2026), docs/papers/2026_Robust tool wear prediction...pdf"
+mechanism: "원 PLPR(Pseudo-Label-based Pairwise Regularization)을 단순화 — held-out case의 run 순서(=시간 순서)를 pseudo-label 추론 없이 직접 ranking 정답으로 사용"
+loss:
+  formula: "L_total = lambda_source * L_MSE + lambda_mono * L_mono"
+  l_mono: "held-out case 예측값의 run-order pair(i<j) margin ranking loss, 거리가중 g(d)=1-exp(-d/tau_d)"
+  margin_epsilon: 0.05
+  tau_d: 3.0
+  lambda_schedule: "DWA (Liu 2019 방식, {source, mono} 2-term), dwa_tau=2.0"
+applied_to: [FeatGRU, FeatLSTM]
+result: "공식(honest, Case1 예외 없음): FeatGRU 0.085404(Δ_I8=-0.002682), I11 앙상블(0.083059) 갱신 실패"
+caveat: "S2(Case1 mono 제외, 0.082686)는 look-ahead bias로 정정·철회됨 — see feedback_no_test_informed_locv_exceptions"

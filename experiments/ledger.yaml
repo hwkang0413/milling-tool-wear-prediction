@@ -109,6 +109,19 @@ meta:
     최상위 실험=Class+번호 1개(제목에 S# 금지). 같은 Subject 내 갈래는 S<#>를
     해당 Subject 페이지 내부에서만 사용. ledger에선 notion_id=Class+번호, title=Subject,
     id=고정 슬러그. 표시 제목은 생성기가 `notion_id: title`로 합성.
+  model_config_policy: |
+    **2026-07-06 신규**: 모델·기법 하이퍼파라미터의 단일 출처를 configs/ 디렉터리로 이전.
+    - configs/common/nasa_control_variables.yaml — A1~A8 통제변수(Notion Common Setup 표와 1:1).
+    - configs/models/<name>.yaml — Model DB의 각 모델(ML/DL) 아키텍처+학습 하이퍼파라미터.
+    - configs/techniques/<name>.yaml — Not-model 기법(IMMD/PLPR/PGA/CumulativeDescriptor)의
+      수식·하이퍼파라미터.
+    로더: scripts/_configs.py (load_model_config/load_technique_config/load_nasa_control_variables).
+    참조 구현: scripts/run_B1_S7_all16_official_baseline.py를 이 방식으로 리팩터링(2026-07-06)
+    — 기존 하드코딩 리터럴과 값 일치를 확인(자동 assert) + --smoke 전체 실행으로 동작 검증.
+    기존(B1_S1~S6, I1~I23 등) 스크립트는 이미 보고된 수치의 재현성 보존을 위해 소급
+    리팩터링하지 않음 — 그대로 자기완결적 스냅샷 유지. **신규 실험 스크립트는 이 configs/를
+    로드해서 쓸 것** (문헌 재현 모델도 동일 — configs/models/<lastname><year>_<approach>.yaml).
+    논문 하이퍼파라미터 표는 이 디렉터리를 직접 인용.
 
 # ── 연구 갈래 ───────────────────────────────────────────────────────────────
 threads:

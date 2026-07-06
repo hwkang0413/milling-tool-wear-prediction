@@ -1,0 +1,29 @@
+# ReprGRU — representation-axis GRU. raw 4-sensor 신호를 TCNEncoder로 학습된 표현으로
+# 변환한 뒤 GRU 시퀀스 헤드에 입력 (A5 정책 예외, I3 정의).
+# 출처: scripts/run_B1_S7_all16_official_baseline.py (TCN_REPR_CFG + RNN_CFG, cell_type=GRU).
+name: ReprGRU
+model_type: DL
+family: run-sequence-rnn-repr
+input_representation: "raw 4-sensor signal (learned representation, A5 예외)"
+encoder:
+  type: tcn
+  channels: [16, 16, 32]
+  kernel_size: 7
+  dropout: 0.1
+  latent_dim: 19
+  pooling: avg_max
+architecture:
+  cell_type: GRU
+  hidden_size: 256
+  num_layers: 3
+  dropout: 0.1
+  head_hidden: 32
+training:
+  optimizer: Adam
+  lr: 0.001
+  weight_decay: 0.0001
+  epochs: 200
+  grad_clip: 1.0
+  lr_schedule: CosineAnnealingLR
+seeds: [0, 1, 2, 3, 4]
+official_baseline_rmse: 0.122137   # B1_S7, seed 변동 큼(±0.014185)

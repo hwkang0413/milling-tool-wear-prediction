@@ -1,0 +1,17 @@
+# mo2023_cumulativeDescriptor — 결정론적 누적 변환 메커니즘 (standalone 모델 아님).
+# Mo et al. (2023), "A cumulative descriptor enhanced ensemble deep neural networks
+# method for remaining useful life prediction of cutting tools".
+# 출처: milling_experiment_framework/models/dl/cumulative_descriptor.py
+# (E3_S1, ledger id=cumulative-descriptor-ablation).
+name: mo2023_cumulativeDescriptor
+model_type: Not-model
+source_paper: "Mo et al. (2023), docs/papers/2023_A cumulative descriptor...pdf"
+mechanism: "각 샘플·채널 내에서만 계산되는 결정론적 누적 변환(다른 run/미래 시점/라벨 미사용)"
+formula: "C(n,k) = cumsum(x[:n,k]) / sqrt(abs(cumsum(x[:n,k])) + epsilon)"
+epsilon: 1.0e-8
+variants_tested:
+  case1_style: "cross-run cumulative, hand-crafted 16-dim raw stats (XGBoost/FeatGRU 사전검증)"
+  case2_style: "within-run cumulative, raw 4-sensor 신호(run마다 리셋) 후 재추출"
+result: "NEGATIVE (E3_S1) — 두 variant·두 모델 전부 baseline보다 열위(+5.6%~+40.1%)"
+interpretation: "비음수 에너지형 feature에서는 수학적으로 거의 자동 단조(≈sqrt(cumsum))가 되는 성질이 있으나, 본 4-센서 feature가 항상 비음수는 아니라 이 이점이 재현되지 않은 것으로 추정"
+gate_status: "사용자가 건 조건(효과 확인 시 mo2023_SDNN 전체 편입)은 NEGATIVE로 미충족 — B1 편입 보류"

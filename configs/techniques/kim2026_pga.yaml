@@ -1,0 +1,18 @@
+# kim2026_PGA — Physics-Guided Adjustment, 추론 시점 후처리 보정(재학습 없음).
+# Kim et al. (2026), 위 kim2026_PLPR와 동일 논문.
+# 출처: scripts/run_I19_S1_physics_guided_adjustment.py (I19, ledger id=physics-guided-adjustment).
+name: kim2026_PGA
+model_type: Not-model
+source_paper: "Kim et al. (2026), docs/papers/2026_Robust tool wear prediction...pdf"
+mechanism: "학습 범위를 넘는 외삽 구간을 Taylor tool-life 물리모델 성장비율로 재스케일링하는 추론 후처리"
+formula:
+  physics_model: "VB(t) = xi * v^p * f^q * d^r * t^m"
+  correction: "PGA(t, yhat) = yhat(t) for t<=t*;  yhat(t)*(VB(t)/VB(t*)) for t>t*"
+  t_star: "학습 14-case 관측 최대 가공시간(fold별, leakage-safe)"
+applied_to:
+  - "FeatLSTM(I8 HPO-best) 예측 (I19)"
+  - "I16 16-모델 앙상블 출력 (I20)"
+result:
+  I19_S1: "POSITIVE(소폭) — 0.087941->0.087646, Case11 단독 -7.3%(15-case 중 학습범위 초과는 Case11뿐)"
+  I20_S1: "POSITIVE(소폭) — I16 0.080965->0.080786"
+  I19_S2_ablation: "NEGATIVE — 논문처럼 sibling 1개로 t* 분리 시 t*가 좁아져 38% 악화(과도 외삽으로 지수추정 폭주). 풀링(S1, 보수적 t*)이 공식 채택"

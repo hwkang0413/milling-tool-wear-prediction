@@ -1,0 +1,31 @@
+# ReprTCN — representation-axis TCN. ReprGRU/ReprLSTM과 동일 encoder(TCNEncoder) +
+# FeatTCN과 동일한 TCN 시퀀스 헤드(channels/kernel_size 공유). B4_S2에서 신규 구현
+# (Feat/Repr 두 축을 GRU/LSTM/TCN 3종씩 완전히 채우기 위함, 2026-07-03).
+# 출처: scripts/run_B4_S2_shuffled_ablation_repr.py
+name: ReprTCN
+model_type: DL
+family: run-sequence-tcn-repr
+input_representation: "raw 4-sensor signal (learned representation, A5 예외)"
+encoder:
+  type: tcn
+  channels: [16, 16, 32]
+  kernel_size: 7
+  dropout: 0.1
+  latent_dim: 19
+  pooling: avg_max
+architecture:
+  channels: [64, 64, 64]     # FeatTCN과 동일 TCN 헤드 설정 공유
+  kernel_size: 3
+  dropout: 0.1
+training:
+  optimizer: Adam
+  lr: 0.001
+  weight_decay: 0.0001
+  epochs: 200
+  grad_clip: 1.0
+  lr_schedule: CosineAnnealingLR
+seeds: [0, 1, 2, 3, 4]
+note: >
+  B1 공식 16-모델 표에는 미포함(B4_S2 shuffle ablation 전용) — shuffled>ordered
+  +42.6%로 order 사용 확인.
+implementation: milling_experiment_framework/models/dl/repr_tcn_regressor.py

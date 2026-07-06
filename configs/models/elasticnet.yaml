@@ -1,0 +1,13 @@
+# ElasticNet — L1+L2 혼합 정규화 선형회귀, run-independent baseline.
+# 출처: scripts/run_B1_S7_all16_official_baseline.py (make_sklearn("ElasticNet")).
+name: ElasticNet
+model_type: ML
+family: run-independent-linear
+library: sklearn.linear_model.ElasticNetCV
+hyperparameters:
+  l1_ratio: [0.1, 0.5, 0.7, 0.9, 0.95, 0.99, 1.0]
+  cv: 5
+  max_iter: 10000
+scaling: StandardScaler (train-fold fit only)
+seeds: [0]
+official_baseline_rmse: 0.123367

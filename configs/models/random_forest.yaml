@@ -1,0 +1,12 @@
+# RandomForest — 트리 앙상블, run-independent tabular baseline.
+# 출처: scripts/run_B1_S7_all16_official_baseline.py (RF_CFG).
+name: RandomForest
+model_type: ML
+family: run-independent-tree
+library: sklearn.ensemble.RandomForestRegressor
+hyperparameters:
+  n_estimators: 200
+  max_depth: null
+  n_jobs: 4
+seeds: [0, 1, 2, 3, 4]   # random_state만 변동 (확률모델로 취급)
+official_baseline_rmse: 0.122061

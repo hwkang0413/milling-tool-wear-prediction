@@ -1,0 +1,14 @@
+# GPR — Gaussian Process Regression, run-independent baseline (불확실성 추정 가능).
+# 출처: scripts/run_B1_S7_all16_official_baseline.py (make_sklearn("GPR")).
+name: GPR
+model_type: ML
+family: run-independent-kernel
+library: sklearn.gaussian_process.GaussianProcessRegressor
+kernel:
+  formula: "ConstantKernel(1.0) * Matern(length_scale=1.0, nu=1.5) + WhiteKernel(noise_level=0.01)"
+hyperparameters:
+  normalize_y: true
+  n_restarts_optimizer: 2
+scaling: StandardScaler (train-fold fit only)
+seeds: [0]
+official_baseline_rmse: 0.120439

@@ -1,0 +1,13 @@
+# Lasso — L1-regularized linear regression, run-independent baseline.
+# 출처: scripts/run_B1_S7_all16_official_baseline.py (make_sklearn("Lasso")).
+name: Lasso
+model_type: ML
+family: run-independent-linear
+library: sklearn.linear_model.LassoCV
+hyperparameters:
+  alphas: null   # LassoCV 자동 탐색 (alphas=None)
+  cv: 5
+  max_iter: 10000
+scaling: StandardScaler (train-fold fit only)
+seeds: [0]
+official_baseline_rmse: 0.126718

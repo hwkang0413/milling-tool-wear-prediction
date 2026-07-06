@@ -1,0 +1,13 @@
+# SVR — Support Vector Regression (RBF kernel), run-independent baseline.
+# 출처: scripts/run_B1_S7_all16_official_baseline.py (make_sklearn("SVR")).
+name: SVR
+model_type: ML
+family: run-independent-kernel
+library: sklearn.svm.SVR
+hyperparameters:
+  kernel: rbf
+  C: 10.0
+  gamma: scale
+scaling: StandardScaler (train-fold fit only)
+seeds: [0]
+official_baseline_rmse: 0.117829

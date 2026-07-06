@@ -1,0 +1,19 @@
+# peng2026_IMMD — process-condition weighted pairwise MMD auxiliary loss (도메인 정렬 기법).
+# Peng et al. (2026), "Frequency-aware and bionic-aligned collaborative modeling for
+# cross-domain tool wear monitoring under small-sample conditions".
+# 출처: scripts/_i13_immd_runner.py (I13, ledger id=immd-cross-case-alignment).
+name: peng2026_IMMD
+model_type: Not-model
+source_paper: "Peng et al. (2026), docs/papers/2026_Frequency-aware...pdf"
+mechanism: "process-condition weighted pairwise MMD auxiliary loss (feature-space cross-case alignment)"
+loss:
+  formula: "L_total = (1 - lambda_c) * L_MSE + lambda_c * L_IMMD"
+  lambda_c_schedule: "sigmoid(k * (epoch/max_epoch - b))"
+  k: 8
+  b: 0.5              # 논문 b∈[1,15] 표기는 스케일 불일치로 판단, fraction 재해석(grid search 미실시)
+  gamma: 1.0
+  hidden_normalization: L2
+  weighting: "공정조건(DOC/feed/material, z-scored) 유사도 sigmoid weight"
+applied_to: [FeatLSTM, FeatGRU, FeatTCN]
+result: "NEGATIVE — 3개 전부 I8 HPO-best 대비 악화(최대 FeatTCN +15%). 원인: lambda_c가 학습 후반 ~0.98까지 상승해 MSE 신호를 지움"
+followup: "I15에서 DWA(Liu 2019 동적 가중치)로 재시도 시 FeatLSTM 순이익 확인"
