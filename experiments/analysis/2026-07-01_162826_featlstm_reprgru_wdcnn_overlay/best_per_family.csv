@@ -1,0 +1,4 @@
+family,model,rmse,file
+FeatLSTM,FeatLSTM,0.08466577336686484,/home/hwkang/manufacturing_data_exercise/02_milling_v2/experiments/executions/class_I/I15/S3/2026-07-01_105942_immd_monoreg_featlstm_honest/metrics/predictions.csv
+ReprGRU,ReprGRU_pretrained,0.09908246929539441,/home/hwkang/manufacturing_data_exercise/02_milling_v2/experiments/executions/class_I/I3/S2/2026-06-24_100441_repr_gru_forecast_pretrain/metrics/predictions.csv
+WDCNN,WDCNN_GRU_scratch,0.10873456688871722,/home/hwkang/manufacturing_data_exercise/02_milling_v2/experiments/executions/class_I/I3/S8/2026-06-26_170619_wdcnn_vb_pretrain/metrics/predictions.csv

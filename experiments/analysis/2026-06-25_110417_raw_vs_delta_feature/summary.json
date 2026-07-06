@@ -1,0 +1,32 @@
+{
+  "experiment": "raw_vs_delta_feature",
+  "segment": "Full",
+  "sensors": [
+    "smcAC",
+    "vib_table",
+    "vib_spindle",
+    "AE_spindle"
+  ],
+  "stats": [
+    "mean",
+    "rms",
+    "std",
+    "absmax"
+  ],
+  "n_features": 16,
+  "n_cases": 15,
+  "n_runs": 163,
+  "aggregate": {
+    "delta": {
+      "pooled_abs_spearman_VB": 0.5604406004938877,
+      "within_case_abs_spearman_VB": 0.7604688762012065,
+      "baseline_dispersion": 0.0
+    },
+    "raw": {
+      "pooled_abs_spearman_VB": 0.5067085762832956,
+      "within_case_abs_spearman_VB": 0.7604688762012065,
+      "baseline_dispersion": 0.8527635714576804
+    }
+  },
+  "execution_dir": "/home/hwkang/manufacturing_data_exercise/02_milling_v2/experiments/analysis/2026-06-25_110417_raw_vs_delta_feature"
+}

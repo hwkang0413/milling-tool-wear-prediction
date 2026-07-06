@@ -1,0 +1,1608 @@
+# ============================================================================
+# Experiment Ledger — append-only single source of truth (개념 단위 실험 원장)
+# ============================================================================
+# index.csv(프레임워크 자동 execution 로그)와 granularity 다름. 이 파일은 Notion
+# Experiment DB(권위 있는 실험 목록)와 로컬 결과를 잇고 변경/준수를 추적한다.
+#
+# ── 불변 규칙 ──────────────────────────────────────────────────────────────
+#   1. `id` = Notion 독립 **고정 슬러그**. 영구 불변(renumber/재사용/삭제 금지).
+#      Notion이 B5↔B6 같은 renumber를 해도 `notion_id`만 갱신하고 id는 그대로.
+#   2. 은퇴/강등은 파일 이동·삭제가 아니라 `status`로. 결과는 `legacy_results` 버킷에.
+#   3. 논문 서사 위치는 `thread`. 제목은 `notion_id: title`로 합성(§title_policy).
+#   4. 로컬 execution 폴더(experiments/executions/...)는 불변 증거 — renumber/삭제 금지.
+#
+# ── 동기화 상태 (2026-06-23) ───────────────────────────────────────────────
+#   Notion Experiment DB를 대대적으로 개정. 현행 실험 = 7건(B1~B5,I1,E1), 전부
+#   상태 '시작 전'. 통제변수(A1~A8)+손실(MSE)을 이제 확정 → **전부 재실행 대상**.
+#   폐기된 옛 페이지(Sensor Subset/E2/E3/E4/B7 등)는 Notion 휴지통 → 여기선 결과를
+#   superseded/discarded 버킷으로 보존(notion_id=null).
+#
+# status:  active | to-run | planned | superseded | discarded | archived
+#   - to-run  : Notion 현행 + 정의 확정, 통제변수+MSE로 재실행 대상
+#   - superseded: 결과 보존하나 새 정책 미준수/구 정의 → 참고 baseline only
+#   - discarded : 무효 확정(인용·재사용 금지)
+#
+# 리포트 생성: python scripts/gen_experiment_report.py
+# ============================================================================
+
+meta:
+  schema_version: 1
+  updated: "2026-06-23"
+  source: "라이브 Notion Experiment DB (collection://3803fe1c-1eaf-8015-8a80-000b1bace805)"
+  notion_db_url: https://app.notion.com/p/3803fe1c1eaf80279773f4b2f286b7a5
+  official_best: >
+    현 시점 미정(TBD). 직전 잠정 best였던 FeatLSTM 0.097576(구 B7)은 Notion 폐기 +
+    ε-RMSE loss라 superseded. Notion 현행 7건이 전부 '시작 전' → A1~A8+MSE 재실행
+    완료 시 새 공식 best 확정.
+  metrics:
+    NASA: "LOCV-15 observed-VB-only RMSE [mm], 목표 ≤ 0.080"
+    PHM2010: "LOCV-3 VB_max RMSE [µm], 목표 ≤ 10"
+  id_policy: >
+    ledger `id`는 Notion 독립 고정 슬러그(2026-06-23 결정). `notion_id`는 현재 B/I/E
+    번호(가변 포인터). Notion renumber 시 notion_id만 갱신한다.
+  control_variable_policy: |
+    공정 비교를 위한 통제 변수(전 모델 동일): A1 평가프로토콜(LOCV-15·observed-VB-only·
+    NON_OBSERVED/EXCLUDED), A2 데이터·라벨(보간VB·run1제거·**EXTRAPOLATED_RUNS 포함,
+    2026-07-02부터 공식 Baseline Protocol** — 상세는 extrapolated_runs_policy), A3 센서(AC+vT+vS+aS),
+    A4 segment(cutting_segment_index.csv), A5 feature차원(Delta+Meta 19), A6 meta{DOC,feed,material},
+    A7 입력길이(Full), A8 지표(RMSE)·시드(확률5/결정1).
+    - B class: A1~A8 전부 반드시 준수(입력측 고정, 동일조건 비교 라인).
+    - I class: HPO 탐색 위해 A3·A4·A5·A6·A7 변동 허용(A1·A2·A8은 고정).
+    - E class: 미규정(추후).
+  sensor_policy_rationale: |
+    A3(4센서 AC+vT+vS+aS, smcDC·AE_table 제외)의 논문 서술 근거는 **도메인 신호 품질**로
+    통일한다(2026-07-02 확정). smcDC는 데이터셋 전반에서 로그함수형 포화 패턴을 보여
+    Delta(run-to-run 변화량) 기반 feature 설계상 후반 run으로 갈수록 정보량이 구조적으로
+    줄어들고(일반 근거), Case 10에서는 실제 clipping 결함이 관측됨(구체 사례). AE_table은
+    LOCV-15 scope 내 Case 2/7/8에서 반복적 신호 불안정이 카탈로그로 확인됨(3/15 case, 부분적
+    근거 — 전체 배제를 단독으로 정당화하기엔 약함).
+    **한계(Limitations 서술 필요, 2026-07-02 결정)**: 이 4-sensor 선택은 실제로는 동일
+    LOCV-15 케이스에 대한 63-subset 전수탐색(H11_S1/S2/S3, B5_S1)에서 먼저 발견되었고
+    도메인 근거는 사후 보강임([[feedback_fixed_sensor_policy]] 참조). 도메인 근거가
+    AE_table에 대해서는 완전하지 않아(3/15 case), 이 선택이 nested CV 없이 최종 확정된
+    것은 아니다 — 논문 Limitations에 "체계적(nested-CV) 센서 탐색은 향후 과제"로 명시할 것.
+  extrapolated_runs_policy: |
+    EXTRAPOLATED_RUNS = {(7, 8): 0.477404} (2026-07-02 확정, [[project_dataset_gap_audit]]).
+    Case 7 Run 8은 신호는 존재하나 VB가 trailing-edge 결측이라 기존 interior 보간
+    (limit_area="inside")으로 못 채워 원래는 조용히 드롭되던 run. Case 7 자체 관측 7개 전점을
+    시간축(time) 선형회귀(전체 사용 — window 크기를 임의로 고르는 자유도를 피하기 위해)로
+    외삽: slope=0.023273, intercept=-0.011326, VB(t=21)=0.477404, R²=0.9682. 동일 공정조건
+    sibling case 13이 거의 같은 시점(t=22)에 VB=0.49를 실측해 외삽값의 타당성을 외부 검증함.
+    처리 방식은 NON_OBSERVED_RUNS와 동일(학습/시퀀스 연속성에는 사용, RMSE 집계에서는 제외) —
+    신규 스크립트는 NON_OBSERVED_RUNS에 (7,8)을 추가하고 VB=0.477404로 채워 넣을 것. 기존
+    B1_S1 등 이미 보고된 공식 수치는 소급 재실행하지 않음(재현성 보존) — 영향 검증은 B1_S6
+    counter-check로 별도 수행.
+    **2026-07-02 사용자 결정: 이 정책을 공식 Baseline Protocol로 승격.** 앞으로 신규 B/I
+    실험은 EXTRAPOLATED_RUNS를 포함한 이 preprocess()를 기준으로 삼는다(B1_S1 등 구 실행은
+    소급 변경하지 않되, "공식"이라는 표현은 이후 신규 실행 기준). 참조 구현 = B1_S7(16-모델
+    통합 비교, scripts/run_B1_S7_all16_official_baseline.py) — I16 pool과 동일한 16개 모델
+    (FeatLSTM/FeatGRU/FeatTCN/ReprGRU/ReprLSTM/WDCNN/BNN/XGBoost/SVR/RandomForest/GPR/
+    ElasticNet/Lasso/Ridge/FeatureMLP/PLSR)을 이 baseline 위에서 통일 비교. **A5 예외 명시**:
+    ReprGRU/ReprLSTM/WDCNN 3종은 정의상(I3) Delta+Meta 19-dim이 아니라 raw 4-sensor 신호를
+    학습된 representation으로 쓴다 — B-class A1~A8 전항목 고정 원칙의 의도적 예외(사용자
+    명시 요청으로 16-모델 통합 비교에 포함). I-class 전용 기법(forecast-pretraining 등)은
+    안 쓰고 from-scratch만 사용해 "모델별 특수 기법 없음"이라는 B-class 취지는 유지.
+  locv_semantics_caveat: |
+    **2026-07-03 발견**: NASA 16-case는 원래 (DOC,feed,material) 8개 조합을 각 2번씩
+    반복해서 만든 것 — 15-case scope(Case6 제외) 기준 15개 중 **14개는 정확히 같은 조합의
+    "형제 case"가 항상 train set에 존재**(Case15만 형제=Case6이 제외돼 예외). 따라서 우리
+    LOCV-15는 "한 번도 안 본 공정조건에 대한 일반화"를 테스트하는 게 아니라 **"이미 관측된
+    조건 하에서 다른 개별 공구/run-시퀀스에 대한 일반화"**를 테스트함. META_FEATURES=[DOC,
+    feed,material]을 직접 입력으로 쓰는 모델(FeatGRU/FeatLSTM 등 B1 대부분 + B1_S8
+    SymRegRecursive)은 형제 case를 통해 간접적으로 조건 정보에 접근 가능 — 특히 D/F/H를
+    수식에 노골적으로 사용하는 B1_S8에서 두드러짐. 논문 Limitations에 명시 필요(정정: 이건
+    기존 프로토콜의 결함이 아니라 해석 범위의 문제 — "cross-condition generalization"이
+    아니라 "cross-specimen generalization"이라고 정확히 명명해야 함). 후속 검토 후보:
+    leave-one-condition-out(8-fold) 버전으로 형제-누수 기여도 정량화(미착수, 사용자 결정
+    대기).
+  loss_policy: |
+    DL 손실함수는 MSE로 고정(2026-06-23). 구 ε-안정화 RMSE 방침(2026-06-22) 폐기.
+    ε-RMSE로 산출된 기존 결과는 superseded → MSE 재실행 대상.
+    상세·준수현황: docs/ICTC2026_methods_and_results.md §13.
+  output_policy: |
+    모든 실험은 집계 전 모델별 per-run 예측을 metrics/predictions.csv(model,seed,case,
+    run,vb_true,vb_pred,observed)로 저장하고, case별 VB 실측 vs 예측 trajectory를
+    figures/vb_trajectories.{png,svg}로 산출한다(보간 run은 open/회색).
+    공유 헬퍼 scripts/_artifacts.py 사용. (2026-06-23)
+  title_policy: |
+    정식 제목 = "<Class[B|I|E]><#>: <Subject>" (예: "B1: Comparison: Feature-based Model").
+    최상위 실험=Class+번호 1개(제목에 S# 금지). 같은 Subject 내 갈래는 S<#>를
+    해당 Subject 페이지 내부에서만 사용. ledger에선 notion_id=Class+번호, title=Subject,
+    id=고정 슬러그. 표시 제목은 생성기가 `notion_id: title`로 합성.
+
+# ── 연구 갈래 ───────────────────────────────────────────────────────────────
+threads:
+  - id: segment-aware
+    status: abandoned
+    summary: 절삭 구간(entry/steady/exit) 기반 구 H1~H9 접근. run-sequence로 전환됨.
+  - id: run-sequence
+    status: active
+    summary: run 간 순차 의존성을 GRU/LSTM으로 모델링(핵심 가설, NASA 중심, 현재 초점).
+  - id: phm2010-followup
+    status: planned
+    summary: PHM2010 일반화 검증(후속 연구). 전부 E class, 현재 Notion 미등록.
+
+# ============================================================================
+# A. Notion 현행 실험 (7건) — 전부 to-run, A1~A8+MSE 재실행 대상
+#    id=고정 슬러그, notion_id=현재 번호. legacy_results=기존 로컬 결과 버킷.
+# ============================================================================
+experiments:
+
+  - id: feat-model-comparison
+    notion_id: B1
+    notion_url: https://app.notion.com/p/3873fe1c1eaf806f812bc129ef2f83d4
+    title: "Comparison: Feature-based Model"
+    thread: run-sequence
+    dataset: NASA
+    status: active
+    leaderboard:
+      predictions: experiments/executions/class_B/B1/S1/2026-06-23_114012_comparison_feature_based/metrics/predictions.csv
+      schema: long
+      model: best
+    scripts:
+      - scripts/run_B1_S1_comparison_feature_based.py
+      - scripts/run_B1_S2_comparison_excl_case1.py
+      - scripts/run_B1_S3_extended_models.py
+      - scripts/run_B1_S4_signal_models.py
+      - scripts/run_B1_S5_all_sensor_comparison.py
+      - scripts/run_B1_S6_extrapolated_case7_run8.py
+      - scripts/run_B1_S7_all16_official_baseline.py
+      - scripts/run_B1_S8_physics_symbolic_regression.py
+    best: "FeatLSTM 0.095934 ±0.0014 (S1, 4센서·MSE 정책준수, 15-case LOCV). FeatGRU 0.103496"
+    note: >
+      2026-06-23 정책준수 재실행(mask=45/AC+vT+vS+aS, MSE, 19-dim). S1=15-case 전체,
+      S2=Case1 제외 14-case. S2에서 FeatLSTM 0.080916/FeatGRU 0.086954로 sequence가
+      급락(Δ≈−0.015) — Case1(non-monotone)이 sequence 모델 RMSE의 지배적 페널티임을
+      재확인([[case1-nonmonotone]]). ML 모델은 Case1 제외 시 소폭 악화.
+      산출물 정책(predictions.csv + case별 vb_trajectories) 포함 실행:
+      exec: experiments/executions/B1/S1/2026-06-23_114012_*, .../S2/2026-06-23_115056_*
+      S3(2026-06-24): 모델 6종 추가 비교 — FeatTCN 0.112867, BNN(MC-dropout) 0.116720,
+      GPR 0.120632, ElasticNet 0.124436, Lasso 0.127565, PLSR 0.134729. **전부 anchor
+      FeatLSTM 0.0959/FeatGRU 0.1035 미달**(best 신규=FeatTCN, XGB 0.114 수준). 시사점:
+      ① 짧은 run-시퀀스에서 **recurrent(GRU/LSTM) > TCN** — FeatTCN은 run-independent ML
+      수준에 그쳐 순서 활용 미흡(B4 GRU 순서 의존성과 대비). ② 선형/PLS는 하위 → feature→VB
+      비선형성. ③ BNN은 R²0.648로 최고 적합도이나 RMSE는 중위. exec: B1/S3/2026-06-24_*.
+      S4(2026-06-25): raw-signal 모델 — 입력표현만 단일변수 변동(수작업 Delta+Meta → raw 신호),
+      나머지 통제변수는 B1과 동일(4센서 AC+vT+vS+aS raw, Full, MSE, LOCV-15 observed-VB, 5-seed,
+      no leakage). SignalCNN(Conv1d+GAP, 9000 timesteps) 0.184502±0.0041(R²0.147), SignalGRU
+      (GRU 64×2, Cai2020식 1/2 downsample→4500) 0.258053±0.0117(R²-1.335). **둘 다 feature
+      모델(FeatLSTM 0.0959)에 크게 열위** — 소규모(163 run)에서 raw end-to-end는 수작업 feature를
+      못 이김(SignalGRU는 mean보다 나쁜 R²<0). 폐기 구 B3 SignalCNN 0.1777(3센서)와 같은 결론을
+      정책준수(4센서·no-leakage)로 재확인. raw-signal의 유효 경로는 I3 ReprGRU(0.099, 표현학습)임을
+      방증. exec: experiments/executions/B1/S4/2026-06-25_141939_signal_models
+      S5(2026-07-02, 사용자 요청) — 4-sensor 고정 정책(A3)이 동일 LOCV-15 케이스로 수행한
+      63-subset 전수탐색(H11_S1/S2/S3, B5_S1)에서 도출되어 selection bias 소지가 있다는 검토
+      결과([[project_oracle_routing_bottleneck]] 계열과 별개, 신규 발견) 이후, 정책을 재검증하는
+      게 아니라(nested CV 아님, leakage 문제 자체는 미해소) 4-sensor vs 6-sensor(전체 센서,
+      mask=63, 27-dim) 차이의 크기만 가늠하기 위한 단순 counter-check. 나머지(Segment=Full,
+      Delta+Meta, MSE, LOCV-15 observed-VB-only, 5-seed) S1과 동일.
+      결과: **8모델 전부 6-sensor에서 CarryForward naive baseline(0.096361, 센서 무관)보다
+      나쁨** — Ridge 0.147571, RandomForest 0.135995, XGBoost 0.113095, SVR 0.118862,
+      FeatureMLP 0.128668, FeatGRU 0.114839(S1 4센서 0.103496 대비 Δ+0.011343, +11.0%),
+      FeatLSTM 0.117919(S1 4센서 0.095934 대비 Δ+0.021985, +22.9%). 4-sensor 대비 열화폭이
+      상당히 큼(특히 FeatLSTM +22.9%) — 이는 4-sensor 선택이 실질적 신호 차이를 반영한다는
+      해석과, I17_S3에서 확인된 "같은 LOCV로 고른 선택이 그 LOCV에서 유난히 큰 개선을 보이는
+      것 자체가 selection bias의 방증" 패턴이라는 해석 둘 다 가능 — 이 결과만으로 판별 불가.
+      nested CV 재검증의 필요성을 낮추기보다 오히려 높이는 쪽 증거. exec:
+      experiments/executions/class_B/B1/S5/2026-07-02_162801_all_sensor_comparison
+      S6(2026-07-02, 사용자 요청) — 데이터 gap 감사([[project_dataset_gap_audit]])에서 발견한
+      Case7 Run8(신호는 있으나 trailing-edge VB 결측이라 조용히 드롭되던 run)을 선형외삽
+      VB=0.477404(EXTRAPOLATED_RUNS, meta.extrapolated_runs_policy 참조)로 채워 포함시킨
+      뒤 B1_S1과 비교. 나머지(mask=45 4센서, Full, MSE, LOCV-15, 5-seed) S1과 동일 —
+      단일변수(Case7 run 수 7→8) 비교. 결과(POSITIVE, 소폭): CarryForward 0.096361(±0),
+      Ridge 0.138250(Δ−0.0002), RandomForest 0.122061(Δ−0.0004), XGBoost 0.115710(Δ+0.0015),
+      SVR 0.117829(Δ−0.0001), FeatureMLP 0.127014(Δ+0.0007) — ML/Tab 계열은 노이즈 수준 혼조.
+      **FeatGRU 0.100995(Δ−0.002501, −2.4%), FeatLSTM 0.094252(Δ−0.001682, −1.8%)** — 시퀀스
+      모델만 뚜렷이 개선, 새 best=FeatLSTM 0.094252(구 0.095934 경신). 해석: 시퀀스 모델은
+      Case7의 run 수가 하나 늘어난 것 자체(추가 학습 시점)에서 이득을 보는 반면, tabular/독립
+      모델은 단순히 학습 row 1개 추가라 노이즈 범위 내. B1_S1 공식 수치는 소급 변경하지 않음
+      (재현성 보존) — 이 결과는 데이터 완결성 개선판 대안으로 병기, 공식 채택은 A2(데이터
+      정책) 갱신 + 전체 재실행 여부를 별도 결정 필요. exec:
+      experiments/executions/class_B/B1/S6/2026-07-02_170536_extrapolated_case7_run8
+      S7(2026-07-02 착수·2026-07-03 완료) — B1_S6 정책을 공식 Baseline Protocol로 승격 후
+      I16 pool과 동일한 16개 모델을 하나의 표로 통합 비교(scripts/
+      run_B1_S7_all16_official_baseline.py). 2026-07-02 실행은 14/16 + CarryForward 확인 후
+      사용자 퇴근으로 중단(로그만 보존, 아래 legacy_results 참고); 2026-07-03 전체 재실행으로
+      **16/16 완료**. 공식 결과(모두 5-seed, RMSE 오름차순):
+      **FeatLSTM 0.094252**(±0.001795, best) / FeatGRU 0.100995(±0.001439) /
+      WDCNN 0.108799(±0.006036) / FeatTCN 0.112825(±0.001959) / XGBoost 0.115710(±0, 1-seed) /
+      BNN 0.115958(±0.003153) / SVR 0.117829(±0, 1-seed) / GPR 0.120439(±0, 1-seed) /
+      RandomForest 0.122061(±0.000557) / ReprGRU 0.122137(±0.014185, seed 변동 여전히 큼) /
+      ElasticNet 0.123367(±0, 1-seed) / Lasso 0.126718(±0, 1-seed) /
+      ReprLSTM 0.126920(±0.009963) / FeatureMLP 0.127014(±0.007569) / PLSR 0.134185(±0, 1-seed) /
+      Ridge 0.138250(±0, 1-seed). 참고선 CarryForward=0.096361(1-seed, 물리적 baseline).
+      FeatGRU/FeatLSTM은 2026-07-02 중단 시점 값과 정확히 일치(sanity 재확인). 해석: 16개 모델
+      중 **Run-level Sequential Approach(FeatLSTM/FeatGRU)가 1·2위 독점**, run-independent
+      계열(tabular ML·GPR·BNN 등)은 CarryForward보다도 대체로 열위 — 핵심 가설을 B1(공식
+      controlled baseline) 수준에서도 지지. ReprGRU/ReprLSTM(raw-signal 학습 representation,
+      A5 정책 예외)은 hand-crafted Delta+Meta 기반 FeatGRU/FeatLSTM에 못 미침 — from-scratch
+      raw representation은 이 데이터 규모에서 수작업 특징을 아직 못 따라감. exec:
+      experiments/executions/class_B/B1/S7/2026-07-03_085413_all16_official_baseline
+      S8(2026-07-03) — Han/Awasthi/Bollas 2025(J.Manuf.Syst., docs/papers/2025_Physic-informed
+      symbolic regression...pdf) feasibility 검토 후 구현·B1 편입. 원 논문 구조(AC current
+      band power를 health indicator로 삼는 2단계 재귀 심볼릭회귀: feature model
+      ln(I_i)=g(ln(I_{i-1}),T_i,D_i,F_i,H_i), wear model ln(W_i)=h(ln(W_{i-1}),Î_i,D_i,F_i))를
+      GPTIPS(MATLAB, 미가용) 대신 gplearn으로 대체 구현, **A3 예외**(AC current 1채널만 사용,
+      ReprGRU류의 A5 예외와 같은 성격) 명시. **가장 중요한 차이**: 원 논문은 case별 시간순
+      70/30 split(같은 case 정보 일부 유출)인데 본 실행은 우리 A1(LOCV-15, held-out 완전
+      미노출)을 그대로 적용 — 원 논문 RMSE(0.041~0.095)와 직접 비교 불가(원 논문 쪽이 더 쉬운
+      과제). 재귀 롤아웃 초기값(W_0) 3-way 비교(같은 GP 모델 재사용, 롤아웃만 다름):
+      initA(W_0=0.0 상수, CarryForward 컨벤션) / initB(W_0=held-out 실제 라벨, CBM "현재상태
+      앎" 표준가정) / initC(W_0=독립 XGBoost 모델 추정치, 라벨 완전 미사용). **결과(5-seed)**:
+      initA 0.230787±0.0219 / initB 0.232292±0.0258 / initC 0.236965±0.0333 — **세 변형 모두
+      CarryForward(0.096361)에 크게 열위, R²도 전부 음수**(NEGATIVE). 흥미롭게도 initB(실제
+      라벨)가 initA(상수 0)보다 오히려 나쁜 case도 있음(Case2/12) — GP wear model이 학습셋
+      대부분(12/15 case)의 W_0=0 분포에 맞춰 적합돼 W_0≠0인 out-of-distribution 앵커에서
+      재귀가 불안정해지는 것으로 추정. **근본 원인**: trajectory 시각화 결과 재귀모델이 초반
+      몇 run 만에 평평하게 수렴(plateau)해 실제 VB의 지속적 증가를 못 따라감 — 원 논문의
+      case별 split(짧은 외삽 구간, 같은 case 초반 패턴으로 학습)에서는 안 드러났을 문제가
+      cross-case LOCV(완전히 다른 case로 일반화)에서 노출된 것으로 해석. exec:
+      experiments/executions/class_B/B1/S8/2026-07-03_105913_physics_symbolic_regression
+    legacy_results:
+      - result: "FeatLSTM 0.092217 / FeatGRU 0.095122"
+        bucket: superseded
+        reason: "AC+vT+vS 3센서(A3 미준수)·15-dim(A5). 정책준수 재실행으로 대체됨"
+      - result: "S7 중단 실행(14/16+CarryForward, ReprLSTM·WDCNN 미실행)"
+        bucket: superseded
+        reason: "2026-07-02 사용자 퇴근으로 중단, 2026-07-03 전체 재실행(16/16)으로 대체. 로그만
+          experiments/executions/class_B/B1/S7/2026-07-02_172317_all16_official_baseline_PARTIAL/
+          에 보존(참고용, 공식 수치 아님)"
+
+  - id: segment-ablation
+    notion_id: B2
+    notion_url: https://app.notion.com/p/3873fe1c1eaf8093b276eff86cc2a5a7
+    title: "Ablation: Segment"
+    thread: run-sequence
+    dataset: NASA
+    status: active   # 완료 (S1+S2, 5-segment). idx_start 오염 이슈 폐기됨(2026-06-23)
+    leaderboard:
+      predictions: experiments/executions/class_B/B2/S1/2026-06-23_173526_segment_ablation/metrics/predictions.csv
+      schema: long
+      model: best
+    scripts:
+      - scripts/run_B2_S1_segment_ablation.py
+      - scripts/run_B2_S2_segment_ablation_remaining.py
+    best: "Full ≈ Entry_Steady가 최선(FeatLSTM Full 0.0959 ≈ Entry_Steady 0.0966). Steady·Entry 단독은 크게 악화(0.12~0.15). 구간 격리 무이득"
+    note: >
+      Segment 독립변수 ablation(나머지 A 고정, 4센서/MSE/19-dim). S1=Full/Exclude_exit,
+      S2=Entry/Steady/Entry_Steady(idx_start 오염 이슈 폐기 후 실행). 5-segment 결론:
+      Full ≈ Entry_Steady ≈ Exclude_exit(거의 동일) > Steady > Entry. 즉 전체 절삭구간을
+      쓰는 게 최선이고 noload/exit 제거(=Entry_Steady)는 무손실이나 그 이상 이득 없음;
+      Steady/Entry 단독 격리는 손해. 6-way sanity(FeatLSTM/Full 0.095934). B2 완결.
+      exec: experiments/executions/B2/S1/2026-06-23_173526_*, .../S2/2026-06-23_175357_*
+    legacy_results:
+      - result: "구 Entry_Steady/Steady RMSE(0.083903, 0.086679 등, 구 I3/I4)"
+        bucket: discarded
+        reason: "idx_start 오염 의심 시절 폐기 + 비정책(3센서/ε-RMSE). 정책준수 S2로 대체됨"
+
+  - id: model-x-entrysteady
+    notion_id: B3
+    notion_url: https://app.notion.com/p/3873fe1c1eaf80ef88ffcbea37ae130c
+    title: "Model x (Entry+Steady)"
+    thread: run-sequence
+    dataset: NASA
+    status: to-run
+    scripts: []
+    note: Entry+Steady 입력에 10개 모델 전부 신규 실행(기존 결과 없음).
+
+  - id: shuffled-ablation
+    notion_id: B4
+    notion_url: https://app.notion.com/p/3803fe1c1eaf81ed993dc1f3d7b36926
+    title: "Shuffled-Sequence Ablation — Run-sequence model이 순서를 쓰는가"
+    thread: run-sequence
+    dataset: NASA
+    status: active
+    family_override: FeatGRU
+    leaderboard:
+      predictions: experiments/executions/class_B/B4/S1/2026-06-23_121057_shuffled_ablation/metrics/predictions.csv
+      schema: long
+      model: best
+    aliases: [H19]
+    scripts:
+      - scripts/run_B2_S1_shuffled_ablation.py
+      - scripts/run_B4_S2_shuffled_ablation_repr.py
+    best: "Δ RMSE +0.0269 (+26.0%): ordered 0.103496 → shuffled 0.130415 (>2σ) → GRU가 run 순서를 유의하게 사용 [핵심 가설 지지]"
+    note: >
+      2026-06-23 정책준수 재실행(mask=45/4센서, MSE, 19-dim). ordered GRU 0.103496은
+      B1_S1 FeatGRU와 정확히 일치(sanity OK). 산출물: ordered/shuffled per-run
+      predictions.csv + case별 vb_trajectories. exec dir를 B2/S1→B4/S1로 분리(실제 B2 충돌 방지).
+      exec: experiments/executions/B4/S1/2026-06-23_121057_*
+      S2(2026-07-03, 사용자 지시) — 질문 확장: "feature-vector 순서를 쓰는가"에서 "representation
+      순서도 쓰는가"로. 새 공식 baseline(EXTRAPOLATED_RUNS) 위에서 Feat축(FeatGRU/FeatLSTM/
+      FeatTCN, hand-crafted Delta+Meta) + Repr축(ReprGRU/ReprLSTM/ReprTCN, raw 4센서→TCN
+      encoder 학습 representation) 6개 모델 전부에 동일 shuffle ablation 적용. **ReprTCN
+      신규 구현**(milling_experiment_framework/models/dl/repr_tcn_regressor.py — TCN encoder는
+      ReprGRU/LSTM과 동일, 시퀀스 헤드만 FeatTCN과 같은 run-axis TCNBlock으로 교체, 기존에
+      없던 조합). **결과(5-seed, 전부 shuffled>ordered 확정)**: FeatGRU +38.7%(0.100995→
+      0.140106) / FeatLSTM +40.0%(0.094252→0.131994) / FeatTCN +13.1%(0.112825→0.127582) /
+      ReprGRU +33.7%(0.120578→0.161237) / ReprLSTM +36.6%(0.126583→0.172953) / ReprTCN
+      +42.6%(0.105975→0.151164). **핵심 결론**: hand-crafted Delta+Meta든 raw-signal 학습
+      representation이든, 6개 시퀀스 아키텍처 전부 run 순서 정보를 유의하게 사용 — "Run-level
+      Sequential Approach가 순서를 쓴다"는 핵심 가설이 representation 축까지 일반화됨. FeatTCN이
+      Feat축에서 가장 순서 의존도가 낮음(+13.1%, dilated conv의 넓은 수용영역이 recurrent보다
+      순서 민감도를 일부 완화하는 것으로 추정). 산출물: predictions.csv(12개 model×condition) +
+      개별 모델 trajectory 6개 + Feat/Repr 계열 overlay + 전체 overlay(ordered 기준) +
+      ordered_vs_shuffled_bars. 통계 검정(paired Wilcoxon)은 사용자 지시로 이번엔 보류, 추후
+      진행 예정 — 현재는 B4_S1과 동일한 >2σ 어림 판정만 사용. exec:
+      experiments/executions/class_B/B4/S2/2026-07-03_101420_shuffled_ablation_repr
+    legacy_results:
+      - result: "(구 B2 슬롯 셔플 ablation 실행, 3센서)"
+        bucket: superseded
+        reason: "구 센서/loss 정책 — 정책준수 재실행으로 대체됨"
+
+  - id: idswe-ensemble
+    notion_id: B5
+    notion_url: https://app.notion.com/p/3873fe1c1eaf81d9a8c1fb39916f6acc
+    title: "ID-SWE — Inverse-Disagreement Sequence-Weighted Ensemble"
+    thread: run-sequence
+    dataset: NASA
+    status: active
+    kind: ensemble
+    leaderboard:
+      predictions: experiments/executions/class_B/B5/S5/2026-06-24_165347_gating_with_lstm_prior/metrics/predictions_kl_1.0.csv
+      schema: long
+      model: kl_1.0
+    aliases: [B6]
+    scripts:
+      - scripts/run_B6_S1_inverse_disagreement_sequence_weighted_ensemble.py
+      - scripts/run_B5_S2_gating_meta_learner.py
+      - scripts/run_B5_S4_e1_weight_sensitivity.py
+      - scripts/run_B5_precompute_base_cache.py
+      - scripts/run_B5_S5_gating_with_lstm_prior.py
+    best: "S5 kl_1.0(GatingNet+KL Prior) 0.088492±0.001 (5-seed mean) best — B5 신기록. E1 static-seq(0.7/0.3) 0.090741 대비 Δ=-0.0022. NASA 목표(≤0.080) 대비 gap=0.0085"
+    note: >
+      2026-06-23 정책준수 재실행(구 B6→B5 renumber, slug 불변). 전 base 모델
+      AC+vT+vS+aS(mask=45)·MSE·19-dim 통일(own-best subset 폐지). base FeatLSTM 0.095934·
+      FeatGRU 0.103496는 B1_S1/B4/E1과 정확히 일치(5-way sanity OK). 적응 게이팅 E2는
+      E0 mean 대비 근소 우위(-0.0009)이나 static E1에 못 미침 — 게이팅 이득은 미미.
+      산출물: per-run predictions.csv(base5+E0~E3) + case별 trajectory_id_swe.
+      exec(S1): experiments/executions/B5/S1/2026-06-23_150438_*
+      S2(gating meta-learner, run_B5_S2_gating_meta_learner.py): 학습형 게이트(run별
+      softmax 가중). meta 0.094747 — best single(FeatLSTM 0.0959)은 이기나 E0 mean
+      0.0926·static E1 0.0909엔 못 미침(분산↑). 학습 게이팅도 단순결합 못 넘음(중립).
+      가중치 per-VB 기록(predictions.csv w_* + weight_stacked_area). 평균가중 FeatLSTM
+      0.30/XGB 0.30/SVR 0.20/GRU 0.12/RF 0.07. exec(S2): .../B5/S2/2026-06-23_162246_*
+      S4(E1 weight sensitivity, 2026-06-24, run_B5_S4_e1_weight_sensitivity.py): E1
+      w_seq 0.9→0.1 탐색(post-hoc, B5_S1 seed-avg predictions 재사용). best=w=0.6
+      RMSE 0.090124(Δ=-0.0006 vs 현재 0.7). w∈[0.5,0.7] flat plateau(차<0.001) —
+      sensitivity 낮음, 현재 0.7 유지 무방. seq 과다(w>0.7)가 더 위험. E2
+      id_swe(0.091620)는 best static(0.090124)보다 열위 — disagreement 신호 한계.
+      exec: .../B5/S4/2026-06-24_142823_*
+      S5(GatingNet+FeatLSTM KL prior, 2026-06-24, run_B5_S5_gating_with_lstm_prior.py):
+      Loss=MSE+λ_kl·KL(w‖prior), prior FeatLSTM=0.5. arm 4종(bias_init/kl_0.01/
+      kl_0.1/kl_1.0). best=kl_1.0 RMSE 0.088492±0.001(B5 신기록, Δ=-0.0022 vs
+      E1_static). bias_init은 S2보다 악화(학습 중 prior 이탈). λ↑→prior 근방 유지→
+      성능↑. base cache: .../B5/.cache/base_pred_cache.pkl(재사용 가능).
+      exec: .../B5/S5/2026-06-24_165347_*
+    legacy_results:
+      - result: "E0 평균 0.096644 (게이팅 E2/E3 무이득, 구 3센서·ε-RMSE)"
+        bucket: superseded
+        reason: "비정책 base — 정책준수 재실행으로 대체됨"
+
+  - id: feature-component-ablation
+    notion_id: I1
+    notion_url: https://app.notion.com/p/3803fe1c1eaf81f2b8cbdcda651b4a59
+    title: "Ablation: Feature component"
+    thread: run-sequence
+    dataset: NASA
+    status: active
+    family_override: FeatGRU
+    leaderboard:
+      predictions: experiments/executions/class_I/I1/S1/2026-06-23_142935_feature_component_ablation/metrics/predictions.csv
+      schema: long
+      model: best
+    aliases: [H20]
+    scripts:
+      - scripts/run_I1_S1_feature_component_ablation.py
+      - scripts/run_I1_S2_feature_component_all_sensors_lstm.py
+      - scripts/run_I1_S3_stat_ablation_nomean.py
+    best: "Delta+Meta가 best (S1 GRU 3센서 0.09512). Delta가 핵심 성분, Raw 단독 최약(0.144). All-sensor(S2)는 focused subset보다 열위(0.11~0.14) → 센서선택 지지. S3: mean stat 제거(3-stat)는 거의 무손실(ΔRMSE |≤0.005|), FeatGRU는 0.1035→0.0988 개선(R²0.47→0.57)"
+    note: >
+      I class — A3~A7(센서/segment/차원/meta) 탐색 허용(A1·A2·A8·MSE 고정). 2026-06-23
+      재실행(loss MSE, 산출물 정책). S1=GRU AC+vT+vS(3센서) 6-feature-condition ablation:
+      Delta+Meta 0.09512 best(구 ref와 일치), Delta+Meta에 Raw 추가 시 악화 → 채택 정당화.
+      S2=All sensors(6) × GRU/LSTM: 전 조건이 3센서 S1보다 열위, Delta 성분이 지배적.
+      S3(2026-06-25): stat-set ablation — 4센서 AC+vT+vS+aS·segment=Full·Delta+Meta 고정에서
+      stat만 단일변수 변동. 4stat[mean,rms,std,absmax](19-dim, =B2 Full 정확 재현 sanity OK)
+      vs 3stat_nomean[rms,std,absmax](15-dim). 4모델 결과 ΔRMSE(3-4): FeatLSTM +0.0010,
+      FeatGRU -0.0047, XGBoost +0.0000, RandomForest -0.0007 → mean stat은 잉여(빼도 무손실),
+      FeatGRU만 차원축소로 과적합 완화돼 0.1035→0.0988(R²0.469→0.567). best 순위(FeatLSTM>
+      FeatGRU) 유지. 트리는 변화 없음(잉여 feature 강건).
+      산출물: 조건별 per-run predictions.csv + case별 vb_trajectories.
+      exec: experiments/executions/I1/S1/2026-06-23_142935_*, .../S2/2026-06-23_143839_*,
+      .../S3/2026-06-25_111853_stat_ablation_nomean
+    legacy_results:
+      - result: "(구 feature component ablation 실행, 구 정책)"
+        bucket: superseded
+        reason: "정책준수(MSE+산출물) 재실행으로 대체됨"
+
+  - id: delta-representation-ablation
+    notion_id: I2
+    notion_url: https://app.notion.com/p/3883fe1c1eaf81cf9d49cbd8743ee1d8
+    title: "Delta Representation Ablation"
+    thread: run-sequence
+    dataset: NASA
+    status: active
+    leaderboard:
+      predictions: experiments/executions/class_I/I2/S1/2026-06-23_171620_delta_representation_ablation/metrics/predictions.csv
+      schema: long
+      model: best
+    scripts:
+      - scripts/run_I2_S1_delta_representation_ablation.py
+    best: "개선 없음(중립): baseline FeatLSTM 0.0959 유지. rel/robust는 aggregate 악화. 단 Case 12(E4)는 sequence에서 급개선(FeatLSTM 0.155→rel 0.082)"
+    note: >
+      I class(신규, 2026-06-23) — delta 정의 2×2 ablation(#1 rel, #2 robust=초기 2-run median).
+      모델 FeatGRU/LSTM(5-seed)+XGBoost(1-seed), 4센서/MSE/19-dim 고정.
+      결과(negative/진단): rel·robust 모두 aggregate RMSE 악화(0.091 벽 못 넘음). 그러나
+      E4 가설 확인 — robust/rel delta가 Case 12 baseline 편이를 sequence에서 극적 개선
+      (FeatLSTM Case12 0.155→0.082, FeatGRU 0.160→0.110). 정상 case는 손해 → net 악화.
+      전역 delta 재정의는 무딘 도구; case-adaptive(병적 case만 robust-ref) 후속 여지.
+      XGBoost는 절대 delta가 더 적합(rel에서 Case12 0.083→0.232 악화).
+      exec: experiments/executions/I2/S1/2026-06-23_171620_*
+
+  - id: learned-repr-tcn-gru
+    notion_id: I3
+    notion_url: https://app.notion.com/p/3893fe1c1eaf81c3b0b2dac2af76d002
+    title: "Learned Representation: TCN-GRU"
+    thread: run-sequence
+    dataset: NASA
+    status: active
+    leaderboard:
+      predictions: experiments/executions/class_I/I3/S2/2026-06-24_100441_repr_gru_forecast_pretrain/metrics/predictions.csv
+      schema: long
+      model: best
+    renumber_note: >
+      2026-06-24 최초 I4로 등록했으나, 라이브 Notion I-class가 I1·I2뿐(I3 공석)이라
+      다음 빈 번호 I3로 정정. 고정 슬러그 id 불변, notion_id만 I4→I3. exec 폴더·스크립트도
+      I3로 리네임. 구 I3(seq_hpo)는 비정책 고아 → scripts/_legacy/로 격리(B2에 흡수됨).
+    scripts:
+      - scripts/run_I3_S1_repr_gru_tcn.py
+      - scripts/run_I3_S2_repr_gru_forecast_pretrain.py
+      - scripts/run_I3_S3_repr_gru_feat_distill.py
+      - scripts/run_I3_S4_repr_gru_run_progression.py
+      - scripts/run_I3_S5_repr_gru_run_rank.py
+      - scripts/run_I3_S6_repr_lstm_forecast_pretrain.py
+      - scripts/run_I3_S7_wdcnn_basic.py
+      - scripts/run_I3_S8_wdcnn_vb_pretrain.py
+    best: >
+      ReprGRU_pretrained 0.099082±0.008 (R²0.62/MAE0.079, S2 forecast-pretrain) —
+      유일하게 FeatGRU 0.103496를 하회한 best. 지표는 LOCV-15 observed-VB,
+      per-case→case평균, 5-seed(RMSE/R²/MAE).
+      S1(from-scratch): ReprGRU 0.123211, ReprLSTM 0.125126, ReprGRU_pure 0.171701
+      (meta 제거 +0.049=수작업 meta 지배적).
+      사전학습 pretext 순위(pretrained arm): S2 forecast 0.099082(R²0.62) >
+      S4 run-progression 0.107969(R²0.36) > S5 run-rank 0.110584(R²0.61) >
+      S3 feat-distill 0.120422(R²0.42) > scratch 0.123975(R²-0.46).
+      결론: 모든 pretext가 scratch는 개선하나 FeatGRU를 넘은 건 forecast뿐. raw end-to-end는
+      작은 데이터에서 hand-crafted에 열위지만 라벨-free coarse-forecast 사전학습으로 역전.
+      예상과 달리 feat-distill이 최약 pretext.
+      exec: I3/S{1..5}/2026-06-24_*.
+    note: >
+      I class(신규, 2026-06-24) — run 표현을 hand-crafted Delta+Meta 대신 TCN이 raw
+      신호에서 학습(ReprGRU). FeatGRU(B1 DeltaMetaRNN)와 GRU/head·sequencing 동일,
+      입력 표현만 교체해 "학습 vs 수작업 표현"을 단일변수 격리. A1·A2·A8·MSE 고정,
+      I class 권한으로 A5(표현차원) 변동. 입력=Full run 신호(=B1 segment=Full, A7),
+      4센서 AC+vT+vS+aS(A3). 지표 RMSE+R²+MAE(2026-06-24부터 공통, scripts/_artifacts.py
+      locv_metrics_from_predictions).
+      S1: from-scratch. ReprGRU(latent⊕meta)·ReprGRU_pure·ReprLSTM.
+      S2~S5: 2-stage = self-supervised pretext로 TCN encoder 사전학습→ReprGRU finetune.
+      단일변수=encoder init(arm scratch vs pretrained, 동일 finetune). LOCV-safe=fold별
+      train신호만 inductive(라벨 미사용). scratch arm이 S1 ReprGRU와 일치(격리 sanity).
+      pretext: S2 coarse-future forecasting(미래 윈도 평균), S3 feature-distillation
+      (latent→수작업 16-stat), S4 run-progression(latent→t/T), S5 run-rank(case 내
+      pairwise 로지스틱 서열). S3~S5는 --only-pretrained로 실행(scratch는 S2서 확정).
+      모델: milling_experiment_framework/models/dl/{tcn_encoder(+TCNForecaster),
+      repr_gru_regressor,repr_pretext}.py. 공유 runner scripts/_repr_pretext_runner.py.
+      단위검증 tests/test_{tcn_encoder,repr_gru,tcn_forecast,repr_pretext,artifacts_metrics}.py
+      (35 passed).
+      S6(2026-06-24): S2 forecast-pretrain을 LSTM cell로 재실험(ReprLSTM). runner에
+      cell 파라미터 추가, build_model(cell)·thin 스크립트만. 결과: scratch 0.126768(R²-0.29,
+      S1 ReprLSTM 재현)→pretrained 0.105428(R²0.70), Δ=-0.0213. **forecast-pretrain 이점이
+      cell 무관하게 ~0.02 견고**(GRU Δ-0.0249 ≈ LSTM Δ-0.0213) → 일반 성질 확인. 단 학습표현
+      에선 GRU>LSTM(pretrained 0.099<0.105)이라 best는 ReprGRU 유지(B1 hand-crafted에선 반대로
+      FeatLSTM>FeatGRU). exec: I3/S6/2026-06-24_*.
+      S7(2026-06-26): WDCNN 인코더(Wide first-kernel CNN, Zhang 2017) 도입. TCN 대신 raw
+      신호 표현 교체 실험. 두 arm — WDCNN_indep(run-independent MLP head)·WDCNN_GRU(ReprGRU
+      동일 sequencing). 결과: WDCNN_indep 0.176122±0.005(R²0.32), WDCNN_GRU 0.108977±0.002
+      (R²0.69). Sequence 효과 Δ=-0.067(-38%). vs TCN scratch 0.123211: WDCNN_GRU -11.5%
+      우세. vs FeatLSTM 0.095934: 아직 열위(+13.6%). 특징: Case12(FeatLSTM 과대예측 케이스)에서
+      WDCNN_GRU=0.030(최저), 고마모 Case8=0.148/Case9=0.160 — 과소예측 구조는 TCN과 동일 유지.
+      forecast-pretrain 적용 시 ~0.088 예상(TCN의 -19.5% 개선 가정). 인코더 파일:
+      milling_experiment_framework/models/dl/wdcnn_encoder.py.
+      exec: I3/S7/2026-06-26_163101_wdcnn_basic.
+      S8(2026-06-26): WDCNN VB-supervised pretraining → WDCNN_GRU. Stage1: WDCNN_indep
+      on 14-case train (VB 직접 지도) → encoder state → Stage2: WDCNN_GRU finetune
+      (enc_lr_scale=0.1). NEGATIVE 결과: vb_pretrain=0.153047(+41% vs scratch=0.109).
+      원인: run-independent VB 학습이 encoder를 "VB 점추정기"로 고착 → sequence 정보(run-to-run
+      변화율) 소거. 반면 forecast pretext는 미래 변화 예측 → sequence 정보 보존 → GRU와 정렬.
+      결론: sequence model pretext는 task-aligned(VB 직접)보다 sequence-aligned(미래 변화)가 우선.
+      exec: I3/S8/2026-06-26_170619_wdcnn_vb_pretrain.
+
+  - id: feature-noise-aug-lstm
+    notion_id: I4
+    notion_url: https://app.notion.com/p/38b3fe1c1eaf81448759f678141e748f
+    title: "Feature Noise Augmentation — FeatLSTM (σ=α·std)"
+    thread: run-sequence
+    dataset: NASA
+    status: active
+    scripts:
+      - scripts/run_I4_S2_feature_noise_aug.py
+      - scripts/run_I4_S3_feature_noise_aug_ext.py
+    best: >
+      S3 NoiseAug_a15 RMSE=0.088379±0.000710 (R²=0.634/MAE=0.074) — baseline 0.095941 대비
+      Δ=-7.9%. α∈{0.02,0.05,0.10} 탐색(S2) 후 {0.15,0.20,0.30} 확장(S3). α=0.15가 최적;
+      α=0.20 plateau, α=0.30 반전. 기법: ε~N(0,(α·σ_feat)²), delta 계산 전 raw에 적용,
+      원본 raw 불변, reference run r₁도 노이즈 추가 → delta_noisy=(raw_j+ε_j)-(raw_1+ε_1).
+      α = noise_std / feature_std 비율(분산 아님). Test는 항상 clean.
+    note: >
+      I4(2026-06-26): FeatLSTM 단일모델 집중 탐색. I5(전체 B1 확장)에 의해
+      leaderboard 상으론 대체됨. exec: I4/S{2,3}/2026-06-26_*.
+
+  - id: feature-noise-aug-all-b1
+    notion_id: I5
+    notion_url: https://app.notion.com/p/38b3fe1c1eaf819ba93bfa35130570b1
+    title: "Feature Noise Augmentation — All B1 Statistical Models"
+    thread: run-sequence
+    dataset: NASA
+    status: active
+    leaderboard:
+      predictions: experiments/executions/class_I/I5/S1/2026-06-26_105338_noise_all_b1/metrics/predictions.csv
+      schema: long
+      model: best
+    scripts:
+      - scripts/run_I5_S1_noise_aug_all_b1.py
+    best: >
+      S1 FeatLSTM::NoiseAug_a15 RMSE=0.088379±0.000710 (R²=0.634/MAE=0.074) —
+      13종 통계-feature 모델 전체(ML 8+DL-Tab 2+DL-Seq 3)에 noise aug 적용, α∈{0.10~0.30}.
+      DL-Seq 최대 수혜: FeatGRU -13.5%(a25=0.0895), FeatTCN -9.5%(a30=0.1022), FeatLSTM -7.9%(a15=0.0884).
+      SVR 유일 손해(RBF 커널 거리 의존). 선형모델 높은α(a25-30) 선호, 커널/트리 낮은α(a10) 선호.
+      exec: I5/S1/2026-06-26_105338_noise_all_b1.
+    note: >
+      I5(2026-06-26): I4의 FeatLSTM 결과를 B1 전체 모델로 확장. ML/DL-Tab/DL-Seq
+      모델 유형별 noise 전략 구분(ML: per-seed 1회, DL-Tab: per-epoch+clean scaler,
+      DL-Seq: per-epoch per-case raw matrix). α = noise_std / feature_std 비율.
+      제외: CarryForward(훈련없음), SignalCNN/SignalGRU(raw-signal temporal, B1_S4).
+      소요: 1829.3s. commit 5bef74e.
+
+  - id: noise-aug-kl-ensemble
+    notion_id: I6
+    notion_url: https://app.notion.com/p/38b3fe1c1eaf81bc9688c0e813855b21
+    title: "KL Ensemble: Noise-Aug FeatLSTM + FeatGRU + GPR"
+    thread: run-sequence
+    dataset: NASA
+    status: active
+    kind: ensemble
+    leaderboard:
+      predictions: experiments/executions/class_I/I6/S1/2026-06-26_125946_noise_aug_kl_ensemble/metrics/predictions.csv
+      schema: long
+      model: best
+    scripts:
+      - scripts/run_I6_S1_noise_aug_kl_ensemble.py
+    best: >
+      S1 prior_A RMSE=0.084386±0.000774 (R²=0.713/MAE=0.069) —
+      I5 best-arm 예측(FeatLSTM_a15, FeatGRU_a25, GPR_a10)을 GatingNet KL_1.0 앙상블.
+      prior_A[0.5,0.3,0.2] best; B5_S5(0.088492), I5_FeatLSTM(0.088379) 대비 -4.6% RMSE.
+      exec: I6/S1/2026-06-26_125946_noise_aug_kl_ensemble.
+    note: >
+      I6(2026-06-26): I5의 3모델 best-arm 예측을 KL앙상블. 재훈련 없이 GatingNet만 학습(76s).
+      GatingNet 입력 8-dim = [p_LSTM, p_GRU, p_GPR, std(p), runpos, DOC, feed, material].
+      3 prior arms 비교: A[0.50,0.30,0.20], B[0.50,0.20,0.30], C[0.60,0.25,0.15]. 5-seed.
+
+# ── Candidate (미실행 아이디어 등록) ────────────────────────────────────────────
+  - id: kl-equal-ablation
+    notion_id: I6
+    notion_url: https://app.notion.com/p/38b3fe1c1eaf81bc9688c0e813855b21
+    title: "I6_S2: KL Ablation — λ=0 vs λ=1.0 + Equal-weight vs Learned Gating"
+    thread: run-sequence
+    dataset: NASA
+    status: active
+    scripts:
+      - scripts/run_I6_S2_kl_equal_ablation.py
+    best: >
+      S2(2026-06-26): kl_1.0=0.084386 < equal_weight=0.084987(+0.71%) << kl_0.0=0.093288(+10.55%).
+      [A] KL 정규화 필수 — λ=0은 +10.55% 악화(LOCV 과적합). [C] learned gating은 equal-weight 대비
+      +0.71%에 불과 — S3에서 weights≈prior 고정 확인. exec: I6/S2/2026-06-26_141624_kl_ablation.
+    note: >
+      I6_S2 ablation. 논문 Claim ③(KL > 단순 MSE 앙상블) 근거 확보. leaderboard block 없음
+      (S1이 대표). 부수발견: GatingNet routing 기여 미미 → S4(sequence gate)로 후속 검증.
+
+  - id: noise-aug-off-ensemble
+    notion_id: null
+    notion_url: null
+    title: "Noise-Aug OFF Ensemble — B1 base 모델로 동일 I6 GatingNet"
+    thread: run-sequence
+    dataset: NASA
+    status: candidate
+    scripts: []
+    note: >
+      [B] I6 GatingNet 구조 그대로, base 예측을 I5(noise-aug) 대신 B1(비-noise-aug)으로 교체.
+      FeatLSTM(baseline) + FeatGRU(baseline) + GPR(baseline) → same 8-dim gate.
+      noise aug이 ensemble 맥락에서 추가로 기여하는지 분리 검증.
+      논문 Claim ② (noise aug → ensemble 개선) 직접 근거.
+      실행 전 B1 predictions.csv에서 3모델 baseline 예측 추출 필요.
+
+  - id: sequence-gating-net
+    notion_id: I6
+    notion_url: https://app.notion.com/p/38b3fe1c1eaf81bc9688c0e813855b21
+    title: "I6_S4: Sequence GatingNet — per-run MLP → run-sequence GRU gating"
+    thread: run-sequence
+    dataset: NASA
+    status: active
+    scripts:
+      - scripts/run_I6_S4_sequence_gating.py
+    best: >
+      S4(2026-06-26): NULL 결과. SeqGate_kl1.0=0.084378(Δ_S1 MLP=-0.000008, 노이즈 내 동률).
+      λ 스윕{0.3,0.5,1.0} 모두 S1 MLP(0.084386)과 통계적 동일. 단방향 GRU gate(인과적)로도
+      weights≈prior 고정 — Case 1 GPR weight=0.202(prior level), RMSE=0.1903 그대로.
+      exec: I6/S4/2026-06-26_145321_sequence_gating.
+    note: >
+      I6_S4. 데이터 한계 확정: Case 1이 유일한 강비단조 케이스 → LOCV held-out 시 훈련셋에
+      비단조 예시 부재 → gate가 일반화 가능한 "비단조→GPR" 규칙 학습 불가(아키텍처 아닌 데이터 병목).
+      유효 ablation: 고정 가중치 앙상블로 충분, gate 구조 무관. leaderboard block 없음(S1 대표).
+      입력 8-dim, hidden=32 1-layer GRU, prior_A[0.5,0.3,0.2], 5-seed. 소요 95.3s.
+
+  - id: asymmetric-loss-highwear
+    notion_id: I7
+    notion_url: https://app.notion.com/p/38b3fe1c1eaf819abdccf84ea045fe1c
+    title: "I7: Asymmetric Loss for High-Wear Underprediction"
+    thread: run-sequence
+    dataset: NASA
+    status: active
+    scripts:
+      - scripts/run_I7_S1_asymmetric_loss.py
+    best: >
+      S1(2026-06-26): NEGATIVE 결과. 비대칭 손실(과소예측 e<0에 β배)은 고마모 bias는 교정하나
+      전체 RMSE 악화. β=1.0(MSE)=0.088379 최선. β↑일수록 VB≥0.45 signed −0.025→−0.003(편향 0 수렴)
+      & 고마모케이스(4/5/8/9) RMSE 0.098→0.091 개선, 그러나 전체 RMSE 0.0884→0.1017 단조 악화 +
+      VB≥0.45 |e|는 오히려 0.087→0.096 증가. 편향 제거가 분산 감소로 이어지지 않음.
+      exec: I7/S1/2026-06-26_153314_asymmetric_loss.
+    note: >
+      I7_S1. FeatLSTM NoiseAug a15 파이프라인(I5 모듈 import) 고정, 손실만 비대칭 교체.
+      β arms{1.0,1.5,2.0,3.0,5.0}, LOCV-15 5-seed. β=1.0이 I5 FeatLSTM a15 정확 재현(검증).
+      해석: 전역 비대칭은 너무 무딤 — 저/중마모(다수)까지 위로 밀어 손해. 고마모 과소예측은
+      단순 편향이 아니라 가속마모 정보손실(분산)이라 mean-shift로 안 풀림. 후속: regime-국소
+      wear-stage 가중(VB level별 weight) = I7_S2 후보. leaderboard block 없음(개선 없음).
+      소요 467.2s.
+
+  - id: dl-seq-hpo
+    notion_id: I8
+    notion_url: https://app.notion.com/p/38f3fe1c1eaf81678838e16f0518dd17
+    title: "HPO — DL-Seq Architecture Search (FeatLSTM / FeatGRU / FeatTCN)"
+    thread: run-sequence
+    dataset: NASA
+    status: active
+    scripts:
+      - scripts/run_I8_S1_hpo_featlstm.py
+      - scripts/run_I8_S2_hpo_featgru.py
+      - scripts/run_I8_S3_hpo_feattcn.py
+      - scripts/run_I8_S4_best_confirm.py
+    best: >
+      FeatLSTM 0.087941±0.002798 (S4, h=64,L=4,drop=0.198,head=128,lr=3.31e-3,wd=5.85e-4,α=0.20).
+      FeatGRU 0.088087±0.002608 (S4, h=128,L=2,drop=0.103,head=32,lr=1.08e-3,wd=1.58e-5,α=0.25).
+      FeatTCN 0.102023±0.005094 (S4, n_layers=5,ch=32,k=7,drop=0.072,lr=9.91e-4,wd=6.34e-5,α=0.20).
+    note: >
+      I class(2026-06-30) — FeatLSTM·FeatGRU·FeatTCN의 architecture+학습HP+noise_α를
+      Optuna(TPE, 50 trials/model)로 joint 최적화. Proxy=LOCV-15 seed=0, 확정=S4 5-seed.
+      탐색 공간: GRU/LSTM(hidden∈{64~512}, layers∈[1,4], dropout∈[0,0.3], head∈{16~128},
+      lr∈[5e-4,5e-3], wd∈[1e-5,1e-3], noise_α∈{0,0.10,0.15,0.20,0.25,0.30}),
+      TCN(n_layers∈[2,5], channels∈{32,64,128}, kernel∈{3,5,7}, 동일 lr/wd/noise_α).
+      기준: FeatLSTM 0.095934(B1)/0.088379(I5), FeatGRU 0.103496/0.089495, FeatTCN 0.112867/0.102200.
+      성공기준: FeatLSTM<0.085, FeatGRU<0.085, FeatTCN<0.095.
+      결과(2026-06-30): 모든 모델 I5 대비 소폭 개선. FeatLSTM −0.5%(0.088379→0.087941),
+      FeatGRU −1.6%(0.089495→0.088087), FeatTCN −0.2%(0.102200→0.102023). 성공기준 미달.
+      proxy-5seed 갭 큼(FeatLSTM Δ+0.003, GRU Δ+0.004) — seed=0 proxy 낙관 편향 확인.
+      HPO 발견: hidden_size가 B1 기본(256)보다 훨씬 작은 값 선호(LSTM=64, GRU=128) — 소규모
+      데이터(163 run)에서 overfit 억제가 용량보다 중요. Overall best는 여전히 I6(앙상블).
+      exec: experiments/executions/I8/S1~S4/2026-06-30_*
+
+  - id: signal-noise-augmentation
+    notion_id: I9
+    notion_url: null
+    title: "Signal-Level Noise Augmentation — 2×2 Ablation (raw signal vs feature noise)"
+    thread: run-sequence
+    dataset: NASA
+    status: active
+    notion_url: https://app.notion.com/p/38f3fe1c1eaf81ca86daf36bd814cf36
+    scripts:
+      - scripts/run_I9_S1_signal_noise_ablation.py
+    best: "B_FeatOnly 최선 유지. FeatLSTM 0.087941 / FeatGRU 0.088087. Signal noise 무효."
+    note: >
+      I class(2026-06-30) — raw signal Gaussian noise(Option B: K=5 사전계산)와
+      feature-level noise(기존 I5/I8 방식)를 FeatLSTM·FeatGRU(I8-best)에 대해 2×2 ablation.
+      조건: A(NoNoise)/B(FeatOnly)/C(SigOnly)/D(SigFeat).
+      sig noise sigma=BETA=0.25×채널별std, feat alpha=I8-best(LSTM:0.20, GRU:0.25).
+      S2(beta sweep)는 S1에서 signal noise 유효한 경우에만 실행.
+
+  - id: oracle-combo-search
+    notion_id: I12
+    notion_url: https://app.notion.com/p/38f3fe1c1eaf811c9267cd95f6e8f1b8
+    title: "Oracle Combinatorial Model Pool Search"
+    thread: run-sequence
+    dataset: NASA
+    status: active
+    scripts:
+      - scripts/run_I12_S1_oracle_combo_search.py
+      - scripts/run_I12_S2_oracle_best_kl_ensemble.py
+      - scripts/run_I12_S3_routing_signal_enrichment.py
+    best: "I11_S1(S3_Both_I8/prior_A) 0.083059 그대로 유지 — I12 S2/S3 모두 갱신 실패."
+    note: >
+      I class(2026-06-30) — 80개 후보 모델(I5_S1 78종 + I8 HPO-best 2종)에서
+      C(80,3)≈82,160개 3-모델 조합 전수에 대해 oracle RMSE를 벡터화 계산.
+      목적: 현재 I11 pool(I8-LSTM+I8-GRU+I5-GPR, oracle≈0.071)보다 라우팅하기 쉬운
+      조합이 있는지 확인. oracle-best pool != 현재 pool이면 → S2 GatingNet KL 재학습.
+      pool이 이미 optimal이면 → S3 routing signal 강화(disagreement feature 추가).
+      결정 트리: S1 oracle search → (Δoracle<-0.003?) → S2 else S3.
+
+      S1 결과: oracle-best triplet = FeatGRU::NoiseAug_a30 + FeatLSTM::Baseline +
+      Ridge::NoiseAug_a10, oracle_rmse=0.066579 (rank #1/85,320). 현재 I11 pool은
+      oracle_rmse=0.071649 (rank #6262). Δ(best−I11)=−0.005070 < −0.003 → S2 진행 조건 충족.
+
+      S2 결과(NEGATIVE): oracle-best pool로 GatingNet KL 재학습(I11과 동일 구조, prior
+      A/B/C) → best=prior_C rmse_mean=0.091578(±0.000574), I11(0.083059) 대비 +0.008519
+      악화. Oracle 천장은 낮아졌으나(0.0666<0.0716) 실제 라우팅 성능은 오히려 나빠짐 —
+      pool 내 모델 간 case별 우세가 뒤바뀌는 패턴(Ridge가 Case1 약함, GPR 부재)이 gate
+      학습을 더 어렵게 만듦. exec: experiments/executions/I12/S2/2026-06-30_165028_*
+
+      S3 결과(NULL): 현 I11 pool(LSTM_I8+GRU_I8+GPR) 유지한 채 GATE_IN_DIM 8→10
+      (disagreement=max(p)-min(p), gpr_rel=p_GPR-mean(p) 추가) → best=prior_A
+      rmse_mean=0.083175(±0.002577), I11(0.083059) 대비 +0.000116로 사실상 flat.
+      Routing signal 강화만으로는 Case1 라우팅 손실(오라클 갭의 67%)을 못 줄임.
+
+      결론: 오라클 풀 확장(S2)도 routing signal 강화(S3)도 I11_S1을 갱신하지 못함.
+      Oracle-reachable gap은 pool 선택도 gate feature도 아닌 gate 학습 자체(개별 case의
+      비선형 라우팅 경계)에 있는 것으로 보임 — 현재 스코프에서 I12는 종료, I11이 계속 best.
+      exec: experiments/executions/I12/S1/2026-06-30_164327_*,
+      I12/S3/2026-06-30_165439_routing_signal_enrichment
+
+  - id: immd-cross-case-alignment
+    notion_id: I13
+    notion_url: https://app.notion.com/p/3903fe1c1eaf81e7b593eaa116b5787e
+    title: "IMMD 기반 Cross-Case Domain Alignment (FeatLSTM/FeatGRU/FeatTCN)"
+    thread: run-sequence
+    dataset: NASA
+    status: active
+    scripts:
+      - scripts/_i13_immd_runner.py
+      - scripts/run_I13_S1_immd_featlstm.py
+      - scripts/run_I13_S2_immd_featgru.py
+      - scripts/run_I13_S3_immd_feattcn.py
+    best: "전부 NEGATIVE — baseline(I8 HPO-best) 유지. FeatLSTM/FeatGRU/FeatTCN 3개 전부 악화."
+    note: >
+      I class(2026-07-01) — Peng et al.(2026, docs/papers/2026_Frequency-aware...)의
+      IMMD(process-condition weighted pairwise MMD) loss를 I8 HPO-best FeatLSTM/
+      FeatGRU/FeatTCN에 auxiliary loss로 추가. I12 결론(풀 확장/gate feature 강화 무효,
+      병목=base 모델의 case 간 일반화 가능성)에 대한 대응 — gate가 아닌 base 표현학습
+      단계에서 covariate shift를 직접 완화 시도.
+
+      구현: L_total=(1-λc)·L_MSE+λc·L_IMMD (Eq.24). L_IMMD=source(train case, run-level
+      hidden)-target(held-out test case, run-level hidden, VB 라벨 미사용) 간 pairwise
+      squared distance를 공정조건(DOC/feed/material, z-scored) 유사도 sigmoid weight로
+      가중평균 (Eq.20-22). λc(epoch)=sigmoid(k·(epoch/max_epoch-b)), k=8/b=0.5(fraction)/
+      γ=1.0 고정(논문 b∈[1,15] 표기는 스케일 불일치로 판단해 fraction 재해석, grid search
+      미실시). hidden은 L2-normalize 후 거리 계산.
+
+      S1=FeatLSTM(baseline I8_S4=0.087941), S2=FeatGRU(baseline=0.088087),
+      S3=FeatTCN(baseline=0.102023). 성공기준: Δ<-0.003(I12와 동일 임계값).
+
+      결과(NEGATIVE, 3개 전부): FeatLSTM 0.091414(Δ+0.003473), FeatGRU 0.091241
+      (Δ+0.003154), FeatTCN 0.117105(Δ+0.015083, 상대 최대 악화 ~15%). 원인 진단:
+      λc(epoch) 스케줄이 학습 후반(epoch/max≈1.0)에 λc≈0.98까지 상승 — 코사인 어닐링으로
+      LR이 최소가 되는 마지막 구간에 loss가 거의 전부 IMMD로 채워져 MSE(회귀) fine-tuning
+      신호가 억눌림. TCN이 파라미터 수가 적어 가장 민감했을 가능성. λc 상한을 낮추거나 b를
+      늦추는 재조정은 후속 실험 후보(미착수) — 현 스코프에서 I13은 NEGATIVE로 종결, I8
+      HPO-best가 계속 base 모델 best.
+      exec: experiments/executions/class_I/I13/S{1,2,3}/2026-07-01_*
+
+  - id: monoreg-run-order
+    notion_id: I14
+    notion_url: https://app.notion.com/p/3903fe1c1eaf815b9473e350499b17c7
+    title: "Run-order Monotonicity-Consistency Regularization (PLPR 변형, FeatLSTM/FeatGRU)"
+    thread: run-sequence
+    dataset: NASA
+    status: active
+    leaderboard:
+      predictions: experiments/executions/class_I/I14/S3/2026-07-01_105107_monoreg_featgru_case1_included/metrics/predictions.csv
+      schema: long
+      model: best
+    scripts:
+      - scripts/_i14_monoreg_runner.py
+      - scripts/run_I14_S1_monoreg_featlstm.py
+      - scripts/run_I14_S2_monoreg_featgru.py
+      - scripts/run_I14_S3_monoreg_featgru_case1_included.py
+    best: "[정정 2026-07-01] 공식 수치=S3(Case1 예외 없음, honest) FeatGRU RMSE=0.085404±0.002429 (Δ_I8=−0.002682) — 성공기준(Δ<-0.003) 미달, I11 앙상블(0.083059) 갱신 실패. S2(0.082686, Case1 mono 제외)는 look-ahead bias로 공식 순위/best 주장에서 제외(아래 정정 사유 참고)."
+    note: >
+      I class(2026-07-01) — Kim et al.(2026, docs/papers/2026_Robust tool wear
+      prediction...)의 PLPR(Pseudo-Label-based Pairwise Regularization)을 우리 LOCV
+      구조에 맞게 단순화한 변형. 원 PLPR은 target 도메인에 순서 정보가 없어 epoch-lagged
+      pseudo-label로 상대 순서를 추론하지만, 우리는 held-out case의 run 순서(=시간 순서)가
+      이미 근사적 마모 순서이므로 pseudo-label 추론 없이 run 순서를 직접 ranking 정답으로
+      사용. VB 실측값은 미사용(observed-VB-only 정책 준수).
+
+      구현: L_mono=held-out case 자체 예측값의 run-order pair(i<j) margin ranking loss,
+      g(d)=1-exp(-d/τ_d) 거리 가중(추가 refinement). L_total=λ_source·L_MSE+λ_mono·L_mono,
+      λ는 DWA(Liu 2019 방식, {source,mono} 2-term)로 매 epoch 자동조정 — I13(IMMD) 실패
+      원인(고정 sigmoid λc 스케줄이 학습 후반 MSE 신호를 지움)에 대한 직접 대응.
+      Case1(비단조 확인됨, project_oracle_routing_bottleneck)은 λ_mono=0 강제.
+      고정값: margin ε=0.05, τ_d=3.0, DWA τ=2.0(grid search 미실시).
+
+      S1=FeatLSTM(baseline I8_S4=0.087941), S2=FeatGRU(baseline=0.088087). FeatTCN
+      제외(사용자 지시). 성공기준: Δ<-0.003, hard case(8/9/12/13) 개선 여부 별도 확인.
+
+      결과(POSITIVE): FeatLSTM 0.085925±0.001838(Δ−0.002016, 방향은 개선이나 기준 −0.003
+      미달), FeatGRU 0.082686±0.001913(Δ−0.005400, **기준 충족**). Case1 fold는 baseline과
+      완전 동일(λ_mono=0 검증됨 — 두 모델 모두 소수점 6자리까지 일치). Per-case 비교(vs I8):
+      대부분 case 광범위 개선(특히 case2/4/5/16), **case12(과대예측·delta baseline offset
+      케이스)는 양쪽 모델 모두 소폭 악화** — monotonicity 제약이 기존 과대예측 경향을 강화한
+      것으로 추정. hard case 8/9/13은 GRU 기준 개선, 13은 이미 최악이라 소폭 악화.
+      의의: **단일 base 모델(FeatGRU+MonoReg)이 3-모델 KL 앙상블(I11, 0.083059)보다 낮은
+      RMSE 단독 달성** — 후속으로 I11 pool의 FeatGRU_I8을 FeatGRU_MonoReg로 교체하는
+      앙상블 재구성 검토 가치 있음(미착수).
+      S3(2026-07-01, 사용자 요청 어블레이션): Case1 제외(λ_mono=0) 없이 Case1도 mono
+      정규화 적용 → 5-seed RMSE 0.085404±0.002429(Δ vs S2 = +0.002718, 악화). Per-case 비교
+      결과 차이가 **오직 case1**에만 있음(나머지 14 case는 소수점 4자리까지 완전 동일 — mono
+      제외 여부는 해당 case가 target일 때만 영향, 다른 fold 학습 데이터엔 무관). case1
+      RMSE 0.1543→0.1951(+0.0408).
+
+      **[정정, 2026-07-01, 사용자 지적]**: S2의 "case1 제외" 규칙(MONO_EXCLUDED_CASES={1})은
+      Case1이 비단조라는 사실 — 이전 오라클 분석(I12)에서 held-out 예측 성능을 보고 확인한
+      사실 — 을 근거로 만들어졌다. LOCV에서 Case1이 정확히 held-out target인 그 fold에만
+      특별 취급을 적용한다는 것은, 실전에서는 알 수 없는 정보(그 case가 어떻게 거동하는지)를
+      미리 알고 파이프라인을 그 case에 맞춰 조정한 것과 같다 — VB 라벨이 그래디언트에 새는
+      classic leakage는 아니지만, "어떤 fold를 봐줄지"를 test 결과로 정한 **procedural
+      leakage**다. 따라서 S2(0.082686, "I11 앙상블 갱신")는 look-ahead bias가 낀 수치이며
+      공식 리더보드/best 주장에서 제외한다. **S3(0.085404, Case1도 동일 취급)가 공식 수치**이며
+      이는 I11(0.083059)을 갱신하지 못한다 — I11이 계속 전체 공식 best.
+      exec: experiments/executions/class_I/I14/S{1,2,3}/2026-07-01_*
+
+  - id: immd-monoreg-combined
+    notion_id: I15
+    notion_url: https://app.notion.com/p/3903fe1c1eaf812db548fdd08be00933
+    title: "IMMD + MonoReg 결합 (3-way DWA, FeatLSTM/FeatGRU)"
+    thread: run-sequence
+    dataset: NASA
+    status: active
+    leaderboard:
+      predictions: experiments/executions/class_I/I15/S3/2026-07-01_105942_immd_monoreg_featlstm_honest/metrics/predictions.csv
+      schema: long
+      model: best
+    scripts:
+      - scripts/_i15_immd_monoreg_runner.py
+      - scripts/run_I15_S1_immd_monoreg_featlstm.py
+      - scripts/run_I15_S2_immd_monoreg_featgru.py
+      - scripts/run_I15_S3_immd_monoreg_featlstm_honest.py
+      - scripts/run_I15_S4_immd_monoreg_featgru_honest.py
+    best: "[정정 2026-07-01] 공식 수치=S3/S4(Case1 예외 없음, honest). FeatLSTM RMSE=0.084666±0.002274(Δ_I8=−0.003275, 성공기준 근소 충족), FeatGRU RMSE=0.085799±0.002013(Δ_I8=−0.002288, 미달). 둘 다 I11 앙상블(0.083059) 갱신 실패. S1/S2(0.084000/0.083259, Case1 mono 제외)는 look-ahead bias로 공식 순위/best 주장에서 제외."
+    note: >
+      I class(2026-07-01) — I13(IMMD, feature-space cross-case alignment, NEGATIVE)과
+      I14(run-order MonoReg, output-space, POSITIVE)를 동시 적용. I13 실패 원인(고정
+      sigmoid λc(epoch) 스케줄이 학습 후반 MSE를 지움)을 I14에서 검증된 DWA로 해소한 채
+      IMMD를 재검증 — I14 ledger note에서 예견한 후속.
+
+      구현: L_total=λ_source·L_MSE+λ_immd·L_IMMD+λ_mono·L_mono, λ는 3-way DWA(Liu 2019
+      일반화, K=3)로 매 epoch 자동조정. Case1 fold는 mono만 비활성(IMMD는 유지) → 그 fold는
+      {source,immd} 2-way DWA로 자동 축소. IMMD/mono 세부식은 I13/I14 그대로 재사용.
+
+      S1=FeatLSTM(비교: I8=0.087941, I14=0.085925), S2=FeatGRU(비교: I8=0.088087,
+      I14=0.082686, 현 전체 best). FeatTCN 제외(I14와 동일 스코프). 성공기준: I14(MonoReg
+      only) 대비 추가 개선(Δ<0), 특히 I14에서 악화된 case12 개선 여부로 IMMD의 보완 효과 확인.
+
+      결과(혼재): FeatLSTM 0.084000±0.002712 — I8 대비 −0.003941(성공기준 최초 충족),
+      I14(MonoReg only) 대비도 −0.001925 추가 개선. FeatGRU 0.083259±0.001568 — I8 대비는
+      −0.004827로 크지만, I14(MonoReg only, 0.082686) 대비는 +0.000573로 사실상 flat(오히려
+      근소 악화) — GRU는 I14 단독이 최선으로 유지.
+
+      Per-case(가설 검증): **case1**(비단조, IMMD 미제외) 극적 개선 — LSTM 0.2413→0.1676
+      (−0.0737), GRU 0.1543→0.1273(−0.0270). **case12**(I14에서 악화됐던 과대예측 케이스)도
+      개선 — LSTM 0.1120→0.0866(I8 0.1052보다도 낮음), GRU 0.0863→0.0810. IMMD의 feature-space
+      정렬이 case12 가설(보완 효과)을 확인시킴. 대신 case9/10/11/13은 양쪽 모델 다 소폭~크게
+      악화(특히 LSTM case13 0.0966→0.1326) — case1/12 개선분과 상쇄되어 GRU는 순 효과 flat,
+      LSTM은 순 개선.
+
+      결론: DWA가 IMMD의 실패 원인(고정 스케줄)을 실제로 해소함을 확인(가설 검증 성공).
+      IMMD+MonoReg 조합은 FeatLSTM에는 순이익, FeatGRU에는 case1/12 개선과 case9/10/11/13
+      악화가 상쇄돼 중립.
+
+      **[정정, 2026-07-01, 사용자 지적]**: S1/S2는 I14와 동일한 MONO_EXCLUDED_CASES={1}
+      규칙(Case1을 mono에서 제외)을 재사용했는데, 이 규칙 자체가 Case1의 held-out 성능을
+      사전에 들여다보고 만든 것이라 procedural leakage — 위 "case1 극적 개선" 서술의 수치도
+      이 편향이 섞여 있었다. S3/S4(Case1도 다른 case와 동일하게 mono 적용, honest)로
+      재실행: **FeatLSTM 0.084666±0.002274(Δ_I8=−0.003275, 성공기준 근소 충족)**, **FeatGRU
+      0.085799±0.002013(Δ_I8=−0.002288, 미달)**. Per-case 비교 결과 S1→S3, S2→S4 차이는
+      **오직 case1**에서만 발생(LSTM +0.0100, GRU +0.0381; 나머지 14 case 완전 동일) —
+      IMMD는 case1을 제외하지 않았으므로 look-ahead 영향이 I14보다 작지만(특히 LSTM은
+      0.084000→0.084666으로 미미) 여전히 존재. 전체 project best는 I11_S1(0.083059) 그대로
+      유지 — I14/I15 어느 쪽도 honest 기준으로는 앙상블을 갱신하지 못했다.
+      exec: experiments/executions/class_I/I15/S{1,2,3,4}/2026-07-01_*
+
+  - id: full-pool-gating
+    notion_id: I16
+    notion_url: https://app.notion.com/p/3903fe1c1eaf81d88828f28a32be4d84
+    title: "Full-Pool Prior-KL GatingNet Ensemble (16 models, CarryForward 제외)"
+    thread: run-sequence
+    dataset: NASA
+    status: active
+    kind: ensemble
+    leaderboard:
+      predictions: experiments/executions/class_I/I16/S1/2026-07-01_114220_full_pool_gating/metrics/predictions.csv
+      schema: long
+      model: best
+    scripts:
+      - scripts/_i16_pool_cache.py
+      - scripts/run_I16_S1_full_pool_gating.py
+      - scripts/run_I16_S2_finetau_and_diagnosis.py
+    best: "prior_E_sharper(τ=0.007) RMSE=0.080965±0.002223 (Δ_I11=−0.002094) — I11(0.083059) 갱신, 전체 NEW BEST. 성공기준(Δ<-0.003)은 미세 τ탐색(S2, 0.006~0.009)으로도 돌파 못함 — τ만으로는 한계로 확정. Case1 제외(14-case) RMSE=0.074196±0.001725(R²=0.865) — Case1이 지표를 크게 끌어올림. GatingNet 추론시간=0.0151ms/run(gate 단독, base 16모델 forward 미포함)."
+    note: >
+      I class(2026-07-01, 사용자 요청) — CarryForward를 제외한 전 모델 계열(16개: FeatLSTM/
+      FeatGRU/FeatTCN/ReprGRU/ReprLSTM/WDCNN/BNN/XGBoost/SVR/RandomForest/GPR/ElasticNet/
+      Lasso/Ridge/FeatureMLP/PLSR, 각 all-time best 구성)을 prior-KL GatingNet으로 결합.
+      prior_i=softmax(-RMSE_i/τ) 수식으로 초기 가중치를 성능 비례 생성.
+
+      선례 B5_S8(13-model gating, prior=[LSTM 0.5,GRU 0.2,나머지 uniform])이 실제 RMSE
+      0.09279로 NEGATIVE("풀 확장 역효과+가중치 자유도 과잉"). 이번은 (1) I5/I8/I14/I15로
+      개선된 base 모델, (2) 수식화된 prior로 차별화. Oracle-16(사전 계산)=0.060474.
+
+      아키텍처는 B5_S8/I6/I11과 동일(GatingNet+KL, λ_KL=1.0). Case1 특정 예외 없음
+      (feedback_no_test_informed_locv_exceptions 준수) — prior는 전체 15-case 집계 RMSE로
+      한 번만 계산해 전체 fold 동일 적용. 성공기준: I11(0.083059) 대비 Δ<-0.003.
+
+      결과(POSITIVE, B5_S8과 반대): τ 5개 arm 탐색 — D(τ=0.005)=0.082185, E(τ=0.007)=
+      **0.080965(Δ_I11=−0.002094, best)**, A(τ=0.01)=0.081333, B(τ=0.02)=0.082436,
+      C(τ=0.05, flat)=0.085870. τ가 작을수록(뾰족할수록) 대체로 개선되나 단조는 아님 —
+      τ=0.005(FeatLSTM+FeatGRU 93.7% 집중)는 오히려 τ=0.007/0.01보다 나쁨, sweet spot은
+      τ≈0.007 부근. Flat(C)은 명확히 최악 — B5_S8의 "가중치 자유도 과잉" 진단과 일치하는
+      방향(prior가 flat할수록 gate가 자유롭게 과적합할 여지 커짐).
+
+      B5_S8과의 결정적 차이: (1) base 모델이 그때보다 훨씬 강함(I5 noise-aug/I8 HPO/I14·I15
+      반영), (2) prior가 이산적 임의값(0.5/0.2)이 아니라 성능 기반 연속 수식이라 "자유도"를
+      더 세밀하게 제어 가능했음. Per-case: case16(-0.0316)/14/4/8/12/2/7/3 등 11/15 case에서
+      개선, case13(+0.0218)/5/11는 악화 — 넓게 분산된 개선(1~2 case에 쏠리지 않음).
+
+      결론: **I16이 신규 전체 공식 best**(0.080965, I11 대비 Δ-0.002094). 단 이 project의
+      성공기준(Δ<-0.003)에는 근소 미달 — "개선은 확실하나 문턱은 못 넘음"으로 판정.
+      NASA 목표(≤0.080mm) 대비 gap=0.000965mm로 최초로 1mm 미만 gap 진입.
+
+      S2(2026-07-01, 후속) — (1) τ 미세 탐색(0.006/0.0065/0.007/0.0075/0.008/0.0085/0.009):
+      τ=0.007이 그대로 최적(0.080965) — 더 촘촘히 찾아도 성공기준 미달 확정, τ 튜닝만으론
+      한계. (2) case5/11/13 악화 원인 진단(τ=0.007 arm, gate weight 분석): 셋 다 gate가
+      FeatLSTM+FeatGRU에 83~85% 집중하는데, **이 블렌드가 단일 최고 모델보다 나쁨** —
+      case5: gate 0.0676 vs FeatGRU단독 0.0558, case11: gate 0.0617 vs FeatGRU단독 0.0538,
+      case13: gate 0.1657 vs FeatLSTM단독 0.1330(최악). 원인: prior가 전역 평균 성능으로
+      고정돼(GRU 평균은 좋음→prior 32%) case-국소 성능 반전(예: case13에서 GRU가 유독
+      나쁨)에 gate가 충분히 적응 못함 — λ_KL=1.0 anchoring이 case별 재조정을 억제.
+      I6_S2("weights≈prior 고정")와 동일 계열의 구조적 한계 재확인.
+      exec: experiments/executions/class_I/I16/S1/2026-07-01_114220_*,
+      class_I/I16/S2/2026-07-01_125922_finetau_and_diagnosis
+
+  - id: feature-pool-expansion
+    notion_id: I17
+    notion_url: https://app.notion.com/p/3903fe1c1eaf8193b808ddbc3fe38dbc
+    title: "FeatLSTM Feature Pool 확장 + 상관계수 중복 식별"
+    thread: run-sequence
+    dataset: NASA
+    status: abandoned
+    family_override: FeatLSTM
+    scripts:
+      - scripts/run_I17_S1_feature_pool_correlation.py
+      - scripts/run_I17_S2_reduced_pool_featlstm.py
+      - scripts/run_I17_S3_sfs_search.py
+      - scripts/run_I17_S4_nested_stat_type_sfs.py
+    best: "[NEGATIVE] S2: 34-dim 축소 pool FeatLSTM RMSE=0.125679±0.004589 (Δ_I8=+0.037738, 43% 악화). S3(0.071909)는 selection leakage 의심으로 비공식. S4(nested LOCV)는 사용자 지시로 2026-07-01 outer fold 1/15(RMSE=0.102213)만 완료된 채 중단 — 결론 없음. 2026-07-06 사용자 지시로 트랙 자체를 폐기(로컬 상태만, Notion 미반영)."
+    note: >
+      I class(2026-07-01, 사용자 요청) — FeatLSTM 전용 feature engineering 심화. 처음엔
+      GA 기반 subset 선택을 검토했으나 사용자가 폐기 지시 — 대신 (1) 통계량 확장 → (2)
+      |r|≥0.95 중복 feature 식별 → (3, 후속) 중복 제거 후 재학습 순서로 단순화.
+
+      센서는 고정 정책(AC+vT+vS+aS 4종) 유지. 센서당 통계 12종(기존 4종 mean/rms/std/absmax
+      + 신규 8종: skewness/kurtosis/peak-to-peak/crest factor, spectral centroid/energy/
+      dominant-freq power/entropy) → 48-dim raw feature pool.
+
+      S1: 모델 학습 없이 163-run 전체에 대해 48-dim feature 행렬 계산 → Pearson 상관계수
+      행렬 → |r|≥0.95 쌍/그룹 식별(순수 데이터 분석).
+
+      결과: |r|≥0.95 쌍 21개, 연결성분(중복 그룹) 8개(크기 2~5). 주요 원인: (1) rms≈std
+      (AC, r=1.0000, 신호 평균≈0일 때 수학적으로 연결), (2) absmax≈ptp(거의 전 센서,
+      r=0.997~0.999, 신호가 0 대칭이면 ptp≈2×absmax), (3) spec_energy≈rms/std(AC, vT,
+      Parseval 정리로 시간/주파수 영역 에너지가 수학적으로 동치 — 신규 추가한 spec_energy가
+      기존 rms/std와 거의 중복이라는 걸 확인), (4) mean≈rms(vT/vS/aS, r=0.996~0.998, 진동/
+      음향 신호가 강한 DC 성분을 가짐 — "raw 아닌 HP/LP/RMS 가공 신호" 맥락과 일치).
+      그룹별 대표 1개만 남기면 22개→8개(14개 제거), 48→34-dim으로 축소 가능.
+
+      S2(2026-07-01) — 축소된 34-dim pool(+meta=37-dim)로 FeatLSTM(I8 HPO-best 아키텍처/
+      하이퍼파라미터 고정) LOCV-15 5-seed 재학습. **1차 시도(정규화 없음)는 RMSE=0.177로
+      2배 이상 악화** — AC_spec_energy(~1e8)와 AC_mean(~0.1) 사이 24억 배 스케일 차이로
+      큰 feature가 지배(원본 4-stat pool은 스케일 균질해 문제 없었음). per-feature z-score
+      표준화(train-only, fold별) 추가로 치명적 실패는 해결(0.177→0.126)했으나 여전히
+      baseline보다 나쁨. Sanity check로 confound 분해: I8 baseline(16-dim, 무표준화)=
+      0.087941; 16-dim을 새 데이터로딩+원본 fit_predict_rnn_hpo(무표준화)로 재현=0.0875
+      (데이터 구성 검증); 16-dim을 표준화 파이프라인 통과=0.103(**표준화 자체 비용
+      ≈+0.015**); **34-dim 최종=0.125679(**신규 feature 비용 ≈+0.023**)**. 원인: I8
+      하이퍼파라미터(lr=3.31e-3 등)가 무표준화 raw delta 스케일에 맞춰 튜닝된 것이라
+      표준화로 입력 분포가 바뀌면 더이상 최적이 아님 — "새 feature가 나쁨"과 "하이퍼파라미터
+      미재튜닝" 두 confound가 섞여 있음을 확인.
+
+      결론: 현 스코프(I8 하이퍼파라미터 고정)에서 **NEGATIVE**. skew/kurtosis/spectral
+      feature의 순수 효과는 이 실험만으로 단정 불가 — 새 pool에 대한 Optuna HPO 재실행
+      (I8과 동일 절차)이 공정한 비교를 위해 필요하나 별도 스코프(미착수).
+
+      S3(2026-07-01) — 사용자가 GA 대신 Sequential Forward Selection(greedy)으로 3~5개
+      feature subset 탐색을 지시. 48-dim pool(개별 raw feature, 센서 섞임 허용) 대상
+      198회 평가 → 5-feature subset {AC_absmax, vS_absmax, vS_ptp, AC_spec_energy,
+      vS_spec_energy} proxy RMSE=0.069864, 5-seed 확인 RMSE=**0.071909±0.003590**
+      (Δ_I8=-0.016032, 18% 개선). **그러나 이 수치는 selection leakage 의심으로 비공식
+      처리** — SFS의 모든 평가가 outer 15-case 전체를 LOCV로 돌린 집계 RMSE를 fitness로
+      써서 feature를 골랐고, 최종 보고도 같은 15-case LOCV로 했음(Ambroise & McLachlan
+      2002류 selection bias, [[feedback_no_test_informed_locv_exceptions]]과 같은 계열의
+      더 심각한 버전 — 사용자가 직접 지적). I8 HPO(Optuna)·I1 stat ablation 등 기존 결과도
+      정도는 약하지만 같은 패턴을 공유함(자동화 탐색 반복 횟수가 많을수록 편향 심각).
+
+      S4(2026-07-01, 사용자 지시로 중단) — nested LOCV로 재설계: outer 15-fold마다 나머지
+      14-case만의 inner LOCV-14로 SFS 재탐색(outer test case는 탐색에 전혀 관여 안 함) →
+      그 stat set으로 outer test 예측. 폴드마다 다른 stat set이 선택될 수 있음(정상).
+      **outer fold 1/15(test case=1, 선택 stat_set=[absmax,ptp,kurtosis], RMSE=0.102213)만
+      완료된 상태에서 "지금 하는 feature 탐색은 중단해" 지시로 프로세스 종료** — 나머지
+      14개 outer fold 미실행, nested RMSE 추정치 산출 불가. feature engineering 트랙(I17)
+      전체를 보류 상태로 전환. 논문(ICTC2026) 작성 관점 논의: leakage 심각도는 탐색
+      반복 횟수에 비례(a priori 4-stat 기본값 < 1회성 도메인 근거 기반 센서고정 < 표준
+      single-level HPO < 대규모 반복 자동탐색은 반드시 nested 필요), S3 vs S4 비교 자체를
+      "naive search가 얼마나 낙관 편향되는지 보여주는 방법론적 사례"로 논문에 쓸 수 있다는
+      점도 논의됨.
+      exec: experiments/executions/class_I/I17/S1/2026-07-01_135319_feature_pool_correlation,
+      class_I/I17/S2/2026-07-01_141745_reduced_pool_featlstm,
+      class_I/I17/S3/2026-07-01_143020_sfs_search(비공식/leakage 의심)
+
+  - id: exp-late-run-weighted-loss
+    notion_id: I18
+    notion_url: https://app.notion.com/p/3903fe1c1eaf81e68ecde18af93940aa
+    title: "Run-Late 지수 가중 손실 (Exponential Late-Run Loss Weighting)"
+    thread: run-sequence
+    dataset: NASA
+    status: active
+    family_override: FeatLSTM
+    scripts:
+      - scripts/run_I18_S1_exp_late_weighted_loss.py
+    best: "[NEGATIVE] β=0(baseline)=0.087941이 최선, β>0 전부 단조 악화(β=5: 0.137901, Δ+0.049960). 초반30% RMSE는 β에 따라 4.3배 폭증(0.047→0.201)하는데 후반30% RMSE는 거의 고정(0.117~0.119) — 트레이드오프가 아니라 순수 손실."
+    note: >
+      I class(2026-07-01, 사용자 요청) — 고마모 구간 과소예측 문제(I7 비대칭손실 NEGATIVE,
+      I13 IMMD 표현공간 NEGATIVE)에 대한 세 번째 각도: 손실 크기를 run 위치로 가중.
+      w(τ)=exp(β·τ), τ=(t-1)/(T-1)∈[0,1](case별 정규화 run 위치), case 내 평균 1로
+      재정규화(전체 loss 스케일 불변). β=0이면 w≡1로 기존 무가중 MSE와 수학적으로 동일
+      (sanity check, 실측 0.087941=I8 baseline과 정확히 일치로 구현 검증됨).
+
+      Leakage 주의(직전 I17_S3 selection leakage 발견 직후라 사용자가 명시 지시) — β를
+      자동 탐색하지 않고 사전 지정한 소수 값 {0,1,2,3,5}만 표준 single-level LOCV-15로
+      투명하게 전부 보고(최고값만 골라 감추지 않음). I8과 동일 아키텍처/하이퍼파라미터
+      고정, 원본 19-dim pool 사용(I17 pool 미사용, I17은 보류 상태).
+
+      결과: β=0,1,2,3,5 → RMSE 0.087941/0.089954/0.091161/0.096354/0.137901로 단조 악화.
+      β=5 궤적 그림에서 모델이 초반 run을 사실상 무시하고 거의 평평한 고마모 예측을 내는
+      실패 모드 확인. 사용자 관찰("후반 예측 정확도는 그대론데 초반 run 예측이 약해졌어")을
+      정량 검증: 전체 15-case를 초반30%/후반30% 구간으로 나눠 RMSE 재계산 → 후반30%
+      RMSE는 β 무관 거의 고정(0.1165~0.1193, 잡음 수준)인 반면 초반30% RMSE는 β=0→5에서
+      약 4.3배 폭증(0.0469→0.2008). 즉 트레이드오프가 아니라 순수 손실 — exp(β·τ)가
+      τ≈0(초반) 손실 기여를 거의 0으로 억누르면서, 후반 가중을 올려도 다른 case로부터의
+      일반화 한계 때문에 후반 정확도 자체는 개선되지 않음. Hard case(1,8,11,13) 후반
+      편향도 대체로 개선 없음/악화(case11: -0.051→-0.083, case13: -0.102→-0.120).
+      결론: NEGATIVE, 확정. exp 형태의 run-position 가중은 폐기.
+      exec: experiments/executions/class_I/I18/S1/2026-07-01_163902_exp_late_weighted_loss
+
+  - id: physics-guided-adjustment
+    notion_id: I19
+    notion_url: https://app.notion.com/p/3903fe1c1eaf817e8598d8a995f4abc3
+    title: "Physics-Guided Adjustment (PGA) 후처리 보정"
+    thread: run-sequence
+    dataset: NASA
+    status: active
+    family_override: FeatLSTM
+    scripts:
+      - scripts/run_I19_S1_physics_guided_adjustment.py
+      - scripts/run_I19_S2_pga_sibling_support_set.py
+    best: "[S1=POSITIVE(공식), S2=NEGATIVE(ablation)] S1(14-case 풀링 t*): 전체 0.087941→0.087646(Δ-0.000295), Case11 단독 0.060753→0.056320(-7.3%). S2(논문처럼 sibling 1개로 t* 분리): 전체 0.087941→0.121522(Δ+0.033580, 38% 악화) — t*가 좁은 sibling(예: case13의 t*=21 vs 실제 45, 2배 이상 외삽) 때문에 거듭제곱 모델 오차가 폭발(case13 Δ+0.2477, case14 Δ+0.1931). 결론: S1(풀링, 보수적 t*)을 공식 채택 유지."
+    note: >
+      I class(2026-07-01, 사용자 요청) — 고마모 구간 과소예측 문제(I7/I13/I18 전부
+      NEGATIVE)에 대한 네 번째 각도: 학습을 바꾸는 대신 추론 시점 후처리. Kim et al.(2026,
+      "Robust tool wear prediction under novel operating conditions via physics-guided
+      unsupervised domain adaptation")의 PGA 채택.
+
+      수식: VB(t)=ξ·v^p·f^q·d^r·t^m(Taylor tool-life), PGA(t,ŷ)=ŷ(t) for t≤t*;
+      ŷ(t)·(VB(t)/VB(t*)) for t>t*. t*=학습 범위에서 관측된 최대 가공시간 — 그 이후는
+      DNN 외삽을 안 믿고 물리 모델 성장비율로 재스케일링.
+
+      NASA process_info.csv에 time/DOC/feed 이미 존재(cutting speed는 스핀들 속도 고정
+      설계라 상수에 흡수). LOCV 번역: source/target 대신 train14/held-out, t*=train
+      14-case 관측 최대 time(fold별, leakage-safe — 탐색 아닌 표준 회귀 fit).
+
+      확인 결과: 15-case 중 **Case11(23-run, 최장)만** 마지막 4-run이 train14 최대(81)를
+      초과(105) — 나머지 14개 case는 전부 학습 범위 내라 PGA 무작용. I8_S4의 기존
+      FeatLSTM predictions.csv(5-seed) 재사용, 재학습 없이 후처리만 적용.
+
+      결과(POSITIVE): 전체 15-case RMSE 0.087941→0.087646(Δ-0.000295). Case11 단독
+      0.060753→0.056320(Δ-0.004432, 약 7.3% 개선) — 외삽 4-run(run20~23) 중 run20/21은
+      실측에 더 가까워짐, run22/23은 물리 모델 성장률이 실측보다 다소 가팔라 소폭
+      과대보정. 궤적 그림에서 15개 case 중 Case11만 raw/PGA 선이 갈라짐(나머지 14개
+      완전히 겹침) — 설계대로 정확히 타겟팅됨 확인. 분석 모델(log-log 회귀) R²
+      0.85~0.90(양호). I7/I13/I18 연속 NEGATIVE 이후 첫 POSITIVE — 다만 이 LOCV
+      구조상 작용 범위가 Case11 1개에 국한돼 효과가 제한적.
+
+      S2(2026-07-01, 사용자 요청) — 논문 Table 5 재확인 결과 원래는 source(학습)/target
+      support set(t* 결정 전용, 동일조건 case 1개)/target test(held-out)의 3-way 분할이었음
+      (S1은 이를 14-case 풀링으로 근사). NASA는 (DOC,feed,material) 조합마다 정확히 2개
+      replicate case가 있어(예: (0.75,0.25,1)→Case3,Case11, 논문 Condition1→2 시나리오와
+      정확히 일치) 이 replicate를 서로의 sibling(target support set)으로 지정해 15-LOCV
+      유지한 채 3-way 재현. t*=held-out의 sibling 관측 최대시간(1개 case), 분석모델은
+      sibling 제외한 13-case(source)만으로 fit. 예외: Case15의 조건 짝(Case6)이 CASE_SCOPE
+      제외라 sibling 없음 — 이 fold만 S1과 동일한 풀링 폴백(사용자가 이 예외를 직접 지적,
+      이미 구현에 반영돼 있었음을 확인).
+
+      결과(NEGATIVE): 전체 0.087941→0.121522(Δ+0.033580, 38% 악화). 외삽 발생 7개 case
+      중 Case11만 개선(-0.0032), 나머지 악화 — 특히 Case13(+0.2477), Case14(+0.1931) 폭발.
+      원인: sibling 1개만으로 t*를 정하면 범위가 좁아(Case13의 sibling=Case7, t*=21) 실제
+      case(45)가 t*의 2배 이상 먼 구간까지 외삽 — Taylor 모델(t^m 거듭제곱)은 이런 먼
+      외삽에서 지수 추정 오차가 기하급수적으로 증폭(Case13 run15: true=1.53, pga=2.27로
+      폭주). S1(14-case 풀링, 외삽 비율 최대 1.3배)은 t*가 커서 이런 극단적 외삽이 없었음.
+      결론: 논문에 더 충실한 설계(source/support 분리)가 이 LOCV 구조에서는 오히려 더
+      나쁨 — **S1(풀링, 보수적 t*)을 공식 결과로 유지**, S2는 "t* 선택이 PGA 안정성에
+      결정적"이라는 걸 보여준 유효한 ablation.
+      exec: experiments/executions/class_I/I19/S1/2026-07-01_170938_physics_guided_adjustment,
+      class_I/I19/S2/2026-07-01_172109_pga_sibling_support_set(ablation, NEGATIVE)
+
+  - id: pga-on-i16-ensemble
+    notion_id: I20
+    notion_url: https://app.notion.com/p/3903fe1c1eaf81f3b3bcc2f4a96afa0f
+    title: "PGA on I16 Ensemble Output"
+    thread: run-sequence
+    dataset: NASA
+    status: active
+    family_override: Ensemble
+    scripts:
+    - scripts/run_I20_S1_pga_on_i16_ensemble.py
+    best: "POSITIVE(소폭). I16 raw 0.080965→I16+PGA 0.080786(Δ-0.000179). Case11 단독 0.061624→0.058934(Δ-0.002690, 약 4.4% 개선)."
+    note: >
+      2026-07-02 실행(계획은 2026-07-01). I19_S1의 PGA(Physics-Guided Adjustment)는
+      I8_S4의 raw FeatLSTM 예측에만 적용했었음(Case11 단독 -7.3% 개선). 현재 전체
+      project best인 I16 앙상블(prior_E_sharper, τ=0.007) 출력에 동일 메커니즘
+      (t*=train 14-case 풀링 최대 가공시간, I19_S2의 sibling 방식은 NEGATIVE로 확인돼
+      미사용) 재적용.
+
+      결과(POSITIVE): 전체 15-case RMSE 0.080965→0.080786(Δ-0.000179, 약 0.22% 개선).
+      Case11 단독 0.061624→0.058934(Δ-0.002690, 약 4.4% 개선) — I19_S1(FeatLSTM 단독,
+      -7.3%)보다 개선폭이 작음. 이유: 앙상블 자체가 이미 다른 base 모델을 혼합해 극단
+      외삽 예측을 어느 정도 완화하고 있어(gating이 raw FeatLSTM보다 보수적 예측) PGA가
+      재보정할 여지가 더 작았음. 여전히 Case11에서만 작용(나머지 14-case 무영향),
+      leakage 없음(I19_S1과 동일 방식, 회귀 fit만 사용). NASA 목표(≤0.080mm) gap을
+      0.000965mm→0.000786mm로 소폭 축소했으나 돌파는 아직 미달.
+
+      exec: experiments/executions/class_I/I20/S1/2026-07-02_090141_pga_on_i16_ensemble
+
+  - id: material-conditioned-training
+    notion_id: I21
+    notion_url: https://app.notion.com/p/3903fe1c1eaf8131a075fb2bc369ffb0
+    title: "Material-Conditioned Training"
+    thread: run-sequence
+    dataset: NASA
+    status: active
+    family_override: FeatLSTM
+    leaderboard:
+      predictions: experiments/executions/class_I/I21/S1/2026-07-02_090155_material_conditioned_locv/metrics/predictions.csv
+      schema: long
+      model: best
+    scripts:
+    - scripts/run_I21_S1_material_conditioned_locv.py
+    best: "NEGATIVE. Material-conditioned LOCV(옵션1) 0.117770±0.000986 vs I8 pooled baseline 0.087941(Δ+0.029829, +34% 악화). cast_iron subset 0.113168 / steel subset 0.123030, 둘 다 baseline보다 나쁨."
+    note: >
+      2026-07-02 실행(계획은 2026-07-01). E2_S3(Case8 RCA)에서 "steel-only 학습 시
+      Case8 RMSE -4.82% 개선"을 확인했으나 이 진단이 전체 15-case LOCV로 확장/재학습에
+      반영된 적은 없었음. S1(옵션1, 가장 직접적인 검증): 매 fold마다 test case와 동일
+      material의 나머지 case로만 학습(cast_iron→7-case, steel→6-case, 다른 material은
+      완전 제외). I8_S4 best FeatLSTM config(hidden=64,layers=4,noise_alpha=0.2 등)
+      그대로 재사용, material-conditioned 버전 전용 재탐색 없음(leakage 안전 — 부분집합
+      규칙은 pre-registered, 자동탐색 아님).
+
+      결과(NEGATIVE): 전체 15-case RMSE 0.087941(I8 pooled)→0.117770±0.000986(Δ+0.029829,
+      약 +34% 악화). cast_iron subset RMSE=0.113168, steel subset RMSE=0.123030 — 둘 다
+      pooled baseline보다 나쁨. E2_S3는 Case8 "단일 case" 기준으로는 steel-only가 유리했지만,
+      전체 15-case로 일반화하면 **학습 데이터 절반 감소(14→6~7)의 손해가 material 편향
+      제거의 이득을 압도**함 — E2의 "cast_iron 편향" 진단 자체는 유효하나 그 해법으로
+      "동일 material만 학습"은 이 데이터 규모(case당 run 수가 적은 LOCV)에서는 비효율적.
+
+      옵션2(post-hoc bias correction)/옵션3(아키텍처 게이팅)은 미실행 — 옵션2는 fold별
+      "train-only in-sample bias"를 계산하려면 저장되지 않은 train-case 예측이 필요해
+      재학습 없이는 sibling-fold의 OOF 잔차를 우회 사용해야 하는데, 이는 해당 sibling
+      fold 모델이 test case 자신을 학습에 포함했던 모델이라 fold 간 얽힘(entanglement)
+      우려가 있어 보류 — 재학습 기반의 엄밀한 재설계가 필요(향후 과제). 옵션3은 아키텍처
+      변경이 침습적이라 별도 세션 필요.
+
+      exec: experiments/executions/class_I/I21/S1/2026-07-02_090155_material_conditioned_locv
+
+  - id: sequence-gating-full-pool
+    notion_id: I22
+    notion_url: https://app.notion.com/p/3913fe1c1eaf81198c15f5c13a97ca94
+    title: "Sequence GatingNet (causal GRU) on I16 Full-Pool"
+    thread: run-sequence
+    dataset: NASA
+    status: active
+    kind: ensemble
+    leaderboard:
+      predictions: experiments/executions/class_I/I22/S1/2026-07-02_103907_seq_gating_full_pool/metrics/predictions.csv
+      schema: long
+      model: best
+    family_override: Ensemble
+    scripts:
+    - scripts/run_I22_S1_seq_gating_full_pool.py
+    best: "NEGATIVE(경미). SeqGate_kl1.0=0.081766±0.002155 vs I16_S1 MLP gate(raw) 0.080965(Δ+0.000801, +1.0% 악화). λ_KL {0.3,0.5,1.0} 전부 유사(0.0818~0.0817), MLP보다 나은 arm 없음."
+    note: >
+      2026-07-02 실행. I6_S4(3-모델 pool: FeatLSTM/FeatGRU/GPR)에서 per-run MLP 게이트를
+      causal GRU(단방향, run 이력 참조)로 바꿔봤으나 NULL이었음(0.084378 vs MLP 0.084386,
+      노이즈 내 동률) — I6_S3 진단은 "단일 run feature로는 Case1 vs Case9(동일 DOC/feed/
+      material) 구분 불가"라는 정보이론적 병목을 원인으로 지목. 사용자 질문: I16의 16-모델
+      pool(시퀀스 DL/표현학습 DL/트리/선형/GPR/BNN 등 계열 다양)로 확장되면서 매 run의
+      disagreement 패턴이 3차원보다 훨씬 풍부해졌는데(게이트 입력 21차원), 이 정보 자체가
+      case 정체성 신호를 더 담고 있어 GRU가 이번엔 다르게 작동하지 않을까?
+
+      검증: I6_S4와 동일한 SeqGatingNet(단방향 GRU, causal, leakage-free) 아키텍처를
+      N_BASE=16으로 확장 적용. prior는 I16_S1/S2에서 이미 확정된 tau=0.007(prior_E_sharper)
+      고정 재사용(이 실험을 위한 재탐색 없음). λ_KL {0.3,0.5,1.0} 소규모 비교(I6_S4와 동일
+      스윕, 자동탐색 아님).
+
+      결과(NEGATIVE, 경미): 전체 15-case RMSE 0.080965(I16_S1 MLP raw)→0.081766(최선
+      λ=1.0, Δ+0.000801, +1.0% 악화). 3개 λ arm 전부 MLP보다 나쁨(0.0818~0.0817 범위).
+      Case별 분해 결과 **Case1은 사실상 그대로**(0.1757→0.1750, Δ-0.0007, 무의미한 수준) —
+      GRU가 이력을 봐도 Case1의 정체성을 여전히 구분 못함, I6_S4의 진단(정보이론적 병목은
+      pool 크기와 무관)이 16-모델 pool에서도 재확인됨. 반면 **Case13이 뚜렷이 악화**
+      (0.1655→0.1770, Δ+0.0115, 전체 열화의 주요 원인) — GRU의 추가 파라미터(hidden=32
+      GRU cell)가 case13처럼 이미 어려운 case에서 과적합/불안정성을 오히려 키운 것으로 추정.
+      Case5/12는 소폭 개선(-0.0017/-0.0016)했으나 Case13의 악화를 상쇄하지 못함.
+
+      결론: "pool을 키우면 disagreement 패턴이 풍부해져 GRU가 다르게 작동할 것"이라는
+      가설은 기각 — 근본 병목(단일/누적 run feature에 case 식별 정보 자체가 없음)은 pool
+      구성과 무관한 구조적 한계임이 재확인됨. 다음 레버는 게이트 구조 변경이 아니라
+      feature 자체에 case 식별 신호를 주입하는 방향(공정조건-조건부 prior 등)으로 유지.
+
+      exec: experiments/executions/class_I/I22/S1/2026-07-02_103907_seq_gating_full_pool
+
+  - id: runpos-weight-flattening
+    notion_id: I23
+    notion_url: https://app.notion.com/p/3913fe1c1eaf8104a6bcf15c18698961
+    title: "Run-Position Dependent Weight Flattening"
+    thread: run-sequence
+    dataset: NASA
+    status: active
+    kind: ensemble
+    leaderboard:
+      predictions: experiments/executions/class_I/I23/S1/2026-07-02_110250_runpos_weight_flattening/metrics/predictions.csv
+      schema: long
+      model: best
+    family_override: Ensemble
+    scripts:
+    - scripts/run_I23_S1_runpos_weight_flattening.py
+    best: "POSITIVE(소폭). alpha_max=0.1 최선: 0.080965(I16_S1 raw)→0.080857(Δ-0.000108). alpha_max>0.2부터 U자형 재악화. Case1 단독 -0.0063(약 3.6%)로 개선 재원, Case13 +0.0099로 상쇄, Case1 제외 지표는 오히려 소폭 악화(0.074196→0.074532)."
+    note: >
+      2026-07-02 실행. I22(causal GRU 게이트 주입)가 NEGATIVE로 끝난 뒤, 게이트 구조를
+      바꾸는 대신 이미 학습된 I16_S1 MLP 게이트의 출력 가중치를 통계적으로 후처리하는
+      방식을 사용자가 제안: 현재 가중치 분포가 FeatLSTM/FeatGRU 두 모델에 강하게 쏠려
+      있는데(카이제곱형), run 진행도에 비례해 완만하게 uniform 쪽으로 당기고 싶다(단,
+      너무 강하게 uniform화하지는 말 것).
+
+      수식: w'(t) = (1-alpha(t))*w_gate(t) + alpha(t)*uniform_16, alpha(t) = alpha_max
+      * runpos(t) (case별 정규화 run 위치). runpos=0(run1)에서 alpha=0(원본 그대로),
+      runpos=1(마지막 run)에서 alpha=alpha_max 최대. 게이트 자체(prior=tau=0.007,
+      I16_S1/S2 확정)는 재학습 없이 그대로 재사용 — flatten은 순수 추론 시점 후처리라
+      1회 게이트 학습으로 모든 alpha_max arm을 동시 평가(재학습 비용 0). alpha_max
+      스윕 {0.0,0.1,0.2,0.3,0.4}은 I16_S1의 prior tau 5-arm 스윕과 동일 규모의 소규모
+      비교(자동탐색 아님, leakage-care).
+
+      결과(POSITIVE, 소폭): alpha_max=0.1에서 최적 — 0.080965→0.080857(Δ-0.000108).
+      alpha_max=0.2까지는 비슷(-0.000091)하다가 0.3부터 U자형으로 재악화(0.3: +0.00006,
+      0.4: +0.000353) — "너무 강하게 uniform화하지 말 것"이라는 사용자 우려가 그대로
+      확인됨(I16_S1 raw=alpha_max 0.0 지점이 다른 한쪽 극단).
+
+      Case별 분해: **Case1 단독 -0.0063**(0.1757→0.1694, 약 3.6% 개선)으로 전체 개선의
+      실질적 재원 — uniform 쪽으로 당김으로써 FeatLSTM/FeatGRU의 과대한 후반 외삽이
+      다른 모델로 약간 희석되며 완화. 반면 **Case13은 +0.0099로 악화** — Case13은
+      FeatLSTM 단독이 pool 내 최고(0.1330)인 case라, 가중치를 분산시키면 오히려 손해.
+      Case1 제외 지표(locv_metrics_case1_excluded.csv)는 alpha=0.0의 0.074196에서
+      alpha=0.1의 0.074532로 **오히려 소폭 악화** — 즉 전체 개선은 거의 전적으로 Case1
+      개선분이고, 나머지 14-case는 평균적으로 상쇄(일부는 손해, 일부는 이득이 섞임).
+
+      결론: I19(PGA, Case11 국소)와 마찬가지로 국소적(Case1) 승리 — 다만 재학습 없는
+      순수 후처리로, I20(PGA)과 타겟 case가 겹치지 않아(Case1 vs Case11) 향후 스태킹
+      (I16+PGA+flattening) 시 상호보완 가능성 있음(미검증, 후보로 남김).
+
+      exec: experiments/executions/class_I/I23/S1/2026-07-02_110250_runpos_weight_flattening
+
+  - id: hpo-kl-ensemble
+    notion_id: I11
+    notion_url: https://app.notion.com/p/38f3fe1c1eaf81d997a8d12715f60cb3
+    title: "HPO-best + GatingNet KL Ensemble (I8 base 교체)"
+    thread: run-sequence
+    dataset: NASA
+    status: active
+    kind: ensemble
+    leaderboard:
+      predictions: experiments/executions/class_I/I11/S1/2026-06-30_161214_hpo_kl_ensemble/metrics/predictions.csv
+      schema: long
+      model: best
+    scripts:
+      - scripts/run_I11_S1_hpo_kl_ensemble.py
+    best: "S3_Both_I8/prior_A RMSE=0.083059±0.002506 (Δ_I6=−0.001327) — I6_S1(0.084386) 갱신. 전체 NEW BEST(2026-07-01 기준에도 유효 — I14/I15의 look-ahead 정정 이후 재확인)."
+    note: >
+      I class(2026-06-30) — I6_S1의 3-모델 KL 앙상블 구조 유지하되 FeatLSTM·FeatGRU를
+      I8 HPO-best로 교체. GPR(I5-a10)는 고정.
+      시나리오: S1=LSTM_I8+GRU_I5+GPR_I5, S2=LSTM_I5+GRU_I8+GPR_I5, S3=LSTM_I8+GRU_I8+GPR_I5.
+      prior arms: A[0.50,0.30,0.20]/B[0.50,0.20,0.30]/C[0.60,0.25,0.15].
+      S3_Both_I8/prior_A=0.083059가 전체 best. I8 LSTM 교체(S1, Δ=-0.001037)가 GRU 교체(S2,
+      Δ=-0.000334)보다 기여 큼. 두 모델 함께 교체(S3, Δ=-0.001327)가 최선.
+      seed 분산이 I6(±0.000774) 대비 S3(±0.002506)에서 증가 — HPO 모델 seed variance 반영.
+      exec: experiments/executions/I11/S1/2026-06-30_161214_hpo_kl_ensemble
+
+  - id: lstm-gru-ensemble
+    notion_id: I10
+    notion_url: https://app.notion.com/p/38f3fe1c1eaf8192b4a4db2d164e95a4
+    title: "FeatLSTM + FeatGRU Ensemble (I8 HPO-best)"
+    thread: run-sequence
+    dataset: NASA
+    status: active
+    scripts:
+      - scripts/run_I10_S1_lstm_gru_ensemble.py
+    best: "NEGATIVE. Ens_FullAvg(5-seed)=0.085863, Ens_PerSeed(5-seed)=0.086399±0.002637. Gap to I6_S1(0.084386)=+0.001477."
+    note: >
+      I class(2026-06-30) — I8 HPO-best FeatLSTM(h=64,L=4,α=0.20)과 FeatGRU(h=128,L=2,α=0.25)
+      단순 앙상블. seeds 0-4(I8_S4 재활용) + seeds 5-9 추가 실행(총 10-seed).
+      전략: PerSeed/(LSTM_k+GRU_k)/2, FullAvg(n_seeds×2), weight sweep(w=0.3~0.7).
+      5-seed best=Ens_FullAvg(w=0.5)=0.085863. 10-seed에서 GRU seeds 5-9가 평균 열위→
+      w=0.7LSTM이 최선(0.086139). 전반적으로 I6_S1 넘지 못함.
+      근본원인: Case 1(LSTM=0.241, GRU=0.154→Ens=0.197, Δ=+0.043)·Case 13(LSTM=0.100,
+      GRU=0.189→Ens=0.143, Δ=+0.043) — 두 케이스의 모델 간 큰 예측 불일치가 단순평균으로
+      손실 상쇄 불가. oracle routing gap=Case1 주도(I6 oracle 분석과 일치).
+      exec: experiments/executions/I10/S1/2026-06-30_154311_lstm_gru_ensemble
+
+  - id: seq-length-sensitivity
+    notion_id: E1
+    notion_url: https://app.notion.com/p/3803fe1c1eaf8143b732e9dba4a55a2a
+    title: "Sequence Length Sensitivity — 이전 N run 이력 의존성"
+    thread: run-sequence
+    dataset: NASA
+    status: active
+    family_override: FeatGRU
+    leaderboard:
+      predictions: experiments/executions/class_E/E1/S1/2026-06-23_122740_sequence_length_sensitivity/metrics/predictions.csv
+      schema: long
+      model: best
+    aliases: [H21]
+    scripts:
+      - scripts/run_E1_S1_sequence_length_sensitivity.py
+      - scripts/run_E1_S2_causal_window_sensitivity.py
+    best: "이력 길수록 단조 개선: N=1 0.2778 → N=3 0.1871 → N=5 0.1594 → N=all 0.1035. 전체 이력이 압도적 best(단, S1은 평가 subset 교란 있음 → S2 참조)"
+    note: >
+      S1(2026-06-23): mask=45/4센서, MSE, 19-dim. N=all 0.103496은 B1_S1 FeatGRU·B4
+      ordered와 정확히 일치(3-way sanity). **단 S1은 'case 꼬리 truncation'이라 N이 작을수록
+      평가 대상도 case 말기(고마모) run으로 줄어드는 subset 교란**이 있어 "N=1 0.278"의 큰 값은
+      난이도 교란 포함. S2(2026-06-25)가 이를 교정.
+      S2 = causal sliding-window sensitivity(FeatGRU+FeatLSTM): run T를 직전 N개(현재 포함)
+      윈도우 [T-N+1..T]로 예측, **평가는 전 observed run 고정**(163 run, subset 교란 제거).
+      결과는 **비단조·대체로 평탄**: FeatGRU N=1 0.1320→N=2 0.1280→N=3 0.1368→N=5 0.1544(스파이크,
+      R²<0)→N=10 0.1276→N=all 0.1251; FeatLSTM N=1 0.1264→N=5 0.1492→**N=10 0.1086(best)**→
+      N=all 0.1106. **교훈**: 평가셋을 고정하면 "이력 길수록 단조 개선"은 성립 안 함(S1 결론은 교란
+      효과). 또 windowed last-step-readout는 B1 seq2seq(전 위치 loss, FeatLSTM 0.0959)보다
+      ~0.01-0.02 열위 — 학습 신호 차이. N=5 동반 스파이크는 두 모델 공통(설정 불안정).
+      산출물: 모델×N별 per-run predictions.csv + vb_trajectories + causal_window_trend.
+      exec: S1 experiments/executions/E1/S1/2026-06-23_122740_*,
+      S2 experiments/executions/E1/S2/2026-06-25_151426_causal_window_sensitivity
+    legacy_results:
+      - result: "(구 sequence length sweep 실행, 3센서)"
+        bucket: superseded
+        reason: "구 정책 — 정책준수 재실행으로 대체됨"
+
+  - id: case8-underprediction-rca
+    notion_id: E2
+    notion_url: https://app.notion.com/p/38f3fe1c1eaf818a9ed3deb108fe281e
+    title: "Case 8 Underprediction Root Cause Analysis"
+    thread: run-sequence
+    dataset: NASA
+    status: active
+    scripts:
+      - scripts/run_E2_S1_feature_ood.py
+      - scripts/run_E2_S2_reference_ablation.py
+      - scripts/run_E2_S3_material_stratification.py
+      - scripts/run_E2_S4_seq_truncation.py
+    best: "원인 3(cast_iron 편향) 확인 — Steel-only Δ−0.007(−4.82%, 14→6케이스에도 개선)"
+    note: >
+      E class(2026-06-30) — Case 8(steel, DOC=0.75, feed=0.50, 6 runs, VB_final=0.62)
+      과소예측 4가지 원인을 Case 8 단독 test 설정에서 대조 실험으로 검증.
+      모델: FeatGRU I8-best config(hidden=128,L=2,α=0.25), 5-seed. 기준선: RMSE=0.148579.
+      S1(원인 1 — NOT_CONFIRMED): 피처-마모 decoupling 가설 불성립. run 2에서
+        L2_norm=5.007(전 run 최고, 평균 3.647 초과) → 피처도 이상치. 재해석: 신호가
+        이상하지만 학습 분포에 "이 신호 패턴 → VB=0.18" 매핑 예제가 없음.
+      S2(원인 2 — NEUTRAL, Δ−0.003): Case 14 제거 시 noise 수준 개선. 동일 조건
+        참조 케이스 부족보다는 VB_final 불일치(1.14 vs 0.62)로 오히려 미약 방해.
+      S3(원인 3 — CONFIRMED, Δ−0.007/−4.82%): cast_iron 8케이스 제거 → 학습
+        케이스 14→6으로 감소에도 개선. cast_iron(마모율 3~7배 느림)이 모델을 느린
+        마모 방향으로 편향시킴이 입증됨. 가장 강한 단일 원인.
+      S4(원인 4 — REJECTED, Δ+0.033/+22%): max-6 truncate 시 급격 악화. 긴 시퀀스
+        자체가 방해가 아니라, 후반 run 제거로 인한 학습 데이터 손실이 훨씬 큰 악영향.
+      exec: experiments/executions/E2/S{1~4}/2026-06-30_*
+
+  - id: cumulative-descriptor-ablation
+    notion_id: E3
+    notion_url: null
+    title: "Cumulative Descriptor Mechanism Ablation (Mo et al. 2023)"
+    thread: run-sequence
+    dataset: NASA
+    status: active
+    scripts:
+      - scripts/run_E3_S1_cumulative_descriptor_ablation.py
+    best: "NEGATIVE — Case1/Case2 스타일 둘 다, XGBoost/FeatGRU 둘 다 baseline보다 열위. B1 편입 보류."
+    note: >
+      E class(2026-07-03) — docs/papers/2023_A cumulative descriptor enhanced ensemble deep
+      neural networks...pdf(Mo/Wang/Zhang/Hu, Adv.Eng.Informatics)의 cumulative descriptor
+      메커니즘이 실제 효과가 있는지 B1 편입 전 사전검증(사용자 지시: "효과 확인되면 B1에서
+      실험할 계획"). 코드베이스에 이미 구현돼 있던 CumulativeDescriptor 클래스(프로젝트 초기
+      segment-aware 시절 잔존물, milling_experiment_framework/models/dl/cumulative_descriptor.py)
+      를 재사용 — 수식(cumsum/sqrt(abs(cumsum)))이 논문 Eq.(1)과 정확히 일치함을 재확인.
+      다운스트림 모델(XGBoost=Run-independent 대표, FeatGRU=Run-level Sequential 대표)은
+      고정하고 입력 표현만 3가지로 비교(B1 공식 baseline: mask=45, EXTRAPOLATED_RUNS,
+      LOCV-15): baseline(기존 Delta+Meta) / **Case1-style**(논문 §3.1 방식 — 4-stat 원본
+      벡터에 run축 cumsum, cross-run 이력 반영) / **Case2-style**(논문 §3.2/NASA 방식 —
+      raw 신호에 시간축 cumsum 후 재추출, run 내부만·cross-run 정보 없음).
+      **결과(5-seed, 전부 NEGATIVE)**: XGBoost baseline 0.115710 → case1 0.122165(Δ+5.6%) →
+      case2 0.134173(Δ+16.0%). FeatGRU baseline 0.100995 → case1 0.141508(Δ+40.1%) →
+      case2 0.133117(Δ+31.8%). **두 표현 다, 두 모델 다 baseline보다 명백히 악화** —
+      trajectory 확인 결과도 cumulative 변형이 noisier/추적 부정확.
+      **해석**: 논문 저자들의 원본 피처(AE hit 기반 RT/E/AF 등 14종, 전부 비음수라 cumsum이
+      자동으로 거의 완벽한 단조성을 만듦)와 달리, 우리 4-stat(mean/rms/std/absmax)은 mean이
+      부호 있는 값일 수 있고 raw 신호(AC/DC 전류) 자체도 진동성이라 cumsum의 단조성 보장이
+      깨짐 — "cumulative descriptor가 항상 이롭다"는 논문 주장이 **비음수 에너지형 피처에
+      의존하는 특수 조건부 결과**였을 가능성. 또한 Case2-style은 run마다 새로 리셋되는
+      within-run 변환이라 애초에 cross-run 마모 이력을 반영하지 않음(설계상 한계, 이전
+      대화에서 지적됨).
+      **결론(사용자 게이트 조건 미충족)**: 메커니즘 자체가 우리 데이터/파이프라인에서 효과가
+      없으므로, 논문의 전체 S-DNN(4-base-learner 앙상블 + Ridge-AdaBoost 메타러너)을 B1에
+      정식 편입하는 건 보류. 재검토가 필요하다면 비음수로 변환한 피처(예: rms/absmax만,
+      부호있는 mean 제외)로 재시도하거나 원 논문처럼 AE hit 기반 피처를 새로 추출하는 방안이
+      후보. exec: experiments/executions/class_E/E3/S1/2026-07-03_143124_cumulative_descriptor_ablation
+
+# ============================================================================
+# B. Notion 폐기(휴지통) / 미등록 — 결과 보존 버킷. notion_id=null.
+# ============================================================================
+  - id: fixed-sensor-eval
+    notion_id: null
+    title: "고정 센서(AC+vT+vS+aS) 개별 모델 평가"
+    thread: run-sequence
+    dataset: NASA
+    status: superseded
+    aliases: [B7]
+    scripts:
+      - scripts/run_B7_S1_fixed_sensor_individual.py
+    reason: >
+      Notion 폐기. 4센서(A3 준수)지만 ε-RMSE loss 미준수. 직전 잠정 best의 근거였음.
+    legacy_results:
+      - result: "FeatLSTM 0.097576 / FeatGRU 0.1052 / XGB 0.1145 / SVR 0.1179 / RF 0.1234 / Ridge 0.1385"
+        bucket: superseded
+        reason: "ε-RMSE loss — MSE 재실행 필요. exec: experiments/executions/B7/S1/2026-06-22_204447_*"
+
+  - id: sensor-subset-search
+    notion_id: null
+    title: "Sensor Subset Search per Model"
+    thread: run-sequence
+    dataset: NASA
+    status: superseded
+    aliases: [B5-old]
+    scripts:
+      - scripts/run_B5_S1_sensor_subset_search_ml.py
+      - scripts/run_B5_S2_ml_ensemble_average.py
+      - scripts/run_B5_S3_stacking_meta_gru.py
+    reason: Notion 폐기. 고정 센서 정책 채택으로 own-best subset 탐색 폐지.
+    legacy_results:
+      - result: "B5_S2 4-ML 단순평균 0.103189"
+        bucket: superseded
+        reason: "센서 subset 자유탐색 = 현 A3 고정정책 위배"
+
+  - id: case1-nonmonotone
+    notion_id: null
+    title: "Case 1 Non-Monotone VB 분석"
+    thread: run-sequence
+    dataset: NASA
+    status: superseded
+    aliases: [E3, H7]
+    scripts:
+      - scripts/run_H7_S1_case1_case12_difficulty_analysis.py
+    reason: Notion 폐기(분석 페이지). 진단 내용은 methods §8에 보존.
+    legacy_results:
+      - result: "GRU 0.2426 / XGB 0.0784 (비율 3.10) — non-monotone 궤적"
+        bucket: superseded
+        reason: "분석 결과(참고용 보존)"
+
+  - id: case12-delta-bias
+    notion_id: null
+    title: "Case 12 Delta Baseline 편이 분석"
+    thread: run-sequence
+    dataset: NASA
+    status: superseded
+    aliases: [E4, H7]
+    scripts:
+      - scripts/run_H7_S1_case1_case12_difficulty_analysis.py
+    reason: Notion 폐기(분석 페이지). 진단 내용은 methods §8에 보존.
+    legacy_results:
+      - result: "GRU 0.1687 / XGB 0.1580 (비율 1.07) — 피처 파이프라인 결함"
+        bucket: superseded
+        reason: "분석 결과(참고용 보존)"
+
+  - id: hidden-state-analysis
+    notion_id: null
+    title: "Hidden State 분석 — GRU 내부 표현 vs VB trajectory"
+    thread: run-sequence
+    dataset: NASA
+    status: archived
+    aliases: [E2]
+    scripts: []
+    reason: Notion 폐기. 코드 미존재. 필요 시 재정의.
+
+  - id: repr-learning-film
+    notion_id: null
+    title: "표현학습 PoC (FiLM + Rank-N-Contrast)"
+    thread: run-sequence
+    dataset: NASA
+    status: archived
+    aliases: [I5]
+    scripts:
+      - scripts/run_H4_S5_feature_film_gru_segments.py
+      - scripts/run_H4_S5_feature_gru_hpo.py
+    reason: Idea 페이지 소재(Experiment DB 미등록). FiLM 정식 코드화됨, LOCV 미수행.
+
+# ── PHM2010 후속 (ledger-only, E class) ─────────────────────────────────────
+  - id: phm-feat-baseline
+    notion_id: null
+    title: "PHM2010 Feature-GRU LOCV baseline"
+    thread: phm2010-followup
+    dataset: PHM2010
+    status: superseded
+    aliases: [E5, B1-file]
+    scripts:
+      - scripts/run_B1_S1_phm2010_feature_baseline.py
+      - scripts/run_B1_S2_phm2010_flute_augment.py
+    reason: 후속연구. Notion 미등록.
+    legacy_results:
+      - result: "FeatLSTM 22.04 µm (raw feature)"
+        bucket: superseded
+        reason: "PHM 후속 — 현재 NASA 초점, 보류"
+
+  - id: phm-delta-feature
+    notion_id: null
+    title: "PHM2010 Delta-feature 비대칭 해소"
+    thread: phm2010-followup
+    dataset: PHM2010
+    status: superseded
+    aliases: [E6]
+    scripts:
+      - scripts/run_E5_S1_phm2010_delta_feature.py
+    reason: 후속연구. Notion 미등록.
+    legacy_results:
+      - result: "FeatLSTM delta 20.23 µm / FeatGRU raw+delta 20.39 (sequence가 RF 역전)"
+        bucket: superseded
+        reason: "PHM 후속 — 보류"
+
+# ── 배제 접근 (discarded) ───────────────────────────────────────────────────
+  - id: prefix-fixed
+    notion_id: null
+    title: "Prefix 비율 고정값 접근 (H12~H16)"
+    thread: segment-aware
+    dataset: NASA
+    status: discarded
+    scripts:
+      - scripts/run_H12_S1_input_ratio_sweep.py
+      - scripts/run_H13_S1_input_segment_sweep.py
+      - scripts/run_H14_S1_entry_steady_ratio_sweep.py
+      - scripts/run_H15_S1_entry_surround_ratio_sweep.py
+      - scripts/run_H16_S1_custom_feat_ratio_sweep.py
+    reason: >
+      GRU prefix=80%→0.081977이나 인접 비율과 단절된 단일 지점, 일반화 보장 없음 +
+      A7(입력길이 Full) 정책 위배 → 배제.
+
+  - id: cai2020
+    notion_id: null
+    title: "Cai2020 hybrid LSTM 재현"
+    thread: run-sequence
+    dataset: NASA
+    status: discarded
+    scripts: []
+    reason: >
+      0.0626이나 test 시점 이전 run 실측 VB를 입력으로 사용(비현실적 leakage) → 배제.
