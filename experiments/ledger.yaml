@@ -439,6 +439,8 @@ experiments:
     dataset: NASA
     status: active
     leaderboard:
+      # S4가 두 축(stat-set/feature-component) 중 실제 최저치(FeatLSTM 3stat_nomean
+      # 0.093037)를 보유 — S5는 별도 축 탐색이라 여기 포함 안 됨, 전체 서사는 note 참조.
       predictions: experiments/executions/class_I/I1/S4/2026-07-06_130731_stat_ablation_extrapolated/metrics/predictions.csv
       schema: long
       model: best
@@ -448,7 +450,8 @@ experiments:
       - scripts/run_I1_S2_feature_component_all_sensors_lstm.py
       - scripts/run_I1_S3_stat_ablation_nomean.py
       - scripts/run_I1_S4_stat_ablation_extrapolated.py
-    best: "[S4 공식, 2026-07-06, EXTRAPOLATED_RUNS 포함] 3stat_nomean에서 FeatLSTM 0.093037(±0.001517) — 4stat(B1 공식 0.094252) 대비 -0.0012 개선, 4모델(FeatLSTM/FeatGRU/XGBoost/RandomForest) 중 최고. FeatGRU도 0.100995→0.096631(-0.0044, R²+0.116) 개선. S1(구값, EXTRAPOLATED_RUNS 이전) 0.09512는 참고용."
+      - scripts/run_I1_S5_feature_component_extrapolated.py
+    best: "[S4 공식, 2026-07-06, EXTRAPOLATED_RUNS 포함, stat-set 축] 3stat_nomean에서 FeatLSTM 0.093037(±0.001517) — 4stat(B1 공식 0.094252) 대비 -0.0012 개선, 4모델 중 최고. [S5 공식, 2026-07-06, feature-component 축] Delta+Meta는 FeatLSTM(0.094252)·XGBoost(0.115710)에서 여전히 최선이나, **FeatGRU는 Raw+Delta+Meta(0.098338)가 Delta+Meta(0.100995)보다 우수**(S1 구결론과 반대 방향), RandomForest는 Raw+Delta(0.120562)가 근소 우위. S1(구값, 3센서·EXTRAPOLATED_RUNS 이전) 0.09512는 참고용."
     note: >
       I class — A3~A7(센서/segment/차원/meta) 탐색 허용(A1·A2·A8·MSE 고정). 2026-06-23
       재실행(loss MSE, 산출물 정책). S1=GRU AC+vT+vS(3센서) 6-feature-condition ablation:
@@ -476,6 +479,24 @@ experiments:
       FeatLSTM도 뚜렷이 개선되는 것으로 갱신(S3는 FeatLSTM +0.0010으로 근소 악화였음 —
       Case7 Run8 포함이 이 방향을 바꿈). exec:
       experiments/executions/class_I/I1/S4/2026-07-06_130731_stat_ablation_extrapolated
+      S5(2026-07-06, 사용자 지시) — S4는 stat-set 축(mean 제거)만 재검증했고, S1의 원래
+      feature-component 축(Raw/Delta/Raw+Delta/Raw+Meta/Delta+Meta/Raw+Delta+Meta 6조건)은
+      3센서·EXTRAPOLATED_RUNS 이전·GRU 단일모델로만 실행된 채 방치돼 있던 공백을 메움.
+      동일 4모델(FeatLSTM/FeatGRU/XGBoost/RandomForest), 4센서, EXTRAPOLATED_RUNS 포함,
+      configs/ 로드로 6조건 전부 재실행. **Delta+Meta 행(FeatLSTM 0.094252/FeatGRU
+      0.100995/XGBoost 0.115710/RandomForest 0.122061)이 S4·B1 공식과 정확히 일치**
+      (sanity 확인). **결과(모델별 best 조건)**: FeatLSTM은 Delta+Meta 유지(0.094252,
+      6조건 중 최선). XGBoost도 Delta+Meta 유지(0.115710). **FeatGRU는 Raw+Delta+Meta
+      (0.098338)가 Delta+Meta(0.100995)보다 우수**(Δ-0.0027) — S1(3센서, EXTRAPOLATED_RUNS
+      이전)의 "Raw 추가는 GRU에 악화"라는 결론과 **반대 방향**. RandomForest는 Raw+Delta
+      (0.120562)가 Delta+Meta(0.122061)보다 근소 우위(Δ-0.0015). **해석**: 4-모델 중
+      2개(FeatLSTM/XGBoost)만 Delta+Meta를 유지하고 나머지 2개(FeatGRU/RandomForest)는
+      다른 조건을 선호 — "Delta+Meta 보편 채택"은 B-class 통제변수(A5 고정, 공정비교용)로는
+      유효하나, 모델별 최적 feature 구성은 균일하지 않음을 확인. B1의 A5=Delta+Meta 19-dim
+      고정 정책 자체를 바꿀 근거는 아님(통제변수는 여러 모델을 공정하게 비교하기 위한 것이지
+      개별 모델 최적화가 목적이 아님) — 다만 향후 모델별 최적 feature 튜닝(I-class HPO)의
+      후보로 기록. exec:
+      experiments/executions/class_I/I1/S5/2026-07-06_132650_feature_component_extrapolated
     legacy_results:
       - result: "(구 feature component ablation 실행, 구 정책)"
         bucket: superseded
