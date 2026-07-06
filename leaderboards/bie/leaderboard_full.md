@@ -156,18 +156,34 @@
 | 77 | PLSR | `Baseline` | 0.134729 ± 0.0000 | +0.497 | 0.114003 | 5 |
 | 78 | Ridge | `Baseline` | 0.138453 ± 0.0000 | +0.479 | 0.116613 | 5 |
 
-## I1: Ablation: Feature component  ·  `experiments/executions/class_I/I1/S4/2026-07-06_130731_stat_ablation_extrapolated/metrics/predictions.csv`
+## I1: Ablation: Feature component  ·  `experiments/executions/class_I/I1/S6/2026-07-06_140551_feature_component_3stat/metrics/predictions.csv`
 
 | # | Family | Variant | RMSE | R² | MAE | seeds |
 |---|---|---|---|---|---|---|
-| 1 🏆 | FeatLSTM | `3stat_nomean` | 0.093037 ± 0.0015 | +0.530 | 0.078090 | 5 |
-| 2 | FeatLSTM | `4stat` | 0.094252 ± 0.0018 | +0.493 | 0.079453 | 5 |
-| 3 | FeatGRU | `3stat_nomean` | 0.096631 ± 0.0006 | +0.574 | 0.080306 | 5 |
-| 4 | FeatGRU | `4stat` | 0.100995 ± 0.0014 | +0.458 | 0.084687 | 5 |
-| 5 | XGBoost | `4stat` | 0.115710 ± 0.0000 | +0.637 | 0.088764 | 1 |
-| 6 | XGBoost | `3stat_nomean` | 0.115984 ± 0.0000 | +0.633 | 0.090503 | 1 |
-| 7 | RandomForest | `3stat_nomean` | 0.121971 ± 0.0004 | +0.621 | 0.099459 | 5 |
-| 8 | RandomForest | `4stat` | 0.122061 ± 0.0006 | +0.620 | 0.099320 | 5 |
+| 1 🏆 | FeatLSTM | `Delta+Meta` | 0.093037 ± 0.0015 | +0.530 | 0.078090 | 5 |
+| 2 | FeatGRU | `Raw+Delta+Meta` | 0.096094 ± 0.0036 | +0.583 | 0.079380 | 5 |
+| 3 | FeatGRU | `Delta+Meta` | 0.096631 ± 0.0006 | +0.574 | 0.080306 | 5 |
+| 4 | FeatLSTM | `Raw+Delta+Meta` | 0.100552 ± 0.0022 | +0.302 | 0.082813 | 5 |
+| 5 | FeatGRU | `Raw+Delta` | 0.104348 ± 0.0038 | +0.520 | 0.087820 | 5 |
+| 6 | FeatLSTM | `Raw+Delta` | 0.108302 ± 0.0057 | +0.332 | 0.089735 | 5 |
+| 7 | XGBoost | `Delta+Meta` | 0.115984 ± 0.0000 | +0.633 | 0.090503 | 1 |
+| 8 | RandomForest | `Raw+Delta+Meta` | 0.119409 ± 0.0009 | +0.619 | 0.098319 | 5 |
+| 9 | XGBoost | `Delta` | 0.119859 ± 0.0000 | +0.612 | 0.093207 | 1 |
+| 10 | RandomForest | `Raw+Delta` | 0.120046 ± 0.0009 | +0.614 | 0.098857 | 5 |
+| 11 | XGBoost | `Raw+Delta` | 0.121227 ± 0.0000 | +0.576 | 0.096173 | 1 |
+| 12 | FeatGRU | `Raw+Meta` | 0.121504 ± 0.0037 | -0.279 | 0.102469 | 5 |
+| 13 | FeatGRU | `Delta` | 0.121640 ± 0.0024 | +0.288 | 0.099794 | 5 |
+| 14 | XGBoost | `Raw+Delta+Meta` | 0.121839 ± 0.0000 | +0.586 | 0.096553 | 1 |
+| 15 | RandomForest | `Delta+Meta` | 0.121971 ± 0.0004 | +0.621 | 0.099459 | 5 |
+| 16 | FeatLSTM | `Delta` | 0.122259 ± 0.0022 | +0.465 | 0.100545 | 5 |
+| 17 | RandomForest | `Delta` | 0.122403 ± 0.0004 | +0.614 | 0.100498 | 5 |
+| 18 | FeatLSTM | `Raw+Meta` | 0.133209 ± 0.0019 | -0.763 | 0.110489 | 5 |
+| 19 | FeatGRU | `Raw` | 0.137343 ± 0.0038 | -0.700 | 0.113415 | 5 |
+| 20 | FeatLSTM | `Raw` | 0.140940 ± 0.0028 | -0.849 | 0.117147 | 5 |
+| 21 | XGBoost | `Raw+Meta` | 0.144886 ± 0.0000 | +0.431 | 0.115323 | 1 |
+| 22 | RandomForest | `Raw+Meta` | 0.157540 ± 0.0013 | +0.365 | 0.126535 | 5 |
+| 23 | RandomForest | `Raw` | 0.159260 ± 0.0012 | +0.358 | 0.127995 | 5 |
+| 24 | XGBoost | `Raw` | 0.166615 ± 0.0000 | +0.261 | 0.136597 | 1 |
 
 ## B1: Comparison: Feature-based Model  ·  `experiments/executions/class_B/B1/S10/2026-07-06_115904_final_all_models/metrics/predictions.csv`
 

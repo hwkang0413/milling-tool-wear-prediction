@@ -439,9 +439,9 @@ experiments:
     dataset: NASA
     status: active
     leaderboard:
-      # S4가 두 축(stat-set/feature-component) 중 실제 최저치(FeatLSTM 3stat_nomean
-      # 0.093037)를 보유 — S5는 별도 축 탐색이라 여기 포함 안 됨, 전체 서사는 note 참조.
-      predictions: experiments/executions/class_I/I1/S4/2026-07-06_130731_stat_ablation_extrapolated/metrics/predictions.csv
+      # S6가 S4(3stat_nomean, FeatLSTM 0.093037 best 유지)와 S5(feature-component 6조건)를
+      # 3-stat 축에서 합친 상위 superset — FeatGRU/RandomForest 신규 최저치도 포함.
+      predictions: experiments/executions/class_I/I1/S6/2026-07-06_140551_feature_component_3stat/metrics/predictions.csv
       schema: long
       model: best
     aliases: [H20]
@@ -451,7 +451,8 @@ experiments:
       - scripts/run_I1_S3_stat_ablation_nomean.py
       - scripts/run_I1_S4_stat_ablation_extrapolated.py
       - scripts/run_I1_S5_feature_component_extrapolated.py
-    best: "[S4 공식, 2026-07-06, EXTRAPOLATED_RUNS 포함, stat-set 축] 3stat_nomean에서 FeatLSTM 0.093037(±0.001517) — 4stat(B1 공식 0.094252) 대비 -0.0012 개선, 4모델 중 최고. [S5 공식, 2026-07-06, feature-component 축] Delta+Meta는 FeatLSTM(0.094252)·XGBoost(0.115710)에서 여전히 최선이나, **FeatGRU는 Raw+Delta+Meta(0.098338)가 Delta+Meta(0.100995)보다 우수**(S1 구결론과 반대 방향), RandomForest는 Raw+Delta(0.120562)가 근소 우위. S1(구값, 3센서·EXTRAPOLATED_RUNS 이전) 0.09512는 참고용."
+      - scripts/run_I1_S6_feature_component_3stat.py
+    best: "[S4/S6 공식, 2026-07-06, EXTRAPOLATED_RUNS+3stat_nomean 축] FeatLSTM 0.093037(Delta+Meta, ±0.001517) — 전체 실험군 통틀어 4모델 중 최저. [S6 신규] FeatGRU 최적=Raw+Delta+Meta(3stat) 0.096094(4stat 대비도, 3stat Delta+Meta 대비도 개선), RandomForest 최적=Raw+Delta+Meta(3stat) 0.119409(지금까지 나온 모든 조합 중 최저). XGBoost만 4stat Delta+Meta(0.115710)가 3stat(0.115984)보다 나음 — stat-set 축에서 유일하게 4-stat 선호. **B-class 공식 feature 구성은 Delta+Meta(4-stat, 19-dim)로 계속 고정**(사용자 확정, 2026-07-06) — 위 개선들은 전부 I-class 개별 모델 튜닝 후보로만 기록."
     note: >
       I class — A3~A7(센서/segment/차원/meta) 탐색 허용(A1·A2·A8·MSE 고정). 2026-06-23
       재실행(loss MSE, 산출물 정책). S1=GRU AC+vT+vS(3센서) 6-feature-condition ablation:
@@ -497,6 +498,22 @@ experiments:
       개별 모델 최적화가 목적이 아님) — 다만 향후 모델별 최적 feature 튜닝(I-class HPO)의
       후보로 기록. exec:
       experiments/executions/class_I/I1/S5/2026-07-06_132650_feature_component_extrapolated
+      **2026-07-06 확정(사용자 결정)**: S5에서 모델별 최적 feature 구성이 갈렸음에도
+      **Delta+Meta를 B1/B-class 공식 feature 구성으로 계속 유지**하기로 결정. 근거는 위와
+      동일(통제변수는 공정 비교 목적, 개별 모델 최적화가 목적이 아님).
+      S6(2026-07-06, 사용자 지시) — S5는 4-stat으로만 6조건을 돌렸을 뿐 S4의 3stat_nomean
+      발견과 결합하지 않았다는 지적에 따라, 동일 6조건을 **3stat_nomean[rms,std,absmax]**로
+      재실행. Delta+Meta 행(FeatLSTM 0.093037/FeatGRU 0.096631/XGBoost 0.115984/
+      RandomForest 0.121971)이 S4와 정확히 일치(sanity). **신규 발견**: FeatGRU는
+      Raw+Delta+Meta(3stat)=**0.096094**이 Delta+Meta(3stat)=0.096631보다도, S5의
+      4-stat Raw+Delta+Meta(0.098338)보다도 낮음 — 지금까지 나온 FeatGRU 전체 조합 중
+      최저. RandomForest도 Raw+Delta+Meta(3stat)=**0.119409**로 S5의 Raw+Delta(4-stat,
+      0.120562)보다 낮아 전체 조합 중 최저로 갱신. **XGBoost만 예외**: Delta+Meta
+      3-stat(0.115984)이 4-stat(0.115710)보다 오히려 근소 악화 — stat-set 축에서 XGBoost
+      혼자 4-stat을 선호. **종합**: FeatLSTM(0.093037, Delta+Meta 3stat)이 여전히 4모델
+      통틀어 전체 최저치. 위 결정(Delta+Meta 4-stat 19-dim을 B-class 공식으로 유지)은
+      이 결과들에도 그대로 적용 — 전부 I-class 개별 모델 튜닝 후보로만 기록.
+      exec: experiments/executions/class_I/I1/S6/2026-07-06_140551_feature_component_3stat
     legacy_results:
       - result: "(구 feature component ablation 실행, 구 정책)"
         bucket: superseded
