@@ -1,0 +1,23 @@
+# SignalLSTM — SignalGRU와 동일 구조에서 cell만 LSTM으로 교체(신규 추가, 2026-07-06).
+# run-independent raw-signal LSTM: LSTM(64x2) over downsampled raw signal -> last hidden
+# -> FC(32,1). No cross-run sequence layer.
+# 출처: scripts/run_B1_S11_signal_models_final.py
+name: SignalLSTM
+model_type: DL
+family: run-independent-signal-rnn
+input_representation: "raw 4-sensor signal, downsampled 1/2 (Cai2020 style, SignalGRU와 동일)"
+architecture:
+  cell_type: LSTM
+  hidden_size: 64
+  num_layers: 2
+  dropout: 0.1
+  head_hidden: 32
+downsample: 2
+training:
+  optimizer: Adam
+  lr: 0.001
+  batch_size: 32
+  epochs: 150
+  lr_schedule: CosineAnnealingLR
+seeds: [0, 1, 2, 3, 4]
+note: "신규 모델 — 이전 실행 없음. B1_S11이 최초이자 공식 실행."

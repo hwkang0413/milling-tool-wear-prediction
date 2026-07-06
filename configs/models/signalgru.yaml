@@ -1,0 +1,26 @@
+# SignalGRU — run-independent raw-signal GRU: GRU(64x2) over downsampled raw signal
+# (Cai2020-style 1/2 downsample) -> last hidden -> FC(32,1). No cross-run sequence layer
+# (unlike ReprGRU) — pure run-independent temporal-encoding baseline.
+# 출처: scripts/run_B1_S4_signal_models.py(원 구현, 구 프로토콜) ->
+#       scripts/run_B1_S11_signal_models_final.py(EXTRAPOLATED_RUNS 포함 재실행)
+name: SignalGRU
+model_type: DL
+family: run-independent-signal-rnn
+input_representation: "raw 4-sensor signal, downsampled 1/2 (Cai2020 style)"
+architecture:
+  cell_type: GRU
+  hidden_size: 64
+  num_layers: 2
+  dropout: 0.1
+  head_hidden: 32
+downsample: 2
+training:
+  optimizer: Adam
+  lr: 0.001
+  batch_size: 32
+  epochs: 150
+  lr_schedule: CosineAnnealingLR
+seeds: [0, 1, 2, 3, 4]
+note: >
+  2026-06-25 B1_S4에서 구 프로토콜(EXTRAPOLATED_RUNS 이전)로 실행된 RMSE=0.258053
+  (R2=-1.335, mean보다 나쁨)은 참고용이며 공식 수치 아님 — B1_S11이 공식.

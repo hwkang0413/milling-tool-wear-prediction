@@ -5,6 +5,16 @@
 - `model_family`/`model_variant`는 `scripts/_model_taxonomy.py`로 분해(계열별 뷰는 `leaderboard_by_family.md`).
 - 자동 생성 — 수정 금지(생성기: `scripts/gen_leaderboard_full.py`).
 
+## I23: Run-Position Dependent Weight Flattening  ·  `experiments/executions/class_I/I23/S1/2026-07-02_110250_runpos_weight_flattening/metrics/predictions.csv`
+
+| # | Family | Variant | RMSE | R² | MAE | seeds |
+|---|---|---|---|---|---|---|
+| 1 🏆 | Ensemble | `flatten_a0.1` | 0.080857 ± 0.0022 | +0.775 | 0.066865 | 5 |
+| 2 | Ensemble | `flatten_a0.2` | 0.080874 ± 0.0021 | +0.782 | 0.066788 | 5 |
+| 3 | Ensemble | `flatten_a0.0` | 0.080965 ± 0.0022 | +0.767 | 0.067016 | 5 |
+| 4 | Ensemble | `flatten_a0.3` | 0.081025 ± 0.0020 | +0.787 | 0.066748 | 5 |
+| 5 | Ensemble | `flatten_a0.4` | 0.081318 ± 0.0020 | +0.792 | 0.066736 | 5 |
+
 ## I16: Full-Pool Prior-KL GatingNet Ensemble (16 models, CarryForward 제외)  ·  `experiments/executions/class_I/I16/S1/2026-07-01_114220_full_pool_gating/metrics/predictions.csv`
 
 | # | Family | Variant | RMSE | R² | MAE | seeds |
@@ -14,6 +24,14 @@
 | 3 | Ensemble | `prior_D_supersharp` | 0.082185 ± 0.0021 | +0.751 | 0.068093 | 5 |
 | 4 | Ensemble | `prior_B_medium` | 0.082436 ± 0.0023 | +0.810 | 0.067377 | 5 |
 | 5 | Ensemble | `prior_C_flat` | 0.085870 ± 0.0020 | +0.808 | 0.069763 | 5 |
+
+## I22: Sequence GatingNet (causal GRU) on I16 Full-Pool  ·  `experiments/executions/class_I/I22/S1/2026-07-02_103907_seq_gating_full_pool/metrics/predictions.csv`
+
+| # | Family | Variant | RMSE | R² | MAE | seeds |
+|---|---|---|---|---|---|---|
+| 1 🏆 | Ensemble | `SeqGate_kl1.0` | 0.081766 ± 0.0022 | +0.766 | 0.067671 | 5 |
+| 2 | Ensemble | `SeqGate_kl0.5` | 0.081800 ± 0.0022 | +0.766 | 0.067691 | 5 |
+| 3 | Ensemble | `SeqGate_kl0.3` | 0.081841 ± 0.0022 | +0.766 | 0.067717 | 5 |
 
 ## I11: HPO-best + GatingNet KL Ensemble (I8 base 교체)  ·  `experiments/executions/class_I/I11/S1/2026-06-30_161214_hpo_kl_ensemble/metrics/predictions.csv`
 
@@ -138,6 +156,52 @@
 | 77 | PLSR | `Baseline` | 0.134729 ± 0.0000 | +0.497 | 0.114003 | 5 |
 | 78 | Ridge | `Baseline` | 0.138453 ± 0.0000 | +0.479 | 0.116613 | 5 |
 
+## B1: Comparison: Feature-based Model  ·  `experiments/executions/class_B/B1/S10/2026-07-06_115904_final_all_models/metrics/predictions.csv`
+
+| # | Family | Variant | RMSE | R² | MAE | seeds |
+|---|---|---|---|---|---|---|
+| 1 🏆 | FeatLSTM | `Baseline` | 0.094252 ± 0.0018 | +0.493 | 0.079453 | 5 |
+| 2 | CarryForward | `Baseline` | 0.096361 ± 0.0000 | +0.741 | 0.083703 | 1 |
+| 3 | FeatGRU | `Baseline` | 0.100995 ± 0.0014 | +0.458 | 0.084687 | 5 |
+| 4 | ReprTCN | `Baseline` | 0.105975 ± 0.0084 | +0.299 | 0.088796 | 5 |
+| 5 | WDCNN | `Baseline` | 0.108799 ± 0.0060 | +0.689 | 0.088684 | 5 |
+| 6 | FeatTCN | `Baseline` | 0.112825 ± 0.0020 | +0.542 | 0.092626 | 5 |
+| 7 | XGBoost | `Baseline` | 0.115710 ± 0.0000 | +0.637 | 0.088764 | 1 |
+| 8 | BNN | `Baseline` | 0.115958 ± 0.0032 | +0.655 | 0.096539 | 5 |
+| 9 | SVR | `Baseline` | 0.117829 ± 0.0000 | +0.618 | 0.098473 | 1 |
+| 10 | GPR | `Baseline` | 0.120439 ± 0.0000 | +0.596 | 0.095381 | 1 |
+| 11 | RandomForest | `Baseline` | 0.122061 ± 0.0006 | +0.620 | 0.099320 | 5 |
+| 12 | ReprGRU | `Baseline` | 0.122137 ± 0.0142 | -0.287 | 0.101304 | 5 |
+| 13 | ElasticNet | `Baseline` | 0.123367 ± 0.0000 | +0.588 | 0.102160 | 1 |
+| 14 | Lasso | `Baseline` | 0.126718 ± 0.0000 | +0.564 | 0.104504 | 1 |
+| 15 | ReprLSTM | `Baseline` | 0.126920 ± 0.0100 | -0.267 | 0.106952 | 5 |
+| 16 | FeatureMLP | `Baseline` | 0.127014 ± 0.0076 | +0.515 | 0.105450 | 5 |
+| 17 | PLSR | `Baseline` | 0.134185 ± 0.0000 | +0.500 | 0.113503 | 1 |
+| 18 | Ridge | `Baseline` | 0.138250 ± 0.0000 | +0.479 | 0.116443 | 1 |
+| 19 | Unknown | `SignalCNN` | 0.181807 ± 0.0036 | +0.170 | 0.139669 | 5 |
+| 20 | Unknown | `han2025_symbolicRegression_initA` | 0.230787 ± 0.0219 | -0.467 | 0.185236 | 5 |
+| 21 | Unknown | `han2025_symbolicRegression_initB` | 0.232292 ± 0.0258 | -0.544 | 0.185892 | 5 |
+| 22 | Unknown | `han2025_symbolicRegression_initC` | 0.236965 ± 0.0333 | -0.606 | 0.191949 | 5 |
+| 23 | Unknown | `SignalLSTM` | 0.240321 ± 0.0160 | -0.730 | 0.193241 | 5 |
+| 24 | Unknown | `SignalGRU` | 0.253634 ± 0.0122 | -1.306 | 0.201989 | 5 |
+
+## B4: Shuffled-Sequence Ablation — Run-sequence model이 순서를 쓰는가  ·  `experiments/executions/class_B/B4/S2/2026-07-03_101420_shuffled_ablation_repr/metrics/predictions.csv`
+
+| # | Family | Variant | RMSE | R² | MAE | seeds |
+|---|---|---|---|---|---|---|
+| 1 🏆 | FeatLSTM | `ordered` | 0.094252 ± 0.0018 | +0.493 | 0.079453 | 5 |
+| 2 | FeatGRU | `ordered` | 0.100995 ± 0.0014 | +0.458 | 0.084687 | 5 |
+| 3 | ReprTCN | `ordered` | 0.105975 ± 0.0084 | +0.299 | 0.088796 | 5 |
+| 4 | FeatTCN | `ordered` | 0.112825 ± 0.0020 | +0.542 | 0.092626 | 5 |
+| 5 | ReprGRU | `ordered` | 0.120578 ± 0.0132 | -0.257 | 0.099973 | 5 |
+| 6 | ReprLSTM | `ordered` | 0.126583 ± 0.0104 | -0.290 | 0.106355 | 5 |
+| 7 | FeatTCN | `shuffled` | 0.127582 ± 0.0063 | +0.514 | 0.104731 | 5 |
+| 8 | FeatLSTM | `shuffled` | 0.131994 ± 0.0147 | +0.504 | 0.108484 | 5 |
+| 9 | FeatGRU | `shuffled` | 0.140106 ± 0.0138 | +0.443 | 0.114037 | 5 |
+| 10 | ReprTCN | `shuffled` | 0.151164 ± 0.0070 | +0.379 | 0.120337 | 5 |
+| 11 | ReprGRU | `shuffled` | 0.161237 ± 0.0134 | -0.053 | 0.125574 | 5 |
+| 12 | ReprLSTM | `shuffled` | 0.172953 ± 0.0204 | -0.065 | 0.136785 | 5 |
+
 ## I1: Ablation: Feature component  ·  `experiments/executions/class_I/I1/S1/2026-06-23_142935_feature_component_ablation/metrics/predictions.csv`
 
 | # | Family | Variant | RMSE | R² | MAE | seeds |
@@ -148,19 +212,6 @@
 | 4 | FeatGRU | `Delta` | 0.109367 ± 0.0012 | +0.587 | 0.090279 | 5 |
 | 5 | FeatGRU | `Raw+Meta` | 0.121192 ± 0.0024 | -0.245 | 0.101684 | 5 |
 | 6 | FeatGRU | `Raw` | 0.143955 ± 0.0032 | -0.653 | 0.117916 | 5 |
-
-## B1: Comparison: Feature-based Model  ·  `experiments/executions/class_B/B1/S1/2026-06-23_114012_comparison_feature_based/metrics/predictions.csv`
-
-| # | Family | Variant | RMSE | R² | MAE | seeds |
-|---|---|---|---|---|---|---|
-| 1 🏆 | FeatLSTM | `Baseline` | 0.095934 ± 0.0014 | +0.496 | 0.080759 | 5 |
-| 2 | CarryForward | `Baseline` | 0.096361 ± 0.0000 | +0.741 | 0.083703 | 1 |
-| 3 | FeatGRU | `Baseline` | 0.103496 ± 0.0021 | +0.469 | 0.087392 | 5 |
-| 4 | XGBoost | `Baseline` | 0.114232 ± 0.0000 | +0.640 | 0.087469 | 1 |
-| 5 | SVR | `Baseline` | 0.117887 ± 0.0000 | +0.617 | 0.098532 | 1 |
-| 6 | RandomForest | `Baseline` | 0.122419 ± 0.0006 | +0.618 | 0.099361 | 5 |
-| 7 | FeatureMLP | `Baseline` | 0.126352 ± 0.0069 | +0.523 | 0.104980 | 5 |
-| 8 | Ridge | `Baseline` | 0.138453 ± 0.0000 | +0.479 | 0.116613 | 1 |
 
 ## B2: Ablation: Segment  ·  `experiments/executions/class_B/B2/S1/2026-06-23_173526_segment_ablation/metrics/predictions.csv`
 
@@ -192,19 +243,12 @@
 | 11 | XGBoost | `robust` | 0.124406 ± 0.0000 | +0.599 | 0.098982 | 1 |
 | 12 | FeatGRU | `rel_robust` | 0.133664 ± 0.0019 | +0.166 | 0.115434 | 5 |
 
-## I3: Learned Representation: TCN-GRU  ·  `experiments/executions/class_I/I3/S2/2026-06-24_100441_repr_gru_forecast_pretrain/metrics/predictions.csv`
+## I3: Learned Representation: CNN Encoder x Cell x Pretrain Grid  ·  `experiments/executions/class_I/I3/S2/2026-06-24_100441_repr_gru_forecast_pretrain/metrics/predictions.csv`
 
 | # | Family | Variant | RMSE | R² | MAE | seeds |
 |---|---|---|---|---|---|---|
 | 1 🏆 | ReprGRU | `pretrained` | 0.099082 ± 0.0076 | +0.621 | 0.079028 | 5 |
 | 2 | ReprGRU | `scratch` | 0.123975 ± 0.0095 | -0.458 | 0.103028 | 5 |
-
-## B4: Shuffled-Sequence Ablation — Run-sequence model이 순서를 쓰는가  ·  `experiments/executions/class_B/B4/S1/2026-06-23_121057_shuffled_ablation/metrics/predictions.csv`
-
-| # | Family | Variant | RMSE | R² | MAE | seeds |
-|---|---|---|---|---|---|---|
-| 1 🏆 | FeatGRU | `GRU_ordered` | 0.103496 ± 0.0021 | +0.469 | 0.087392 | 5 |
-| 2 | FeatGRU | `GRU_shuffled` | 0.130415 ± 0.0105 | +0.547 | 0.107114 | 5 |
 
 ## E1: Sequence Length Sensitivity — 이전 N run 이력 의존성  ·  `experiments/executions/class_E/E1/S1/2026-06-23_122740_sequence_length_sensitivity/metrics/predictions.csv`
 
@@ -216,3 +260,9 @@
 | 4 | FeatGRU | `N=3` | 0.187086 ± 0.0101 | -6.949 | 0.178656 | 5 |
 | 5 | FeatGRU | `N=2` | 0.192569 ± 0.0111 | -14.664 | 0.187463 | 5 |
 | 6 | FeatGRU | `N=1` | 0.277772 ± 0.0167 | +nan | 0.277772 | 5 |
+
+## I21: Material-Conditioned Training  ·  `experiments/executions/class_I/I21/S1/2026-07-02_090155_material_conditioned_locv/metrics/predictions.csv`
+
+| # | Family | Variant | RMSE | R² | MAE | seeds |
+|---|---|---|---|---|---|---|
+| 1 🏆 | FeatLSTM | `FeatLSTM` | 0.117770 ± 0.0010 | +0.462 | 0.101302 | 5 |

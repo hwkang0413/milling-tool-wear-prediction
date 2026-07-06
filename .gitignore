@@ -97,6 +97,7 @@ Thumbs.db
 
 # Local symlinks / backups
 obsidian
+eda
 *.bak
 
 # Large numeric/data files

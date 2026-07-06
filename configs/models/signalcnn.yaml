@@ -1,0 +1,26 @@
+# SignalCNN — run-independent raw-signal CNN: Conv1d(7->5->3)+BN+MaxPool -> GAP -> FC(64,1).
+# 전체 run 길이(9000 timestep, downsample 없음) 그대로 사용. ReprGRU/WDCNN과 달리 cross-run
+# 시퀀스 층이 없는 순수 run-independent 대조군 — "raw 신호를 encoding하되 run 간 순서는
+# 쓰지 않으면 얼마나 예측하는가"를 보여주는 baseline.
+# 출처: scripts/run_B1_S4_signal_models.py(원 구현, 구 프로토콜) ->
+#       scripts/run_B1_S11_signal_models_final.py(EXTRAPOLATED_RUNS 포함 재실행)
+name: SignalCNN
+model_type: DL
+family: run-independent-signal-cnn
+input_representation: "raw 4-sensor signal, full length (no downsample)"
+architecture:
+  channels: [32, 64, 128]
+  kernel_sizes: [7, 5, 3]
+  pooling: "MaxPool1d(2) after first two conv blocks, AdaptiveAvgPool1d(1) at the end"
+  head_hidden: 64
+downsample: 1
+training:
+  optimizer: Adam
+  lr: 0.001
+  batch_size: 32
+  epochs: 150
+  lr_schedule: CosineAnnealingLR
+seeds: [0, 1, 2, 3, 4]
+note: >
+  2026-06-25 B1_S4에서 구 프로토콜(EXTRAPOLATED_RUNS 이전)로 실행된 RMSE=0.184502는
+  참고용이며 공식 수치 아님 — B1_S11이 공식.

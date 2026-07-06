@@ -1,0 +1,40 @@
+# cai2020_hybridLSTM — Cai et al. (2020), "A hybrid information model based on long
+# short-term memory network for tool condition monitoring". Stacked LSTM over
+# downsampled raw multi-sensor run signal (last hidden state) concatenated with
+# process info [case_id, DOC, feed, material, prev-run VB] -> FC(32,8) regression head.
+#
+# 2026-07-06: B1 공식 프로토콜(A3=4센서 AC+vT+vS+aS, EXTRAPOLATED_RUNS 포함, MSE, LOCV-15,
+# 5-seed)로 재정비. 원래 B3 구현(scripts/run_B3_S1_comprehensive_baseline.py의
+# HybridLSTMModel/run_hybrid_lstm)은 3센서(AC+vT+vS)·EXTRAPOLATED_RUNS 이전 프로토콜이었음
+# — 이 값들은 그대로 유지하되 센서셋만 SENSORS_4(4센서)로 갱신.
+# 출처: scripts/run_B1_S9_cai2020_hybridlstm.py
+name: cai2020_hybridLSTM
+model_type: DL
+family: run-independent-hybrid-lstm
+source_paper: "Cai et al. (2020), docs/papers/2020_A hybrid information model...pdf"
+input_representation: "raw 4-sensor signal (downsampled, per-run, common length) + process info (A5/A3 성격은 ReprGRU류와 동일하게 raw 신호 학습 representation)"
+architecture:
+  hidden_size: 256
+  num_layers: 3
+  lstm_dropout: 0.2
+  head_hidden: [32, 8]
+  head_dropout: 0.2
+downsample: 2               # 논문: 1/2 downsampling of raw run signal
+process_features: [case_id, DOC, feed, material]   # 2026-07-06: prev_run_VB 제외(사용자 지시,
+                                                     # observed-VB-only 정책과 상충하는 라벨
+                                                     # 재유입 방지 — 원 논문 use_prev_vb=True
+                                                     # 변형은 미채택)
+training:
+  optimizer: Adam
+  lr: 0.001
+  batch_size: full-batch    # 2026-07-06: 원 논문 mini-batch=16 대신 full-batch 채택 —
+                            # 병목은 raw-signal LSTM의 timestep 길이(수천 step 순차 unroll)라
+                            # 배치를 쪼개도 pass당 비용이 그대로라, 모델 정의(구조/손실) 불변인 채
+                            # epoch당 forward/backward 횟수만 줄여 실행시간을 확보(B1_S7의 다른
+                            # 모든 모델과 동일한 full-batch 관례에 맞춤).
+  epochs: 200
+  lr_schedule: CosineAnnealingLR
+seeds: [0, 1, 2, 3, 4]
+note: >
+  2026-06-18 B3에서 구 프로토콜(3센서, EXTRAPOLATED_RUNS/MSE 정책 이전)로 1회 실행된 값
+  (RMSE=0.062582, use_prev_vb=True)은 참고용이며 B1 공식 수치가 아님 — B1_S9가 공식.

@@ -153,7 +153,7 @@ experiments:
     dataset: NASA
     status: active
     leaderboard:
-      predictions: experiments/executions/class_B/B1/S1/2026-06-23_114012_comparison_feature_based/metrics/predictions.csv
+      predictions: experiments/executions/class_B/B1/S10/2026-07-06_115904_final_all_models/metrics/predictions.csv
       schema: long
       model: best
     scripts:
@@ -165,7 +165,10 @@ experiments:
       - scripts/run_B1_S6_extrapolated_case7_run8.py
       - scripts/run_B1_S7_all16_official_baseline.py
       - scripts/run_B1_S8_physics_symbolic_regression.py
-    best: "FeatLSTM 0.095934 ±0.0014 (S1, 4센서·MSE 정책준수, 15-case LOCV). FeatGRU 0.103496"
+      - scripts/run_B1_S9_cai2020_hybridlstm.py   # 보류(2026-07-06), 공식 수치 아님
+      - scripts/run_B1_S10_final_consolidation.py
+      - scripts/run_B1_S11_signal_models_final.py
+    best: "[B1_F 최종, 2026-07-06] FeatLSTM 0.094252±0.001795 (24개 모델 통합 표 1위, S7/EXTRAPOLATED_RUNS 공식 baseline). CarryForward 0.096361(2위)·FeatGRU 0.100995(3위). S1 구값(0.095934, EXTRAPOLATED_RUNS 이전)은 참고용."
     note: >
       2026-06-23 정책준수 재실행(mask=45/AC+vT+vS+aS, MSE, 19-dim). S1=15-case 전체,
       S2=Case1 제외 14-case. S2에서 FeatLSTM 0.080916/FeatGRU 0.086954로 sequence가
@@ -255,6 +258,39 @@ experiments:
       case별 split(짧은 외삽 구간, 같은 case 초반 패턴으로 학습)에서는 안 드러났을 문제가
       cross-case LOCV(완전히 다른 case로 일반화)에서 노출된 것으로 해석. exec:
       experiments/executions/class_B/B1/S8/2026-07-03_105913_physics_symbolic_regression
+      S9(2026-07-06, 착수 후 보류) — cai2020_hybridLSTM(Cai et al. 2020)을 B1 공식
+      프로토콜(4센서, EXTRAPOLATED_RUNS)로 재실행 시도. 원래 B3 실행(2026-06-18,
+      RMSE=0.062582)은 3센서·구정책·prev-run VB 입력 사용이라 비교불가. 코드 재정비 중
+      사용자 지적으로 prev-run VB를 process feature에서 제거(observed-VB-only 정책과
+      상충하는 라벨 재유입) — 구조는 수정 완료. 다만 raw 신호(9000→downsample 2→4500
+      timestep) 위에 hidden=256·3-layer LSTM을 직접 얹는 원 논문 구조가 예상보다 훨씬
+      무거워(smoke: 1seed·3epoch에 4~7분) 전체 실행(5seed·200epoch) 추정 수십 시간 —
+      **사용자 지시로 보류**(2026-07-06). 재개 시 다운샘플링을 더 강하게 하거나
+      hidden/layer를 줄이는 조정이 선행되어야 함. exec(구조검증용 smoke만):
+      experiments/executions/class_B/B1/S9/2026-07-06_105907_cai2020_hybridlstm_smoke
+      (공식 수치 아님, 보류).
+      S11(2026-07-06) — 대신 raw 신호를 temporal encoding하되 **run-independent**로
+      VB를 예측하는 SignalCNN/SignalGRU/SignalLSTM을 B1에 추가(사용자 지시). SignalCNN/
+      SignalGRU는 이미 B1_S4(2026-06-25)에 구현돼 있었으나 EXTRAPOLATED_RUNS 이전 구
+      프로토콜로 실행됨(SignalCNN 0.184502, SignalGRU 0.258053) — 공식 재실행 완료.
+      SignalLSTM은 SignalGRU와 동일 구조에서 cell만 LSTM으로 교체한 신규 추가. 셋 다
+      raw-signal encoder(Conv1d 3단 / GRU 64×2 / LSTM 64×2)로 직접 그 run의 VB를
+      예측 — ReprGRU/ReprLSTM/WDCNN(동일 raw 신호를 encoding하되 run-sequence 층을
+      더 얹는 구조)과 달리 cross-run 시퀀스 모델링이 없는 순수 run-independent 대조군.
+      **결과(5-seed, 공식)**: SignalCNN 0.181807±0.003630 / SignalLSTM 0.240321±0.015972
+      / SignalGRU 0.253634±0.012175 — 셋 다 CarryForward(0.096361)에 크게 열위, B1
+      전체 24개 모델 중 최하위권(SignalGRU가 사실상 최하위). SignalLSTM>SignalGRU로
+      cell 우열은 ReprGRU/ReprLSTM(0.122<0.127)과 같은 방향. **핵심 시사점**: ReprGRU
+      (0.122)/ReprLSTM(0.127)와 비교하면, **동일 raw 신호 encoder에 cross-run 시퀀스
+      층(run-axis GRU/LSTM)을 얹는 것만으로 RMSE가 절반 수준으로 개선**(SignalGRU
+      0.254→ReprGRU 0.122) — run-sequence 모델링 자체의 기여가 encoder 품질과
+      독립적으로 매우 크다는 방증(핵심 가설의 또 다른 강한 근거).
+      exec: experiments/executions/class_B/B1/S11/2026-07-06_112815_signal_models_final
+      S10(2026-07-06, Notion 라벨 "B1_F") — B1_S7(16+CarryForward) + B1_S8(SymRegRecursive
+      3-variant) + B4_S2(ReprTCN ordered) + B1_S11(SignalCNN/GRU/LSTM)을 하나의 최종
+      표로 통합(24개 모델·CarryForward 포함). 신규 학습 없음, 이미 계산된 예측을 병합·
+      재렌더링만. cai2020_hybridLSTM(S9)은 사용자 지시로 보류·제외, mo2023_SDNN도
+      사용자 지시로 제외. exec: experiments/executions/class_B/B1/S10/2026-07-06_115904_final_all_models
     legacy_results:
       - result: "FeatLSTM 0.092217 / FeatGRU 0.095122"
         bucket: superseded
@@ -309,9 +345,8 @@ experiments:
     thread: run-sequence
     dataset: NASA
     status: active
-    family_override: FeatGRU
     leaderboard:
-      predictions: experiments/executions/class_B/B4/S1/2026-06-23_121057_shuffled_ablation/metrics/predictions.csv
+      predictions: experiments/executions/class_B/B4/S2/2026-07-03_101420_shuffled_ablation_repr/metrics/predictions.csv
       schema: long
       model: best
     aliases: [H19]
@@ -460,7 +495,19 @@ experiments:
   - id: learned-repr-tcn-gru
     notion_id: I3
     notion_url: https://app.notion.com/p/3893fe1c1eaf81c3b0b2dac2af76d002
-    title: "Learned Representation: TCN-GRU"
+    title: "Learned Representation: CNN Encoder x Cell x Pretrain Grid"
+    title_change_note: >
+      2026-07-06: 구 제목("TCN-GRU")이 TCN 인코더·GRU cell 조합만 지칭해 실제 범위(TCN/WDCNN
+      인코더 x GRU/LSTM cell x Scratch/Forecast-pretrain/VB-pretrain 3가지 학습방식 그리드)를
+      과소대표 — 재방문 시 범위를 바로 파악하도록 개정. id(고정 슬러그)는 불변.
+    followup_plan: >
+      2026-07-06 — '보완 필요 사항'(24칸 중 6칸만 실행) 기반 4단계 계획, **문서화만·실행 대기**
+      (사용자 지시). Tier1(최우선): WDCNN+GRU+Forecast-pretrain — 페이지 자체 추정 ~0.088
+      (FeatLSTM 0.0959 돌파, SOTA 0.0783 근접), ~1시간. Tier2: WDCNN+LSTM 행 3칸(Scratch/
+      Forecast/VB-pretrain), ~1.5시간. Tier3: TCN 잔여 VB-pretrain 2칸(GRU/LSTM), 기대값
+      낮음, ~1시간. Tier4(선택): Plain CNN·ResNet-CNN 인코더 신규 구현 + 각 2cell×3pretrain,
+      ~5~6시간. 합계 핵심(T1~3) ~3.5시간, 선택(T4) 추가 ~5~6시간. Notion 페이지 하단에 동일
+      내용 기록.
     thread: run-sequence
     dataset: NASA
     status: active
