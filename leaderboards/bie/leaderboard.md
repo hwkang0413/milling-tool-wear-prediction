@@ -17,8 +17,8 @@
 | 8 | B | B5: ID-SWE — Inverse-Disagreement Sequence-Weighted Ensemble | **Ensemble** | `kl_1.0` | 0.088358 ± 0.0000 | +0.663 | 0.072295 | 1 |
 | 9 | I | I5: Feature Noise Augmentation — All B1 Statistical Models | FeatLSTM | `NoiseAug_a15` | 0.088379 ± 0.0007 | +0.634 | 0.074409 | 5 |
 | 10 | B | B1: Comparison: Feature-based Model | FeatLSTM | `Baseline` | 0.093037 ± 0.0015 | +0.530 | 0.078090 | 5 |
-| 11 | I | I1: Ablation: Feature component | FeatLSTM | `Delta+Meta` | 0.093037 ± 0.0015 | +0.530 | 0.078090 | 5 |
-| 12 | B | B4: Shuffled-Sequence Ablation — Run-sequence model이 순서를 쓰는가 | FeatLSTM | `ordered` | 0.094252 ± 0.0018 | +0.493 | 0.079453 | 5 |
+| 11 | B | B4: Shuffled-Sequence Ablation — Run-sequence model이 순서를 쓰는가 | FeatLSTM | `ordered` | 0.093037 ± 0.0015 | +0.530 | 0.078090 | 5 |
+| 12 | I | I1: Ablation: Feature component | FeatLSTM | `Delta+Meta` | 0.093037 ± 0.0015 | +0.530 | 0.078090 | 5 |
 | 13 | B | B2: Ablation: Segment | FeatLSTM | `Full` | 0.095934 ± 0.0014 | +0.496 | 0.080759 | 5 |
 | 14 | I | I2: Delta Representation Ablation | FeatLSTM | `baseline` | 0.095934 ± 0.0014 | +0.496 | 0.080759 | 5 |
 | 15 | E | E4: Learned Representation: CNN Encoder x Cell x Pretrain Grid | ReprGRU | `pretrained` | 0.099082 ± 0.0076 | +0.621 | 0.079028 | 5 |
