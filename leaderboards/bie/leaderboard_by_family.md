@@ -39,4 +39,4 @@
 
 | Exp | Variant | RMSE | R² | MAE | seeds |
 |---|---|---|---|---|---|
-| I3: Learned Representation: CNN Encoder x Cell x Pretrain Grid | `pretrained` | 0.099082 ± 0.0076 | +0.621 | 0.079028 | 5 |
+| E4: Learned Representation: CNN Encoder x Cell x Pretrain Grid | `pretrained` | 0.099082 ± 0.0076 | +0.621 | 0.079028 | 5 |

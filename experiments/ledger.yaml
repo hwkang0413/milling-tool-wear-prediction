@@ -657,9 +657,18 @@ experiments:
       exec: experiments/executions/I2/S1/2026-06-23_171620_*
 
   - id: learned-repr-tcn-gru
-    notion_id: I3
+    notion_id: E4
     notion_url: https://app.notion.com/p/3893fe1c1eaf81c3b0b2dac2af76d002
     title: "Learned Representation: CNN Encoder x Cell x Pretrain Grid"
+    aliases: [I3]
+    class_change_note: >
+      2026-07-08(사용자 결정): I-class(I3)에서 E-class(E4)로 재분류. 근거 — pretext 기반
+      표현학습(self-supervised representation learning: forecast-pretrain/feat-distill/
+      run-progression/run-rank 등)은 "기존 접근의 성능을 개선하는 시도"(I-class 정의)가
+      아니라 hand-crafted feature vs 학습된 표현이라는 **완전히 별개의 연구 축**을 탐구하는
+      것이므로 Extension(E-class)이 맞다. id(고정 슬러그)는 불변, notion_id만 I3→E4,
+      구 번호는 aliases로 보존. 스크립트 파일명(run_I3_S*.py)은 재현성 보존을 위해
+      변경하지 않는다(B5/B6 renumber 선례와 동일 원칙).
     title_change_note: >
       2026-07-06: 구 제목("TCN-GRU")이 TCN 인코더·GRU cell 조합만 지칭해 실제 범위(TCN/WDCNN
       인코더 x GRU/LSTM cell x Scratch/Forecast-pretrain/VB-pretrain 3가지 학습방식 그리드)를
@@ -706,10 +715,12 @@ experiments:
       예상과 달리 feat-distill이 최약 pretext.
       exec: I3/S{1..5}/2026-06-24_*.
     note: >
-      I class(신규, 2026-06-24) — run 표현을 hand-crafted Delta+Meta 대신 TCN이 raw
+      **[2026-07-08 재분류] I-class(I3)→E-class(E4)** — pretext 표현학습은 성능 개선
+      시도가 아니라 별개 연구 축이라 판단(class_change_note 참조). 아래는 원 실행 당시
+      기록(신규, 2026-06-24) — run 표현을 hand-crafted Delta+Meta 대신 TCN이 raw
       신호에서 학습(ReprGRU). FeatGRU(B1 DeltaMetaRNN)와 GRU/head·sequencing 동일,
       입력 표현만 교체해 "학습 vs 수작업 표현"을 단일변수 격리. A1·A2·A8·MSE 고정,
-      I class 권한으로 A5(표현차원) 변동. 입력=Full run 신호(=B1 segment=Full, A7),
+      (당시) I class 권한으로 A5(표현차원) 변동. 입력=Full run 신호(=B1 segment=Full, A7),
       4센서 AC+vT+vS+aS(A3). 지표 RMSE+R²+MAE(2026-06-24부터 공통, scripts/_artifacts.py
       locv_metrics_from_predictions).
       S1: from-scratch. ReprGRU(latent⊕meta)·ReprGRU_pure·ReprLSTM.

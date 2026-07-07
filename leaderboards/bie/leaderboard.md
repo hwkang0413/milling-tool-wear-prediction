@@ -21,7 +21,7 @@
 | 12 | B | B4: Shuffled-Sequence Ablation — Run-sequence model이 순서를 쓰는가 | FeatLSTM | `ordered` | 0.094252 ± 0.0018 | +0.493 | 0.079453 | 5 |
 | 13 | B | B2: Ablation: Segment | FeatLSTM | `Full` | 0.095934 ± 0.0014 | +0.496 | 0.080759 | 5 |
 | 14 | I | I2: Delta Representation Ablation | FeatLSTM | `baseline` | 0.095934 ± 0.0014 | +0.496 | 0.080759 | 5 |
-| 15 | I | I3: Learned Representation: CNN Encoder x Cell x Pretrain Grid | ReprGRU | `pretrained` | 0.099082 ± 0.0076 | +0.621 | 0.079028 | 5 |
+| 15 | E | E4: Learned Representation: CNN Encoder x Cell x Pretrain Grid | ReprGRU | `pretrained` | 0.099082 ± 0.0076 | +0.621 | 0.079028 | 5 |
 | 16 | E | E1: Sequence Length Sensitivity — 이전 N run 이력 의존성 | FeatGRU | `N=all` | 0.103496 ± 0.0021 | +0.469 | 0.087392 | 5 |
 | 17 | I | I21: Material-Conditioned Training | FeatLSTM | `FeatLSTM` | 0.117770 ± 0.0010 | +0.462 | 0.101302 | 5 |
 
