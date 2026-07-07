@@ -18,7 +18,7 @@ VB(공구 flank wear) 예측을 위해 지금까지 시도한 접근과 그 결�
 |---|---|---|---|
 | NASA Ames (B1, 16모델 공식비교, 3-stat) | ≤ 0.080 mm | **FeatLSTM 0.093037**(B1_S12, 2026-07-06) | pre-A5-change: FeatLSTM 0.094252(B1_S7, 4-stat/19-dim) |
 | NASA Ames (전체 프로젝트, I-class 앙상블) | ≤ 0.080 mm | I16_S1+I20 PGA **0.080786** | — |
-| NASA Ames (비공식 진단, 2026-07-07) | ≤ 0.080 mm | 🟡 I16_S3 정적 가중앙상블 **0.079096**(τ=0.01) — 명목상 돌파 | **selection bias 미검증, 공식 아님**(아래 캐비엇 박스) |
+| NASA Ames (비공식 진단, 2026-07-07, 트랙 종결) | ≤ 0.080 mm | 🟡 I16_S3 정적 가중앙상블 **0.079096**(τ=0.01) — 명목상 돌파 | **추가 검증 없이 종결, 공식 아님**(아래 캐비엇 박스) |
 | PHM2010 (VB_max) | ≤ 10 µm | (후속연구) | FeatLSTM 20.23 µm (delta feature) |
 
 > ✅ **A5 갱신 및 B1 공식 best 확정(2026-07-06)**: B-class 공식 A5를 Delta+Meta
@@ -33,7 +33,7 @@ VB(공구 flank wear) 예측을 위해 지금까지 시도한 접근과 그 결�
 > case가 항상 train에 존재 — cross-condition이 아니라 **cross-specimen 일반화** 테스트임.
 > 상세: memory `project_locv_sibling_condition_caveat`.
 
-> 🟡 **Absmax-only 발견 + 0.080mm 명목상 돌파(2026-07-07, 전부 비공식 — nested-CV 검증 전)**:
+> 🟡 **Absmax-only 발견 + 0.080mm 명목상 돌파(2026-07-07) — 트랙 종결, 추가 검증 없음**:
 > mean/rms/std/absmax 중 **absmax 하나만** 남긴 Delta+Meta(7-dim, 4센서)가 FeatLSTM/
 > FeatGRU/FeatTCN 전부에서 공식 3-stat baseline을 앞섰다(I1_S7/S8: 0.086069/0.087448/
 > 0.101161, XGBoost만 악화 — sequence 아키텍처 특이적 이득으로 추정). 여기에 I4식 noise
@@ -47,12 +47,14 @@ VB(공구 flank wear) 예측을 위해 지금까지 시도한 접근과 그 결�
 > 15-case 세트로 "탐색"과 "보고"를 동시에 수행한 것** — I17(198회 SFS 자동탐색)이
 > selection leakage로 전면 폐기된 것과 동일한 구조의 위험이다(`feedback_locv_selection_
 > bias_search_vs_manual`). 후보 수가 적어(축마다 3~5개) I17만큼 심각하진 않지만 0은
-> 아니다. **사용자와 합의: nested-CV(outer 15-fold 평가·inner 14-fold에서만 선택)로
-> 재검증하기 전까지 이 라인의 어떤 수치도 B-class 공식 baseline이나 프로젝트 공식
-> best로 인정하지 않는다** — 전부 I-class 진단으로만 취급. AC 센서 단독으로 줄이면
-> (I1_S9) 대부분의 모델이 오히려 악화(FeatTCN만 예외) — "AC가 지배적"이라는 EDA
-> 관찰만으로 센서를 줄이면 안 된다는 반증도 같이 나왔다. 상세: `experiments/ledger.yaml`
-> id=feature-component-ablation §S7~S10, id=full-pool-gating §S3.
+> 아니다. **2026-07-07 사용자 결정: nested-CV 재검증은 비용(outer 15-fold × inner 14-fold
+> 재탐색) 대비 얻을 개선분이 작아 진행하지 않는다** — 이 라인은 B-class 공식 baseline이나
+> 프로젝트 공식 best로 승격되지 않은 채 **여기서 종결**한다. 공식 A5는 그대로
+> 3-stat_nomean(rms/std/absmax, 15-dim)이며, 대신 이 선택 자체의 신호처리적 타당성을
+> §13.1a에서 설명한다. absmax-only 관찰은 본문 결과가 아니라 Future Work 각주로만 남긴다.
+> AC 센서 단독으로 줄이면(I1_S9) 대부분의 모델이 오히려 악화(FeatTCN만 예외) — "AC가
+> 지배적"이라는 EDA 관찰만으로 센서를 줄이면 안 된다는 반증도 같이 나왔다. 상세:
+> `experiments/ledger.yaml` id=feature-component-ablation §S7~S10, id=full-pool-gating §S3.
 
 ---
 
@@ -224,6 +226,38 @@ VB(공구 flank wear) 예측을 위해 지금까지 시도한 접근과 그 결�
 | A6 | Meta feature | `{DOC, feed, material}` |
 | A7 | 입력 길이 | Full |
 | A8 | 지표·시드 | RMSE primary, 확률모델 5-seed / 결정론 1-seed, mean±std |
+
+### 13.1a A5(feature 통계량) 선택 근거 — 물리적/통계적 해석 (2026-07-07 확정)
+
+3-stat(rms/std/absmax)을 최종 채택하고, I1_S7~S10의 absmax-only/noise-aug 라인은
+**추가 검증 없이 여기서 종결**한다 — nested LOCV(outer 15-fold × inner 14-fold) 재검증은
+얻을 수 있는 개선분(단일모델 기준 0.086→0.082 수준)에 비해 계산·시간 비용이 과대하다고
+판단(사용자 결정, 2026-07-07). 대신 논문에는 **3-stat 선택 자체가 왜 타당한지 신호처리적
+의미로 설명**해 임의적 선택이 아님을 보인다.
+
+각 통계량이 담는 정보:
+- **mean(평균)** — 신호의 DC 성분/중심 경향. RMS와 거의 완전한 선형관계(r=0.996~0.998,
+  I17_S1 실증)를 가져 사실상 중복 정보 — `rms = sqrt(mean(x²))`이고 신호의 변동폭이 평균
+  대비 작을수록 rms≈|mean|에 근접하기 때문. **제거해도 정보 손실이 거의 없다**(I1_S3/S4:
+  ΔRMSE 대부분 모델에서 무손실 또는 개선).
+- **rms(제곱평균제곱근)** — 신호 전체의 에너지/파워를 요약하는 표준 지표. 평균과 분산을
+  모두 포함하는 2차 모멘트라 mean보다 완전한 "신호 크기" 척도.
+- **std(표준편차)** — 신호가 평균 주변에서 얼마나 변동하는지, 즉 진폭의 변동성/모듈레이션
+  강도만을 분리해 담는다(mean-independent).
+- **absmax(최대 절댓값)** — 그 run의 9000-timestep 신호 전체에서 **단 한 번 발생한 가장
+  큰 순간 진폭** 하나. 분포 전체가 아니라 극값(peak)만 포착 — chatter, 치입 순간의 충격,
+  chip 파단 등 순간적 이벤트에 민감하다는 점에서 rms/std와 성격이 근본적으로 다르다.
+
+**결론**: rms(에너지)·std(변동성)·absmax(순간 피크)는 서로 다른 확률분포적 성질을 잡아내는
+비-중복 성분이므로 셋 다 유지하는 것이 타당하고, mean은 rms와 중복이라 제거하는 것이
+정보 손실이 아니라 잉여 제거다 — 이것이 3-stat_nomean(15-dim) 채택의 원칙적 근거다.
+
+I1_S7/S8에서 absmax **하나만** 남겨도 sequence 모델(FeatLSTM/FeatGRU/FeatTCN) 성능이
+오히려 개선된 관찰은 흥미롭지만, "왜 peak 하나가 rms+std+absmax 조합보다 나은가"에 대한
+신호처리적 설명은 아직 없다(가설: 순간 피크가 공구-공작물 접촉의 순간적 손상/치입 이벤트를
+가장 직접적으로 반영하고, rms/std가 오히려 노이즈를 더해 sequence 모델의 학습을 방해할
+가능성 — 미검증). 이 관찰은 **논문 본문 결과가 아니라 Future Work/Limitations 각주**로만
+남기고, 공식 A5는 3-stat(rms/std/absmax)으로 확정한다.
 
 ### 13.2 자유 변수 (B) — 모델별 허용
 아키텍처·하이퍼파라미터, 학습 설정(epoch/lr/optimizer), 입력 형태(sequence vs per-run, 단 같은 feature set 파생), 시드 수(모델 특성상).

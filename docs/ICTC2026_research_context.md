@@ -141,18 +141,21 @@ Segment-aware 입력 선택과 Run-sequence Modeling을 독립적인 두 기여 
 > 전체 프로젝트 best는 I-class 앙상블(I16+I20)이 여전히 별도로 앞섬(0.080786) — B1은 "통제된
 > 모델 비교" 트랙, I-class는 "탐색/앙상블" 트랙으로 성격이 다름.
 
-> 🟡 **Absmax-only 발견 + 0.080mm 명목상 돌파, 전부 비공식(2026-07-07)**: I1_S7~S10에서
+> 🟡 **Absmax-only 발견 + 0.080mm 명목상 돌파(2026-07-07) — 트랙 종결**: I1_S7~S10에서
 > Delta+Meta의 mean/rms/std/absmax 중 **absmax 하나만** 남기면(7-dim) FeatLSTM(0.086069)/
 > FeatGRU(0.087448)/FeatTCN(0.101161) 전부 공식 3-stat baseline을 앞섰고(XGBoost만 악화),
 > 여기에 noise augmentation(α=0.10)까지 더하면 **FeatLSTM 0.081749 / FeatGRU 0.082079**
 > (NASA gap<0.002mm, 단일모델 전체 최저치)까지 개선됐다. 이 base를 I16 pool에 넣고
 > GatingNet 재학습·KL 없이 정적 prior 가중치만 적용하면(I16_S3, τ=0.01) **0.079096**로
-> 0.080mm를 명목상 돌파한다. **그러나 absmax 선택·센서 개수 선택(AC-only는 대부분 모델에서
-> 오히려 악화, I1_S9)·α 선택·τ 선택 전부 같은 LOCV-15로 탐색+보고**한 것이라, I17(SFS 자동
-> 탐색)이 폐기된 것과 동일한 구조의 selection bias 위험이 있다. **nested-CV 검증 전까지
-> 이 라인의 어떤 수치도 공식으로 인정하지 않기로 사용자와 합의**했다. 상세:
-> `experiments/ledger.yaml` id=feature-component-ablation §S7~S10, id=full-pool-gating §S3,
-> id=ensemble-composition-ablation.
+> 0.080mm를 명목상 돌파한다. absmax 선택·센서 개수 선택(AC-only는 대부분 모델에서 오히려
+> 악화, I1_S9)·α 선택·τ 선택 전부 같은 LOCV-15로 탐색+보고한 것이라 I17(SFS 자동탐색 폐기)과
+> 동일한 구조의 selection bias 위험이 있다. **2026-07-07 사용자 결정: nested-CV 재검증은
+> 비용 대비 실익이 작아 진행하지 않고 이 트랙을 여기서 종결한다** — 공식 A5는 3-stat_nomean
+> (rms/std/absmax)으로 유지하고, 대신 이 선택의 신호처리적 타당성(mean은 rms와 중복이라
+> 제거, rms=에너지·std=변동성·absmax=순간 피크로 서로 비-중복)을 논문에 서술한다(상세:
+> `docs/ICTC2026_methods_and_results.md` §13.1a). absmax-only 수치는 Future Work 각주로만
+> 인용. 상세: `experiments/ledger.yaml` id=feature-component-ablation §S7~S10,
+> id=full-pool-gating §S3, id=ensemble-composition-ablation.
 
 > 단, E5_S1(Delta feature)에서 PHM2010 sequence 모델이 RF를 역전 (FeatLSTM delta 20.23 / FeatGRU raw+delta 20.39µm) — 본 repo 실험 라인 참조.
 

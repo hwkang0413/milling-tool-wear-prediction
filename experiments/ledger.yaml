@@ -613,10 +613,16 @@ experiments:
       **[중요 caveat, S7~S10 전체 적용]** absmax 선택(S7)·센서 개수 선택(S9)·α 선택(S10)
       전부 **같은 LOCV-15 15-case 세트로 "탐색"과 "보고"를 동시에 수행** — I17(198회 SFS
       자동탐색)이 selection leakage로 폐기된 것과 동일한 구조의 위험(다만 매 축마다 사람이
-      설계한 3~5개 후보 비교라 I17보다 다중비교 인플레이션은 작음, 0은 아님). **사용자와
-      합의(2026-07-07): 이 라인의 어떤 수치도 nested-CV(outer 15-fold 평가, inner
-      14-fold에서만 stat/센서/α 선택) 검증 전까지 B-class 공식 baseline으로 승격하지
-      않는다** — 전부 I-class 진단으로만 취급.
+      설계한 3~5개 후보 비교라 I17보다 다중비교 인플레이션은 작음, 0은 아님).
+
+      **[트랙 종결, 2026-07-07 사용자 결정]** nested-CV(outer 15-fold 평가, inner 14-fold
+      에서만 stat/센서/α 선택) 재검증은 얻을 개선분(단일모델 기준 0.086→0.082 수준) 대비
+      비용이 과대하다고 판단해 **더 이상 진행하지 않는다**. B-class 공식 A5는 그대로
+      3-stat_nomean(rms/std/absmax, 15-dim)으로 최종 확정하고, S7~S10 수치는 I-class
+      진단으로만 남긴다. 대신 논문에는 3-stat 선택 자체의 신호처리적 타당성(rms=에너지,
+      std=변동성, absmax=순간 피크 — 서로 비-중복인 3개 성분, mean은 rms와 중복이라 제거)을
+      §13.1a(`docs/ICTC2026_methods_and_results.md`)에 서술해 임의적 선택이 아님을 보인다.
+      absmax-only 관찰(S7/S8)은 본문 결과가 아니라 Future Work 각주로만 인용.
       exec: experiments/executions/class_I/I1/S7/2026-07-07_090648_single_stat_ablation,
       class_I/I1/S8/2026-07-07_091952_absmax_only_featgru_feattcn,
       class_I/I1/S9/2026-07-07_093037_ac_only_absmax_vs_moving,
@@ -1211,9 +1217,10 @@ experiments:
       **caveat(feature-component-ablation §S7~S10과 동일, 여기서는 한 겹 더 쌓임)**:
       이 숫자는 absmax 선택 + α=0.10 선택 + 이번 τ 선택까지 **3개 축 전부를 같은
       LOCV-15로 탐색+보고**한 결과다 — "NASA 목표 돌파"라는 상징적 문턱을 넘었다는 점이
-      오히려 검증 없이 발표하기엔 더 조심스러운 이유가 된다. **사용자와 합의(2026-07-07):
-      nested-CV로 이 3개 선택을 outer-fold 밖에서 재현했을 때도 비슷한 성능이 나오는지
-      확인하기 전까지는 "돌파"로 인정하지 않는다.**
+      오히려 검증 없이 발표하기엔 더 조심스러운 이유가 된다.
+      **[트랙 종결, 2026-07-07 사용자 결정]** nested-CV 재검증은 비용 대비 실익이 작다고
+      판단해 진행하지 않는다 — 이 0.079096은 "돌파"로 인정하지 않고 I-class 비공식 진단으로
+      남긴다. 전체 프로젝트 공식 best는 그대로 I16_S1+I20(0.080786)이다.
       exec: experiments/executions/class_I/I16/S3/2026-07-07_101020_static_weighted_improved_base
 
   - id: ensemble-composition-ablation
