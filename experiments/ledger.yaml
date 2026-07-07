@@ -1073,12 +1073,12 @@ experiments:
   - id: monoreg-run-order
     notion_id: I14
     notion_url: https://app.notion.com/p/3903fe1c1eaf815b9473e350499b17c7
-    title: "Run-order Monotonicity-Consistency Regularization (PLPR 변형, FeatLSTM/FeatGRU)"
+    title: "Run-order Monotonicity-Consistency Regularization (PLPR 변형, FeatLSTM/FeatGRU/FeatTCN)"
     thread: run-sequence
     dataset: NASA
     status: active
     leaderboard:
-      predictions: experiments/executions/class_I/I14/S3/2026-07-01_105107_monoreg_featgru_case1_included/metrics/predictions.csv
+      predictions: experiments/executions/class_I/I14/S4/2026-07-07_122127_monoreg_3models_3stat/metrics/predictions.csv
       schema: long
       model: best
     scripts:
@@ -1086,7 +1086,9 @@ experiments:
       - scripts/run_I14_S1_monoreg_featlstm.py
       - scripts/run_I14_S2_monoreg_featgru.py
       - scripts/run_I14_S3_monoreg_featgru_case1_included.py
-    best: "[정정 2026-07-01] 공식 수치=S3(Case1 예외 없음, honest) FeatGRU RMSE=0.085404±0.002429 (Δ_I8=−0.002682) — 성공기준(Δ<-0.003) 미달, I11 앙상블(0.083059) 갱신 실패. S2(0.082686, Case1 mono 제외)는 look-ahead bias로 공식 순위/best 주장에서 제외(아래 정정 사유 참고)."
+      - scripts/_i14_monoreg_runner_3stat.py
+      - scripts/run_I14_S4_monoreg_3models_3stat.py
+    best: "[정정 2026-07-01] 구 4-stat/C7R8 미반영 공식 수치=S3(honest) FeatGRU RMSE=0.085404. [현 공식 A5=3-stat+C7R8, S4, 2026-07-07] 3개 모델 전부 재실행(FeatTCN도 신규 포함, 사용자 지시로 제외 방침 번복) — FeatLSTM=0.086352±0.001982(신규, MonoReg-only 단독 첫 실행), FeatGRU=0.088233±0.001794(pre-A5 anchor 0.085404 대비 소폭 악화), FeatTCN=0.099789±0.004130(신규, MonoReg 첫 적용). I16 pool 재구성(S5)에서 IMMD+MonoReg(I15_S5)와 비교해 모델별 최종 채택 여부 결정."
     note: >
       I class(2026-07-01) — Kim et al.(2026, docs/papers/2026_Robust tool wear
       prediction...)의 PLPR(Pseudo-Label-based Pairwise Regularization)을 우리 LOCV
@@ -1129,17 +1131,28 @@ experiments:
       leakage**다. 따라서 S2(0.082686, "I11 앙상블 갱신")는 look-ahead bias가 낀 수치이며
       공식 리더보드/best 주장에서 제외한다. **S3(0.085404, Case1도 동일 취급)가 공식 수치**이며
       이는 I11(0.083059)을 갱신하지 못한다 — I11이 계속 전체 공식 best.
+
+      **S4(2026-07-07, 3-stat 보완실험, 사용자 지시로 FeatTCN도 포함 — S1/S2 당시 "FeatTCN
+      제외" 방침을 명시적으로 번복)**: 현 공식 A5(3-stat_nomean)+EXTRAPOLATED_RUNS(C7R8)
+      데이터 파이프라인으로 3개 Run-sequential 모델(FeatLSTM/FeatGRU/FeatTCN) 전부 재실행.
+      각 모델의 I8 HPO-best 아키텍처/하이퍼파라미터는 그대로 유지, feature 파이프라인만
+      3-stat+C7R8로 교체. honest(Case1 예외 없음) 유지. 결과: FeatLSTM=0.086352±0.001982
+      (MonoReg-only 단독으로는 첫 실행 — 기존엔 IMMD+MonoReg 조합인 I15만 있었음), FeatGRU=
+      0.088233±0.001794(pre-A5 anchor 0.085404 대비 +3.3% 악화 — noise_alpha/구조는 동일하니
+      3-stat 자체의 영향으로 추정, 원인 불명 상세 분석은 미실시), FeatTCN=0.099789±0.004130
+      (MonoReg을 TCN에 적용한 첫 사례 — I8_S4 plain FeatTCN 0.102023 대비 -2.2% 개선).
+      exec: experiments/executions/class_I/I14/S4/2026-07-07_122127_monoreg_3models_3stat
       exec: experiments/executions/class_I/I14/S{1,2,3}/2026-07-01_*
 
   - id: immd-monoreg-combined
     notion_id: I15
     notion_url: https://app.notion.com/p/3903fe1c1eaf812db548fdd08be00933
-    title: "IMMD + MonoReg 결합 (3-way DWA, FeatLSTM/FeatGRU)"
+    title: "IMMD + MonoReg 결합 (3-way DWA, FeatLSTM/FeatGRU/FeatTCN)"
     thread: run-sequence
     dataset: NASA
     status: active
     leaderboard:
-      predictions: experiments/executions/class_I/I15/S3/2026-07-01_105942_immd_monoreg_featlstm_honest/metrics/predictions.csv
+      predictions: experiments/executions/class_I/I15/S5/2026-07-07_122810_immd_monoreg_3models_3stat/metrics/predictions.csv
       schema: long
       model: best
     scripts:
@@ -1148,7 +1161,9 @@ experiments:
       - scripts/run_I15_S2_immd_monoreg_featgru.py
       - scripts/run_I15_S3_immd_monoreg_featlstm_honest.py
       - scripts/run_I15_S4_immd_monoreg_featgru_honest.py
-    best: "[정정 2026-07-01] 공식 수치=S3/S4(Case1 예외 없음, honest). FeatLSTM RMSE=0.084666±0.002274(Δ_I8=−0.003275, 성공기준 근소 충족), FeatGRU RMSE=0.085799±0.002013(Δ_I8=−0.002288, 미달). 둘 다 I11 앙상블(0.083059) 갱신 실패. S1/S2(0.084000/0.083259, Case1 mono 제외)는 look-ahead bias로 공식 순위/best 주장에서 제외."
+      - scripts/_i15_immd_monoreg_runner_3stat.py
+      - scripts/run_I15_S5_immd_monoreg_3models_3stat.py
+    best: "[정정 2026-07-01] 구 4-stat/C7R8 미반영 공식 수치=S3/S4(honest). FeatLSTM=0.084666, FeatGRU=0.085799. [현 공식 A5=3-stat+C7R8, S5, 2026-07-07] 3개 모델 전부(FeatTCN도 신규 포함, I14와 동일하게 제외 방침 번복) 재실행 — FeatLSTM=0.084566±0.001059(pre-A5 대비 근소 개선), FeatGRU=0.086302±0.002990(근소 악화), FeatTCN=0.091663±0.004211(신규, I8_S4 plain 0.102023 대비 -10.2% 큰 개선). 3개 모델 전부 I14_S4(MonoReg-only)보다 우세 — I16 pool 재구성(S5)에서 3개 모델 전부 이 IMMD+MonoReg 버전으로 채택."
     note: >
       I class(2026-07-01) — I13(IMMD, feature-space cross-case alignment, NEGATIVE)과
       I14(run-order MonoReg, output-space, POSITIVE)를 동시 적용. I13 실패 원인(고정
@@ -1191,6 +1206,16 @@ experiments:
       유지 — I14/I15 어느 쪽도 honest 기준으로는 앙상블을 갱신하지 못했다.
       exec: experiments/executions/class_I/I15/S{1,2,3,4}/2026-07-01_*
 
+      **S5(2026-07-07, 3-stat 보완실험, 사용자 지시로 FeatTCN도 포함 — S1/S2 당시 "FeatTCN
+      제외" 방침을 I14와 동일하게 번복)**: 현 공식 A5(3-stat_nomean)+EXTRAPOLATED_RUNS(C7R8)
+      데이터 파이프라인으로 3개 모델 전부 재실행, I8 HPO-best 아키텍처/하이퍼파라미터는
+      그대로 유지. honest(Case1 예외 없음) 유지. 결과: FeatLSTM=0.084566±0.001059(pre-A5
+      anchor 0.084666 대비 거의 동일, 근소 개선), FeatGRU=0.086302±0.002990(pre-A5 anchor
+      0.085799 대비 근소 악화), FeatTCN=0.091663±0.004211(IMMD+MonoReg을 TCN에 최초 적용 —
+      I8_S4 plain 0.102023 대비 **-10.2%로 세 모델 중 가장 큰 상대적 개선폭**). 3개 모델
+      전부 I14_S4(MonoReg-only)보다 우세해 I16 pool 재구성에서 전부 이 버전 채택.
+      exec: experiments/executions/class_I/I15/S5/2026-07-07_122810_immd_monoreg_3models_3stat
+
   - id: full-pool-gating
     notion_id: I16
     notion_url: https://app.notion.com/p/3903fe1c1eaf81d88828f28a32be4d84
@@ -1200,7 +1225,7 @@ experiments:
     status: active
     kind: ensemble
     leaderboard:
-      predictions: experiments/executions/class_I/I16/S1/2026-07-01_114220_full_pool_gating/metrics/predictions.csv
+      predictions: experiments/executions/class_I/I16/S5/2026-07-07_123852_full_pool_gating_3stat_v2/metrics/predictions.csv
       schema: long
       model: best
     scripts:
@@ -1210,7 +1235,30 @@ experiments:
       - scripts/run_I16_S3_static_weighted_improved_base.py
       - scripts/_i16_pool_cache_3stat.py
       - scripts/run_I16_S4_full_pool_gating_3stat.py
-    best: "[공식, 여전히 유효] prior_E_sharper(τ=0.007) RMSE=0.080965±0.002223 (Δ_I11=−0.002094) — I11(0.083059) 갱신, 전체 프로젝트 공식 best(2026-07-01). 성공기준(Δ<-0.003)은 미세 τ탐색(S2)으로도 돌파 못함. Case1 제외(14-case) RMSE=0.074196. [비공식, S3, 2026-07-07] GatingNet 학습 없이 정적 prior만 적용 → τ=0.01에서 0.079096(명목상 0.080mm 돌파) — selection bias 미검증, 트랙 종결(추가 검증 안 함). [3-stat 보완, S4, 2026-07-07] FeatLSTM/FeatGRU를 B1_S12(plain 3-stat)로, ML모델을 I5_S2(3-stat)로 교체 → RMSE=0.093046로 크게 악화 — **원인은 3-stat이 아니라 I14/I15(MonoReg/IMMD 강화)가 이번 pass에 빠져 pool의 최강 모델 2개가 약화됐기 때문**. I16의 '진짜' 3-stat 공식 baseline을 확정하려면 I14/I15도 재실행 필요 — 그때까지 I16 공식 best는 S1(0.080965, pre-A5-change) 유지."
+      - scripts/_i16_pool_cache_3stat_v2.py
+      - scripts/run_I16_S5_full_pool_gating_3stat_v2.py
+    best: >
+      [역사적 수치, 이제는 소급 비교 불가한 구 protocol] prior_E_sharper(τ=0.007)
+      RMSE=0.080965±0.002223 (Δ_I11=−0.002094) — I11(0.083059) 갱신, 2026-07-01 당시
+      전체 프로젝트 공식 best. 단 그 pool의 FeatLSTM/FeatGRU/ML모델들은 지금은 폐기된
+      4-stat·부분적 C7R8 protocol로 계산된 것 — 2026-07-06/07-07 A5(3-stat)+C7R8 영구
+      확정 이후로는 직접 재현/비교가 불가능하다.
+      [비공식, S3, 2026-07-07] GatingNet 학습 없이 정적 prior만 적용 → τ=0.01에서
+      0.079096 — selection bias 미검증, 트랙 종결.
+      [3-stat 보완, S4, 2026-07-07] FeatLSTM/FeatGRU를 B1_S12(plain)로, ML모델을 I5_S2로
+      교체(I14/I15 미반영) → RMSE=0.093046로 크게 악화 — 원인은 3-stat이 아니라 MonoReg/
+      IMMD 강화가 빠진 것.
+      **[3-stat+C7R8 완전판, S5, 2026-07-07] I14_S4(MonoReg-only)/I15_S5(IMMD+MonoReg)를
+      FeatLSTM/FeatGRU/FeatTCN(3개 전부, FeatTCN 신규 포함) 재실행 후 pool에 반영(3개
+      모델 전부 IMMD+MonoReg 채택) → RMSE=0.083029±0.001625(τ=0.005, best) — S4의 악화를
+      대부분 회복(0.093046→0.083029)했으나, S1의 역사적 수치(0.080965)는 회복하지 못함
+      (Δ=+0.002064), I11(0.083059)과는 사실상 동률(Δ_I11=−0.000030).** 이것이 현재
+      영구 확정된 공식 protocol(3-stat+C7R8) 하에서 얻을 수 있는 I16의 정직한 수치다.
+      **정책 질문(사용자 확인 필요)**: protocol이 영구히 바뀐 지금, "전체 프로젝트
+      공식 best"를 (a) 폐기된 protocol의 역사적 기록(0.080965)으로 유지할지, 아니면
+      (b) 현재 protocol 기준 최선(S5=0.083029, 사실상 I11과 동률)으로 갱신할지 결정
+      필요 — B1 계열은 이미 (b) 방식으로 처리됨(B1_S12가 B1의 새 공식 리더보드
+      포인터가 됨)."
     note: >
       I class(2026-07-01, 사용자 요청) — CarryForward를 제외한 전 모델 계열(16개: FeatLSTM/
       FeatGRU/FeatTCN/ReprGRU/ReprLSTM/WDCNN/BNN/XGBoost/SVR/RandomForest/GPR/ElasticNet/
@@ -1294,6 +1342,27 @@ experiments:
       3-stat+C7R8로 재실행한 뒤 그 결과를 pool에 넣어야 한다 — 이번 S4는 그 전 단계의
       중간 결과로만 취급, I16의 공식 best는 여전히 S1(0.080965, pre-A5-change).
       exec: experiments/executions/class_I/I16/S4/2026-07-07_115502_full_pool_gating_3stat
+
+      **S5(2026-07-07, 3-stat+C7R8 완전판)** — S4의 원인 진단대로 I14_S4(MonoReg-only)와
+      I15_S5(IMMD+MonoReg)를 3개 Run-sequential 모델(FeatLSTM/FeatGRU/**FeatTCN 신규
+      포함**) 전부에 대해 재실행(사용자 지시)한 뒤, 모델별로 {I14_S4, I15_S5, plain}
+      중 최저 RMSE를 pool에 반영 — 3개 모델 전부 I15_S5(IMMD+MonoReg)가 승리
+      (FeatLSTM=0.084566, FeatGRU=0.086302, FeatTCN=0.091663; FeatTCN은 I8_S4 plain
+      0.102023 대비 -10.2%로 가장 큰 개선). 10개 ML/DL-Tab 모델(I5_S2)과 ReprGRU/
+      ReprLSTM/WDCNN(I3, 미변경)은 S4와 동일. GatingNet 구조·prior 공식·τ 5-arm 전부
+      S1/S4와 동일.
+      **결과**: τ=0.005(supersharp) 최선 RMSE=**0.083029±0.001625**(Δ_I11=−0.000030) —
+      S4의 악화(0.093046)를 대부분 회복했으나 S1의 역사적 수치(0.080965)에는 못 미침
+      (Δ=+0.002064), I11(0.083059)과는 사실상 동률. 흥미롭게도 최적 τ가 S1의 0.007에서
+      0.005로 더 뾰족해짐 — FeatLSTM+FeatGRU+FeatTCN 3종 합산 가중치가 96%에 달함(구
+      pool 대비 FeatTCN이 훨씬 강해져 sequential 3종에 더 쏠리는 방향).
+      **해석**: 개별 모델 성능은 S1과 거의 동등하거나 오히려 나은데(FeatLSTM 근소 개선,
+      FeatTCN 큰 개선) 앙상블 총합은 여전히 S1에 못 미친다 — 이는 3-stat 전환으로 개별
+      모델들의 오차 패턴이 더 상관되어(mean 제거로 정보원이 겹침) gate가 활용할 수 있는
+      상호보완성이 줄었을 가능성을 시사(가설 단계, 추가 분석 없음).
+      **이것이 현재 영구 확정된 A5(3-stat)+C7R8 protocol 하의 I16 정직한 공식 수치다.**
+      리더보드 포인터는 S5로 갱신(S1은 폐기된 protocol의 역사적 기록으로 보존).
+      exec: experiments/executions/class_I/I16/S5/2026-07-07_123852_full_pool_gating_3stat_v2
 
   - id: ensemble-composition-ablation
     notion_id: null   # 미등록 — Notion 페이지 생성은 사용자 승인 필요, 등록 전까지 ledger-only
