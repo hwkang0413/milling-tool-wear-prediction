@@ -5,7 +5,7 @@
 **run을 독립적으로 처리하는 run-independent 모델(RF/Ridge/SVR/XGBoost)** 대비
 낮은 LOCV(Leave-One-Case-Out) RMSE를 달성하는지를 두 데이터셋에서 검증하는 것이다.
 
-- **NASA Ames Milling**: VB \[mm\], 15개 case(case 6 제외), Delta+Meta feature
+- **NASA Ames Milling**: VB \[mm\], 15개 case(case 6 제외), Delta+Meta 3-stat feature
 - **PHM2010**: VB_max = max(VB_flute_1, VB_flute_2, VB_flute_3) \[µm\], case 1/4/6, raw 통계 feature
 
 ---

@@ -1,9 +1,9 @@
-# FeatureMLP — run-independent feed-forward MLP over Delta+Meta 19-dim.
+# FeatureMLP — run-independent feed-forward MLP over Delta+Meta 15-dim.
 # 출처: scripts/run_B1_S7_all16_official_baseline.py (MLP_HIDDEN/MLP_EPOCHS/MLP_LR, class FeatMLP).
 name: FeatureMLP
 model_type: DL
 family: run-independent-mlp
-input_representation: "Delta+Meta 19-dim (단일 run)"
+input_representation: "Delta+Meta 15-dim (3-stat_nomean, 단일 run)"
 architecture:
   hidden: [128, 64]
   dropout: 0.2
@@ -13,4 +13,4 @@ training:
   epochs: 200
   lr_schedule: CosineAnnealingLR
 seeds: [0, 1, 2, 3, 4]
-official_baseline_rmse: 0.127014   # B1_S7, ±0.007569
+official_baseline_rmse: 0.122725   # B1_S12(2026-07-06), 3-stat/15-dim 공식 baseline (±0.007206)

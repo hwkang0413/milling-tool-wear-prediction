@@ -11,4 +11,4 @@ hyperparameters:
   n_restarts_optimizer: 2
 scaling: StandardScaler (train-fold fit only)
 seeds: [0]
-official_baseline_rmse: 0.120439
+official_baseline_rmse: 0.122916   # B1_S12(2026-07-06), 3-stat/15-dim 공식 baseline (1-seed)

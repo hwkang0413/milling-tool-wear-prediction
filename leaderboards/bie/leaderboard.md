@@ -16,12 +16,12 @@
 | 7 | I | I14: Run-order Monotonicity-Consistency Regularization (PLPR 변형, FeatLSTM/FeatGRU) | FeatGRU | `Baseline` | 0.085404 ± 0.0024 | +0.730 | 0.069925 | 5 |
 | 8 | B | B5: ID-SWE — Inverse-Disagreement Sequence-Weighted Ensemble | **Ensemble** | `kl_1.0` | 0.088358 ± 0.0000 | +0.663 | 0.072295 | 1 |
 | 9 | I | I5: Feature Noise Augmentation — All B1 Statistical Models | FeatLSTM | `NoiseAug_a15` | 0.088379 ± 0.0007 | +0.634 | 0.074409 | 5 |
-| 10 | I | I1: Ablation: Feature component | FeatGRU | `Delta+Meta` | 0.095122 ± 0.0016 | +0.634 | 0.080454 | 5 |
-| 11 | B | B1: Comparison: Feature-based Model | FeatLSTM | `Baseline` | 0.095934 ± 0.0014 | +0.496 | 0.080759 | 5 |
-| 12 | B | B2: Ablation: Segment | FeatLSTM | `Full` | 0.095934 ± 0.0014 | +0.496 | 0.080759 | 5 |
-| 13 | I | I2: Delta Representation Ablation | FeatLSTM | `baseline` | 0.095934 ± 0.0014 | +0.496 | 0.080759 | 5 |
-| 14 | I | I3: Learned Representation: TCN-GRU | ReprGRU | `pretrained` | 0.099082 ± 0.0076 | +0.621 | 0.079028 | 5 |
-| 15 | B | B4: Shuffled-Sequence Ablation — Run-sequence model이 순서를 쓰는가 | FeatGRU | `GRU_ordered` | 0.103496 ± 0.0021 | +0.469 | 0.087392 | 5 |
+| 10 | B | B1: Comparison: Feature-based Model | FeatLSTM | `Baseline` | 0.093037 ± 0.0015 | +0.530 | 0.078090 | 5 |
+| 11 | I | I1: Ablation: Feature component | FeatLSTM | `Delta+Meta` | 0.093037 ± 0.0015 | +0.530 | 0.078090 | 5 |
+| 12 | B | B4: Shuffled-Sequence Ablation — Run-sequence model이 순서를 쓰는가 | FeatLSTM | `ordered` | 0.094252 ± 0.0018 | +0.493 | 0.079453 | 5 |
+| 13 | B | B2: Ablation: Segment | FeatLSTM | `Full` | 0.095934 ± 0.0014 | +0.496 | 0.080759 | 5 |
+| 14 | I | I2: Delta Representation Ablation | FeatLSTM | `baseline` | 0.095934 ± 0.0014 | +0.496 | 0.080759 | 5 |
+| 15 | I | I3: Learned Representation: CNN Encoder x Cell x Pretrain Grid | ReprGRU | `pretrained` | 0.099082 ± 0.0076 | +0.621 | 0.079028 | 5 |
 | 16 | E | E1: Sequence Length Sensitivity — 이전 N run 이력 의존성 | FeatGRU | `N=all` | 0.103496 ± 0.0021 | +0.469 | 0.087392 | 5 |
 | 17 | I | I21: Material-Conditioned Training | FeatLSTM | `FeatLSTM` | 0.117770 ± 0.0010 | +0.462 | 0.101302 | 5 |
 

@@ -5,4 +5,4 @@ model_type: Not-model
 family: naive-baseline
 formula: "VBhat(t) = VB(t-1)"
 seeds: [0]   # 결정론적, 학습 없음
-official_baseline_rmse: 0.096361
+official_baseline_rmse: 0.096361   # feature_dim 비의존 naive 기준선

@@ -126,14 +126,17 @@ Segment-aware 입력 선택과 Run-sequence Modeling을 독립적인 두 기여 
 ### Performance Objective (현재 best)
 | 데이터셋 | 목표 (LOCV RMSE) | 달성 | Best |
 |---|---|---|---|
-| NASA Ames (B1 공식 baseline, 16모델) | ≤ 0.080 mm | No | **FeatLSTM 0.094252**(B1_S7, 2026-07-03) |
+| NASA Ames (B1 16모델 공식비교, 3-stat) | ≤ 0.080 mm | No | **FeatLSTM 0.093037**(B1_S12, 2026-07-06) |
 | NASA Ames (전체 프로젝트, I-class 앙상블 포함) | ≤ 0.080 mm | 근접 | **I16_S1+I20 PGA, 0.080786** — gap 0.000786mm |
 | PHM2010 | ≤ 10 µm | No | (후속연구) FeatLSTM 22.04 (raw feature) |
 
-> ✅ **B1 공식 baseline 확정(2026-07-03)**: EXTRAPOLATED_RUNS 정책을 반영한 B1_S7에서 16개 모델
-> (Delta+Meta 13종 + raw-signal 학습 representation 3종) 통합 비교 완료 — **FeatLSTM 0.094252**
-> 이 B1 수준 공식 best, FeatGRU가 2위(0.100995)로 Run-level Sequential Approach가 1·2위 독점.
-> 상세: `experiments/ledger.yaml` feat-model-comparison(B1) §S7, memory `project_dataset_gap_audit`.
+> ✅ **A5 갱신 및 B1 공식 best 확정(2026-07-06)**: EXTRAPOLATED_RUNS 정책은 유지하되,
+> hand-crafted feature는 mean을 제거한 Delta+Meta 15-dim(3stat_nomean: rms/std/absmax
+> + meta)으로 전환했다. 같은 날 B1_S12(16모델 통합 재실행)에서 **FeatLSTM 0.093037**
+> (best-of-16), FeatGRU 0.096631(2위)로 신규 공식 baseline이 확정됨. B1_S7의
+> FeatLSTM 0.094252/FeatGRU 0.100995(4-stat/19-dim)는 pre-A5-change 참고값으로 보존한다.
+> 단 24-모델 최종 통합표(SymRegRecursive·ReprTCN·SignalCNN 등 포함)는 아직 3-stat으로
+> 재실행되지 않았다.
 > 전체 프로젝트 best는 I-class 앙상블(I16+I20)이 여전히 별도로 앞섬(0.080786) — B1은 "통제된
 > 모델 비교" 트랙, I-class는 "탐색/앙상블" 트랙으로 성격이 다름.
 
@@ -152,12 +155,14 @@ Segment-aware 입력 선택과 Run-sequence Modeling을 독립적인 두 기여 
 
 > **B6_S1 결론 (네거티브/중립)**: disagreement 기반 적응 게이팅(E2/E3)이 단순 평균(E0) 대비 개선 없음. 원인 = 이 구성의 sequence base(GRU 0.116/LSTM 0.118)가 ML(XGB/SVR 0.109)보다 약한데 게이트 가중 `w∈[0.40,0.75]`이 sequence를 항상 우대해 약한 그룹을 과신. 단, E3(median-other)는 late-phase·Case 1/12/13에서 소폭 우위로 "후반 과상승 억제" 방향성은 일부 확인. 5종 평균 앙상블 자체는 모든 단일 base 및 B5_S2(0.1032)를 능가하고 정책준수 단일 best(0.0976)도 근소 앞서나, 비정책 3센서 튜닝 best(FeatLSTM 0.0922)에는 못 미침(base 센서 구성 상이로 직접비교 주의). 스크립트: `scripts/run_B6_S1_inverse_disagreement_sequence_weighted_ensemble.py`.
 
-### 비교 대상에서 배제된 접근 (2026-06-22 결정)
+### 비교 대상에서 배제/보류된 접근
 
-수치상 더 낮은 RMSE를 보였더라도 아래 두 가지는 메인 leaderboard/논문 비교에서 배제한다:
+수치상 더 낮은 RMSE를 보였거나 외부 구현이 있더라도 아래 접근은 메인 leaderboard/논문 비교에서
+배제하거나 실험 편입을 보류한다:
 
 - **Prefix 비율 고정값 (H12~H16, 예: GRU prefix=80% → 0.081977)**: sweep 결과 인접 비율(70%→0.098, 90%→0.093)과 단절된 단일 지점이며, 고정 상수가 다른 공정조건·신호 길이에 일반화된다는 보장이 없어 실제 배포 환경에 부적합. Segment-aware(entry/steady/exit 식별) 대안도 현재 구현(I3/I4)에서는 동등 비교가 끝나지 않은 상태.
-- **Cai2020 hybrid LSTM (RMSE 0.0626, 1-seed)**: 이전 run의 **실측(ground-truth) VB**를 test 시에도 입력 feature로 사용하는 구조 — 실제 배포 시점에는 알 수 없는 값을 안다고 가정하는 비현실적 설정이므로 배제. 이 모델 제외 + 고정 센서 정책(AC+vT+vS+aS) 적용 후 NASA 공식 best는 FeatLSTM 0.097576(B7)이다(구 0.092217은 3센서 비정책). (원 기록처였던 Notion 구-[B3] 페이지는 2026-06-22 번호 재배치 중 삭제됨 — §3 "데이터 보존 경고" 참고)
+- **Cai2020 hybrid LSTM (RMSE 0.0626, 1-seed)**: 이전 run의 **실측(ground-truth) VB**를 test 시에도 입력 feature로 사용하는 구조 — 실제 배포 시점에는 알 수 없는 값을 안다고 가정하는 비현실적 설정이므로 배제. 이 모델 제외 + 고정 센서 정책(AC+vT+vS+aS) 적용 후 당시 참고 best는 FeatLSTM 0.097576(B7)이었다(구 0.092217은 3센서 비정책, B7도 ε-RMSE라 현재 공식 수치 아님). (원 기록처였던 Notion 구-[B3] 페이지는 2026-06-22 번호 재배치 중 삭제됨 — §3 "데이터 보존 경고" 참고)
+- **Li2026 LSTM notebook (`li2026_LSTM.ipynb`, 2026-07-06 검토)**: notebook은 MI/ExtraTrees로 만든 tabular feature를 `timesteps=1` LSTM에 넣는 구조이며, 고정 holdout split·전역 feature selection·missing VB reconstruction을 포함한다. 사용자 판단에 따라 저자의 구현 의도 자체가 논문과 불일치하는 것으로 보고, 현재 B1 실험군에는 추가하지 않는다. 검토 메모: `docs/li2026_lstm_transfer_note.md`.
 
 ---
 
@@ -193,6 +198,12 @@ Segment-aware 입력 선택과 Run-sequence Modeling을 독립적인 두 기여 
   - leakage-free 버전인 `raw_time`/`elapsed_time`은 GRU +54.8%/+60.0% 악화, XGB는 무변화 — 시간 정보는 실질 신호 없음.
   - **결론**: `{DOC, feed, material}` 3개 meta feature로 충분, time 계열 추가 불필요.
 - **표현학습 PoC 진행 중 ([I5], 보완 필요)**: VB-feature locality 비대칭(VB→feature corr 0.595, 약함) 보강을 위해 FiLM conditioning + Rank-N-Contrast(RNC) 구현·smoke test 통과. I3 best(FeatGRU 0.0839 @ Entry_Steady)의 0.080 돌파 목표 — **단, 이 0.0839 수치는 2026-06-23 폐기됨(아래 참고), 목표 기준 재확정 필요**. LOCV 실측은 아직 미수행. **FiLM 부분은 PoC를 넘어 정식 모델로 코드화됨** — `feature_film_gru`(메타 전용 FiLM, signal feature는 불변)가 `feature_gru_regressor.py`/`h2_regressors.py`에 등록되고 유닛테스트 통과(`run_H4_S5_feature_film_gru_segments.py`, `run_H4_S5_feature_gru_hpo.py --use_metadata_film`).
+- **Sun2025 knowledge-embedded KA-TCN (계획만, 2026-07-06)**: 최종 KA-TCN prediction 모듈은
+  run/pass wear trajectory를 TCN으로 모델링하므로 Run-level Sequential Approach 후보로 분류한다.
+  단 원 논문은 NASA에서 최종 wear prediction을 수행하지 않고 BI-CVAE missing-wear completion만
+  검증하므로, NASA 적용은 "논문 재현"이 아니라 "NASA LOCV 적응 구현"이다. 현재 구현 없음
+  (KAN/B-spline head, BI-CVAE, wear-state stacking, knowledge embedding 미구현). 계획 문서:
+  `docs/sun2025_knowledge_katcn_plan.md`.
 - **⚠️ Entry_Steady 결과 전부 폐기 (2026-06-23)**: [I3] Stage A/C에서 사용한 Steady 경계(`idx_start`)가 오염된 것으로 확인됨. Entry_Steady/Steady/Steady_v2 관련 모든 RMSE(0.083903, 0.086679, 0.118339, 0.144295, 0.119317, 0.141702 등)는 인용·재사용 금지. `datasets/nasa/cutting_segment_index.csv` 기준으로 [B1]/[I3]/[I4] 전체 재실행 필요. [B1]의 "재사용 가능한 기존 결과"에서 Feature-GRU/LSTM 항목은 제거되고 신규 실행 목록으로 이동함(Carry-forward만 segment 비의존이라 영향 없음).
 - **실시간성(향후)**: 전체 cut 신호 입력 → cut 완료 후 예측. 실제 공정은 다음 cut 전 교체 결정 필요 → cut 간격 내 추론 성능도 만족해야 함.
 - **Segment 정의 단일화 (2026-06-22 결정)**: segment 관련 인덱스 파일이 V1/V2 등으로 난립해 혼선이 있었음 → **`datasets/nasa/cutting_segment_index.csv` 단일 파일만 사용**, Steady/Steady_v2 구분 폐지. 컬럼 기반 정의: `Full=[0, signal_length)`, `Excl_Exit=[0, idx_exit_start)`, `Entry_Steady=[idx_noload_end, idx_exit_start)`, `Steady=[idx_start, idx_exit_start)` — `idx_exit_start`(peng2026_inspired exit 검출)만 사용, 옛 `idx_end`/V1 경계는 더 이상 segment 정의에 쓰지 않음.
@@ -285,6 +296,8 @@ NASA 라인(B/I/E·H 시리즈)은 `datasets/nasa/raw_signal.csv`(gitignored)가
 - **E5** PHM2010 Feature-GRU LOCV baseline / **E6** PHM2010 Delta-feature 비대칭 해소 (PHM2010, active).
 - **I3/I4** Entry_Steady (discarded — `idx_start` 오염, 인용·재사용 금지).
 - **prefix-fixed**(H12~H16) / **cai2020** (discarded — §3 "배제된 접근" 참조).
+- **li2026_LSTM notebook** (review-only — 저자 구현 의도와 논문 불일치로 실험 편입 보류, `docs/li2026_lstm_transfer_note.md` 참조).
+- **sun2025 knowledge-embedded KA-TCN** (planning-only — Run-level Sequential 후보이나 NASA 적용은 적응 구현, `docs/sun2025_knowledge_katcn_plan.md` 참조).
 
 ### 7.6 하이퍼파라미터 단일 출처 = `configs/` (2026-07-06)
 `experiments/ledger.yaml`이 실험 서사(무엇을 왜 했는가)의 단일 출처라면, **모델·기법의
@@ -293,6 +306,8 @@ NASA 라인(B/I/E·H 시리즈)은 `datasets/nasa/raw_signal.csv`(gitignored)가
 - `configs/models/<name>.yaml` — Notion Model DB에 등록된 모델별 아키텍처·학습 설정.
 - `configs/techniques/<name>.yaml` — IMMD/PLPR·MonoReg/PGA/CumulativeDescriptor 같은
   Not-model 기법의 수식·하이퍼파라미터.
-- 로더 `scripts/_configs.py`. 참조 구현은 `run_B1_S7_all16_official_baseline.py`(공식
-  16-모델 baseline)만 리팩터링해 값 일치·`--smoke` 실행을 검증했고, 과거 스크립트는 재현성
+- 로더 `scripts/_configs.py`. 참조 구현은 `run_B1_S7_all16_official_baseline.py`를 리팩터링해
+  값 일치·`--smoke` 실행을 검증했고, 같은 날 A5 갱신을 반영한
+  `run_B1_S12_all16_3stat_official_baseline.py`가 동일 방식으로 작성되어 B1의 현행 공식
+  baseline이자 참조 구현이 됐다(FeatLSTM 0.093037 best-of-16). 과거 스크립트는 재현성
   보존을 위해 소급 변경하지 않는다. 상세: `ICTC2026_methods_and_results.md` §13.6.

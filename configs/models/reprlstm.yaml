@@ -1,5 +1,5 @@
 # ReprLSTM — representation-axis LSTM. ReprGRU와 동일 encoder(TCNEncoder), cell만 LSTM.
-# 출처: scripts/run_B1_S7_all16_official_baseline.py (TCN_REPR_CFG + RNN_CFG, cell_type=LSTM).
+# 출처: scripts/run_B1_S12_all16_3stat_official_baseline.py (TCN_REPR_CFG + RNN_CFG, cell_type=LSTM).
 name: ReprLSTM
 model_type: DL
 family: run-sequence-rnn-repr
@@ -25,4 +25,4 @@ training:
   grad_clip: 1.0
   lr_schedule: CosineAnnealingLR
 seeds: [0, 1, 2, 3, 4]
-official_baseline_rmse: 0.126920   # B1_S7, ±0.009963
+official_baseline_rmse: 0.123333   # B1_S12(2026-07-06), A5 무관(raw signal), ±0.013410

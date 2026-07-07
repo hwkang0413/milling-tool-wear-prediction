@@ -9,4 +9,4 @@ hyperparameters:
   max_depth: null
   n_jobs: 4
 seeds: [0, 1, 2, 3, 4]   # random_state만 변동 (확률모델로 취급)
-official_baseline_rmse: 0.122061
+official_baseline_rmse: 0.121971   # B1_S12(2026-07-06), 3-stat/15-dim 공식 baseline (±0.000401)

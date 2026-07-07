@@ -16,4 +16,4 @@ hyperparameters:
   reg_lambda: 1.0
   n_jobs: 4
 seeds: [0]   # 결정론적(1-seed)
-official_baseline_rmse: 0.115710
+official_baseline_rmse: 0.115984   # B1_S12(2026-07-06), 3-stat/15-dim 공식 baseline (1-seed; stat-set 축에서 유일하게 4-stat을 근소 선호했던 모델)

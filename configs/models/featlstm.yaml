@@ -1,9 +1,9 @@
-# FeatLSTM — Run-level Sequential Approach 현재 공식 best 모델 (hand-crafted Delta+Meta 19-dim).
-# 출처: scripts/run_B1_S7_all16_official_baseline.py (RNN_CFG, cell_type=LSTM).
+# FeatLSTM — Run-level Sequential Approach 현재 공식 best 모델 (hand-crafted Delta+Meta 15-dim).
+# 출처: scripts/run_B1_S12_all16_3stat_official_baseline.py (RNN_CFG, cell_type=LSTM).
 name: FeatLSTM
 model_type: DL
 family: run-sequence-rnn
-input_representation: "Delta+Meta 19-dim"
+input_representation: "Delta+Meta 15-dim (3-stat_nomean)"
 architecture:
   cell_type: LSTM
   hidden_size: 256
@@ -18,4 +18,4 @@ training:
   grad_clip: 1.0
   lr_schedule: CosineAnnealingLR
 seeds: [0, 1, 2, 3, 4]
-official_baseline_rmse: 0.094252   # B1_S6/S7, EXTRAPOLATED_RUNS 포함, 5-seed mean, best-of-16
+official_baseline_rmse: 0.093037   # B1_S12(2026-07-06), 3-stat/15-dim 공식 baseline, best-of-16 (±0.001517)

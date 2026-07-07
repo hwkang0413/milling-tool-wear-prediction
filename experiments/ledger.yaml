@@ -31,9 +31,14 @@ meta:
   source: "라이브 Notion Experiment DB (collection://3803fe1c-1eaf-8015-8a80-000b1bace805)"
   notion_db_url: https://app.notion.com/p/3803fe1c1eaf80279773f4b2f286b7a5
   official_best: >
-    현 시점 미정(TBD). 직전 잠정 best였던 FeatLSTM 0.097576(구 B7)은 Notion 폐기 +
-    ε-RMSE loss라 superseded. Notion 현행 7건이 전부 '시작 전' → A1~A8+MSE 재실행
-    완료 시 새 공식 best 확정.
+    2026-07-06 A5를 Delta+Meta 15-dim(3stat_nomean: rms/std/absmax)으로 갱신, 같은 날
+    B1_S12(16모델 통합, configs/ 로드)로 신규 A5 기준 공식 baseline 확정:
+    **FeatLSTM 0.093037±0.001517 (best-of-16)**, FeatGRU 0.096631 2위. I1_S4/S6(4모델
+    scope)의 FeatLSTM 0.093037과 정확히 일치(sanity 재확인). 기존 B1_S7/B1_S10
+    4-stat/19-dim 통합 수치(FeatLSTM 0.094252)는 pre-A5-change reference로 보존.
+    24-모델 최종 통합표(B1_S10/B1_F 방식으로 S8 SymRegRecursive+B4_S2 ReprTCN+S11
+    SignalCNN/GRU/LSTM까지 병합)는 아직 3-stat으로 재실행되지 않음 — B1_S12는 I16
+    pool과 동일한 16개 모델(+CarryForward 참고선)까지만 포함.
   metrics:
     NASA: "LOCV-15 observed-VB-only RMSE [mm], 목표 ≤ 0.080"
     PHM2010: "LOCV-3 VB_max RMSE [µm], 목표 ≤ 10"
@@ -44,7 +49,8 @@ meta:
     공정 비교를 위한 통제 변수(전 모델 동일): A1 평가프로토콜(LOCV-15·observed-VB-only·
     NON_OBSERVED/EXCLUDED), A2 데이터·라벨(보간VB·run1제거·**EXTRAPOLATED_RUNS 포함,
     2026-07-02부터 공식 Baseline Protocol** — 상세는 extrapolated_runs_policy), A3 센서(AC+vT+vS+aS),
-    A4 segment(cutting_segment_index.csv), A5 feature차원(Delta+Meta 19), A6 meta{DOC,feed,material},
+    A4 segment(cutting_segment_index.csv), A5 feature차원(Delta+Meta 15 =
+    4센서×3stat[rms,std,absmax]+meta3, mean 제거), A6 meta{DOC,feed,material},
     A7 입력길이(Full), A8 지표(RMSE)·시드(확률5/결정1).
     - B class: A1~A8 전부 반드시 준수(입력측 고정, 동일조건 비교 라인).
     - I class: HPO 탐색 위해 A3·A4·A5·A6·A7 변동 허용(A1·A2·A8은 고정).
@@ -78,7 +84,7 @@ meta:
     통합 비교, scripts/run_B1_S7_all16_official_baseline.py) — I16 pool과 동일한 16개 모델
     (FeatLSTM/FeatGRU/FeatTCN/ReprGRU/ReprLSTM/WDCNN/BNN/XGBoost/SVR/RandomForest/GPR/
     ElasticNet/Lasso/Ridge/FeatureMLP/PLSR)을 이 baseline 위에서 통일 비교. **A5 예외 명시**:
-    ReprGRU/ReprLSTM/WDCNN 3종은 정의상(I3) Delta+Meta 19-dim이 아니라 raw 4-sensor 신호를
+    ReprGRU/ReprLSTM/WDCNN 3종은 정의상(I3) Delta+Meta 15-dim이 아니라 raw 4-sensor 신호를
     학습된 representation으로 쓴다 — B-class A1~A8 전항목 고정 원칙의 의도적 예외(사용자
     명시 요청으로 16-모델 통합 비교에 포함). I-class 전용 기법(forecast-pretraining 등)은
     안 쓰고 from-scratch만 사용해 "모델별 특수 기법 없음"이라는 B-class 취지는 유지.
@@ -118,6 +124,11 @@ meta:
     로더: scripts/_configs.py (load_model_config/load_technique_config/load_nasa_control_variables).
     참조 구현: scripts/run_B1_S7_all16_official_baseline.py를 이 방식으로 리팩터링(2026-07-06)
     — 기존 하드코딩 리터럴과 값 일치를 확인(자동 assert) + --smoke 전체 실행으로 동작 검증.
+    같은 날 A5가 3stat_nomean/15-dim으로 갱신되면서 B1_S7 자체는 pre-A5-change
+    4-stat/19-dim 기준 실행으로 보존하고, 신규 A5를 반영한 scripts/run_B1_S12_all16_
+    3stat_official_baseline.py를 configs/ 로드 방식 그대로 작성해 **B1의 현행 공식
+    baseline이자 참조 구현**으로 승격했다(FeatLSTM 0.093037 best-of-16, 상세는
+    feat-model-comparison §S12).
     기존(B1_S1~S6, I1~I23 등) 스크립트는 이미 보고된 수치의 재현성 보존을 위해 소급
     리팩터링하지 않음 — 그대로 자기완결적 스냅샷 유지. **신규 실험 스크립트는 이 configs/를
     로드해서 쓸 것** (문헌 재현 모델도 동일 — configs/models/<lastname><year>_<approach>.yaml).
@@ -153,7 +164,7 @@ experiments:
     dataset: NASA
     status: active
     leaderboard:
-      predictions: experiments/executions/class_B/B1/S10/2026-07-06_115904_final_all_models/metrics/predictions.csv
+      predictions: experiments/executions/class_B/B1/S12/2026-07-06_161520_all16_3stat_official_baseline/metrics/predictions.csv
       schema: long
       model: best
     scripts:
@@ -163,14 +174,16 @@ experiments:
       - scripts/run_B1_S4_signal_models.py
       - scripts/run_B1_S5_all_sensor_comparison.py
       - scripts/run_B1_S6_extrapolated_case7_run8.py
-      - scripts/run_B1_S7_all16_official_baseline.py
+      - scripts/run_B1_S7_all16_official_baseline.py   # pre-A5-change reference (4-stat/19-dim), superseded by S12
       - scripts/run_B1_S8_physics_symbolic_regression.py
       - scripts/run_B1_S9_cai2020_hybridlstm.py   # 보류(2026-07-06), 공식 수치 아님
-      - scripts/run_B1_S10_final_consolidation.py
+      - scripts/run_B1_S10_final_consolidation.py   # 24모델 통합, pre-A5-change(4-stat/19-dim) 기준
       - scripts/run_B1_S11_signal_models_final.py
-    best: "[B1_F 최종, 2026-07-06] FeatLSTM 0.094252±0.001795 (24개 모델 통합 표 1위, S7/EXTRAPOLATED_RUNS 공식 baseline). CarryForward 0.096361(2위)·FeatGRU 0.100995(3위). S1 구값(0.095934, EXTRAPOLATED_RUNS 이전)은 참고용."
+      - scripts/run_B1_S12_all16_3stat_official_baseline.py
+    best: "[공식, 2026-07-06] FeatLSTM 0.093037±0.001517 (16개 모델 통합 표 1위, S12/EXTRAPOLATED_RUNS+3stat_nomean/15-dim — 현행 A5 기준 공식 baseline). FeatGRU 0.096631 2위, CarryForward 0.096361(참고선)이 그 사이에 위치. pre-A5-change 참고값: S7 FeatLSTM 0.094252(4-stat/19-dim, 24개 모델 최종 통합표 S10/B1_F는 아직 3-stat으로 재실행되지 않음). S1 구값(0.095934, EXTRAPOLATED_RUNS 이전)은 참고용."
     note: >
-      2026-06-23 정책준수 재실행(mask=45/AC+vT+vS+aS, MSE, 19-dim). S1=15-case 전체,
+      2026-06-23 정책준수 재실행(당시 A5=mask=45/AC+vT+vS+aS, MSE, 4-stat/19-dim).
+      S1=15-case 전체,
       S2=Case1 제외 14-case. S2에서 FeatLSTM 0.080916/FeatGRU 0.086954로 sequence가
       급락(Δ≈−0.015) — Case1(non-monotone)이 sequence 모델 RMSE의 지배적 페널티임을
       재확인([[case1-nonmonotone]]). ML 모델은 Case1 제외 시 소폭 악화.
@@ -291,6 +304,36 @@ experiments:
       표로 통합(24개 모델·CarryForward 포함). 신규 학습 없음, 이미 계산된 예측을 병합·
       재렌더링만. cai2020_hybridLSTM(S9)은 사용자 지시로 보류·제외, mo2023_SDNN도
       사용자 지시로 제외. exec: experiments/executions/class_B/B1/S10/2026-07-06_115904_final_all_models
+      S12(2026-07-06, S10 직후) — I1_S4/S6에서 발견된 mean stat 제거(3stat_nomean:
+      rms/std/absmax) 효과를 근거로 사용자가 **B-class 공식 A5를 Delta+Meta 15-dim
+      (3stat_nomean)으로 전환**하기로 확정한 뒤, 이 신규 A5로 I16 pool과 동일한 16개
+      모델(hand-crafted 13종 + raw-signal 학습 representation 3종 ReprGRU/ReprLSTM/
+      WDCNN, A5 예외 명시)을 통일 재실행(scripts/run_B1_S12_all16_3stat_official_baseline.py,
+      configs/_configs.py 로드 — S7과 동일한 configs-기반 참조 구현 방식). 나머지 통제변수
+      (mask=45 4센서, Segment=Full, MSE, LOCV-15 observed-VB-only, EXTRAPOLATED_RUNS 포함,
+      meta={DOC,feed,material})는 S7/S10과 동일 — A5(feature 차원) 단일변수만 변경.
+      **결과(공식, 모두 5-seed 확률/1-seed 결정론, RMSE 오름차순)**: **FeatLSTM
+      0.093037**(±0.001517, best) / FeatGRU 0.096631(±0.000595) / [CarryForward
+      0.096361(±0, 참고선, feature_dim 무관)] / WDCNN 0.108604(±0.005007) /
+      FeatTCN 0.108679(±0.005719) / XGBoost 0.115984(±0, 1-seed) / SVR 0.117259(±0,
+      1-seed) / ReprGRU 0.119080(±0.015120) / BNN 0.119894(±0.004724) /
+      RandomForest 0.121971(±0.000401) / ElasticNet 0.122207(±0, 1-seed) /
+      FeatureMLP 0.122725(±0.007206) / GPR 0.122916(±0, 1-seed) /
+      ReprLSTM 0.123333(±0.013410) / Lasso 0.126619(±0, 1-seed) /
+      PLSR 0.134600(±0, 1-seed) / Ridge 0.135089(±0, 1-seed, 16-모델 중 최하위).
+      FeatLSTM 0.093037은 I1_S4/S6(4모델 scope) 수치와 정확히 일치(sanity 재확인).
+      **S7(4-stat/19-dim) 대비 변화**: FeatLSTM -0.0012/FeatGRU -0.0044로 Run-level
+      Sequential 두 모델 모두 개선폭이 가장 크고, XGBoost만 근소 악화(+0.0003) — I1_S4/S6에서
+      확인된 패턴(mean 제거가 시퀀스 모델에 유리, 트리는 대체로 무관)이 16-모델 전체
+      스케일에서도 재현됨. **1·2위 독점 구도(FeatLSTM/FeatGRU)는 A5 전환 후에도 그대로
+      유지** — 핵심 가설이 feature-dim 갱신에 강건함을 추가로 지지. **주의**: 이 S12는
+      "16-모델 통합"(I16 pool과 동일 구성)만 재실행한 것이고, S10/B1_F의 24-모델 최종
+      통합표(S8 SymRegRecursive 3-variant + B4_S2 ReprTCN + S11 SignalCNN/GRU/LSTM 포함)는
+      아직 3-stat으로 재실행되지 않았다 — 그 8개 모델은 여전히 pre-A5-change(4-stat/19-dim
+      또는 raw-signal이라 A5 무관) 수치로 남아있다. **이 시점부터 B1의 공식 baseline은
+      S12(3-stat/15-dim)이며, S7(4-stat/19-dim)은 pre-A5-change reference로 격하**.
+      exec: experiments/executions/class_B/B1/S12/2026-07-06_161520_all16_3stat_official_baseline
+      (smoke: .../2026-07-06_161331_all16_3stat_official_baseline_smoke)
     legacy_results:
       - result: "FeatLSTM 0.092217 / FeatGRU 0.095122"
         bucket: superseded
@@ -300,6 +343,11 @@ experiments:
         reason: "2026-07-02 사용자 퇴근으로 중단, 2026-07-03 전체 재실행(16/16)으로 대체. 로그만
           experiments/executions/class_B/B1/S7/2026-07-02_172317_all16_official_baseline_PARTIAL/
           에 보존(참고용, 공식 수치 아님)"
+      - result: "S7 16-모델 공식(FeatLSTM 0.094252/FeatGRU 0.100995, 4-stat/19-dim)"
+        bucket: superseded
+        reason: "2026-07-06 A5가 3stat_nomean/15-dim으로 전환되면서 S12(FeatLSTM 0.093037/
+          FeatGRU 0.096631)로 대체됨. pre-A5-change reference로 보존(재현성 유지 목적,
+          인용 시 4-stat/19-dim 기준임을 명시할 것)."
 
   - id: segment-ablation
     notion_id: B2
@@ -317,7 +365,8 @@ experiments:
       - scripts/run_B2_S2_segment_ablation_remaining.py
     best: "Full ≈ Entry_Steady가 최선(FeatLSTM Full 0.0959 ≈ Entry_Steady 0.0966). Steady·Entry 단독은 크게 악화(0.12~0.15). 구간 격리 무이득"
     note: >
-      Segment 독립변수 ablation(나머지 A 고정, 4센서/MSE/19-dim). S1=Full/Exclude_exit,
+      Segment 독립변수 ablation(나머지 A 고정, 당시 A5=4센서/MSE/4-stat/19-dim).
+      S1=Full/Exclude_exit,
       S2=Entry/Steady/Entry_Steady(idx_start 오염 이슈 폐기 후 실행). 5-segment 결론:
       Full ≈ Entry_Steady ≈ Exclude_exit(거의 동일) > Steady > Entry. 즉 전체 절삭구간을
       쓰는 게 최선이고 noload/exit 제거(=Entry_Steady)는 무손실이나 그 이상 이득 없음;
@@ -355,7 +404,8 @@ experiments:
       - scripts/run_B4_S2_shuffled_ablation_repr.py
     best: "Δ RMSE +0.0269 (+26.0%): ordered 0.103496 → shuffled 0.130415 (>2σ) → GRU가 run 순서를 유의하게 사용 [핵심 가설 지지]"
     note: >
-      2026-06-23 정책준수 재실행(mask=45/4센서, MSE, 19-dim). ordered GRU 0.103496은
+      2026-06-23 정책준수 재실행(당시 A5=mask=45/4센서, MSE, 4-stat/19-dim).
+      ordered GRU 0.103496은
       B1_S1 FeatGRU와 정확히 일치(sanity OK). 산출물: ordered/shuffled per-run
       predictions.csv + case별 vb_trajectories. exec dir를 B2/S1→B4/S1로 분리(실제 B2 충돌 방지).
       exec: experiments/executions/B4/S1/2026-06-23_121057_*
@@ -404,7 +454,7 @@ experiments:
     best: "S5 kl_1.0(GatingNet+KL Prior) 0.088492±0.001 (5-seed mean) best — B5 신기록. E1 static-seq(0.7/0.3) 0.090741 대비 Δ=-0.0022. NASA 목표(≤0.080) 대비 gap=0.0085"
     note: >
       2026-06-23 정책준수 재실행(구 B6→B5 renumber, slug 불변). 전 base 모델
-      AC+vT+vS+aS(mask=45)·MSE·19-dim 통일(own-best subset 폐지). base FeatLSTM 0.095934·
+      AC+vT+vS+aS(mask=45)·MSE·당시 4-stat/19-dim 통일(own-best subset 폐지). base FeatLSTM 0.095934·
       FeatGRU 0.103496는 B1_S1/B4/E1과 정확히 일치(5-way sanity OK). 적응 게이팅 E2는
       E0 mean 대비 근소 우위(-0.0009)이나 static E1에 못 미침 — 게이팅 이득은 미미.
       산출물: per-run predictions.csv(base5+E0~E3) + case별 trajectory_id_swe.
@@ -452,7 +502,7 @@ experiments:
       - scripts/run_I1_S4_stat_ablation_extrapolated.py
       - scripts/run_I1_S5_feature_component_extrapolated.py
       - scripts/run_I1_S6_feature_component_3stat.py
-    best: "[S4/S6 공식, 2026-07-06, EXTRAPOLATED_RUNS+3stat_nomean 축] FeatLSTM 0.093037(Delta+Meta, ±0.001517) — 전체 실험군 통틀어 4모델 중 최저. [S6 신규] FeatGRU 최적=Raw+Delta+Meta(3stat) 0.096094(4stat 대비도, 3stat Delta+Meta 대비도 개선), RandomForest 최적=Raw+Delta+Meta(3stat) 0.119409(지금까지 나온 모든 조합 중 최저). XGBoost만 4stat Delta+Meta(0.115710)가 3stat(0.115984)보다 나음 — stat-set 축에서 유일하게 4-stat 선호. **B-class 공식 feature 구성은 Delta+Meta(4-stat, 19-dim)로 계속 고정**(사용자 확정, 2026-07-06) — 위 개선들은 전부 I-class 개별 모델 튜닝 후보로만 기록."
+    best: "[A5 갱신 근거, 2026-07-06, EXTRAPOLATED_RUNS+3stat_nomean 축] FeatLSTM 0.093037(Delta+Meta, ±0.001517) — 4모델 scope 최저, B1_S12(16모델 통합)에서도 그대로 best-of-16으로 확정됨. [S6 신규] FeatGRU 최적=Raw+Delta+Meta(3stat) 0.096094(4stat 대비도, 3stat Delta+Meta 대비도 개선 — 단 B-class 공식 A5는 Delta+Meta이므로 이 Raw+Delta+Meta 변형은 I-class 참고치), RandomForest 최적=Raw+Delta+Meta(3stat) 0.119409. XGBoost만 4stat Delta+Meta(0.115710)가 3stat(0.115984)보다 근소하게 나음. **2026-07-06 사용자 결정: B-class 공식 A5를 Delta+Meta 15-dim(3stat_nomean: rms/std/absmax)으로 전환** — mean은 제거한다. B1_S12로 16모델 전체 확정 반영 완료."
     note: >
       I class — A3~A7(센서/segment/차원/meta) 탐색 허용(A1·A2·A8·MSE 고정). 2026-06-23
       재실행(loss MSE, 산출물 정책). S1=GRU AC+vT+vS(3센서) 6-feature-condition ablation:
@@ -493,14 +543,10 @@ experiments:
       (0.120562)가 Delta+Meta(0.122061)보다 근소 우위(Δ-0.0015). **해석**: 4-모델 중
       2개(FeatLSTM/XGBoost)만 Delta+Meta를 유지하고 나머지 2개(FeatGRU/RandomForest)는
       다른 조건을 선호 — "Delta+Meta 보편 채택"은 B-class 통제변수(A5 고정, 공정비교용)로는
-      유효하나, 모델별 최적 feature 구성은 균일하지 않음을 확인. B1의 A5=Delta+Meta 19-dim
-      고정 정책 자체를 바꿀 근거는 아님(통제변수는 여러 모델을 공정하게 비교하기 위한 것이지
-      개별 모델 최적화가 목적이 아님) — 다만 향후 모델별 최적 feature 튜닝(I-class HPO)의
-      후보로 기록. exec:
+      유효하나, 모델별 최적 feature 구성은 균일하지 않음을 확인. 이 시점에는 B1의
+      A5=Delta+Meta 4-stat/19-dim 고정 정책을 유지하기로 했으나, 아래 S6 후속 결과와
+      사용자 결정으로 이 결론은 폐기되고 A5는 3stat_nomean/15-dim으로 갱신됨. exec:
       experiments/executions/class_I/I1/S5/2026-07-06_132650_feature_component_extrapolated
-      **2026-07-06 확정(사용자 결정)**: S5에서 모델별 최적 feature 구성이 갈렸음에도
-      **Delta+Meta를 B1/B-class 공식 feature 구성으로 계속 유지**하기로 결정. 근거는 위와
-      동일(통제변수는 공정 비교 목적, 개별 모델 최적화가 목적이 아님).
       S6(2026-07-06, 사용자 지시) — S5는 4-stat으로만 6조건을 돌렸을 뿐 S4의 3stat_nomean
       발견과 결합하지 않았다는 지적에 따라, 동일 6조건을 **3stat_nomean[rms,std,absmax]**로
       재실행. Delta+Meta 행(FeatLSTM 0.093037/FeatGRU 0.096631/XGBoost 0.115984/
@@ -511,8 +557,13 @@ experiments:
       0.120562)보다 낮아 전체 조합 중 최저로 갱신. **XGBoost만 예외**: Delta+Meta
       3-stat(0.115984)이 4-stat(0.115710)보다 오히려 근소 악화 — stat-set 축에서 XGBoost
       혼자 4-stat을 선호. **종합**: FeatLSTM(0.093037, Delta+Meta 3stat)이 여전히 4모델
-      통틀어 전체 최저치. 위 결정(Delta+Meta 4-stat 19-dim을 B-class 공식으로 유지)은
-      이 결과들에도 그대로 적용 — 전부 I-class 개별 모델 튜닝 후보로만 기록.
+      통틀어 전체 최저치. **2026-07-06 사용자 결정**: mean을 제거하고
+      Delta+Meta 15-dim(4센서×3stat[rms,std,absmax]+meta3)을 B-class 공식 A5로 채택한다.
+      기존 B1_S7/B1_S10 4-stat/19-dim 통합 수치는 pre-A5-change reference로 보존하며,
+      전체 모델 공식 baseline은 새 A5로 재실행해야 확정된다.
+      **[갱신, 같은 날] B1_S12(16모델 통합 재실행)로 확정 완료**: FeatLSTM 0.093037이
+      B1_S12에서도 그대로 best-of-16 — 이 4모델 scope 결과가 16모델 전체로 일반화됨을
+      확인(상세: feat-model-comparison §S12).
       exec: experiments/executions/class_I/I1/S6/2026-07-06_140551_feature_component_3stat
     legacy_results:
       - result: "(구 feature component ablation 실행, 구 정책)"
@@ -535,7 +586,7 @@ experiments:
     best: "개선 없음(중립): baseline FeatLSTM 0.0959 유지. rel/robust는 aggregate 악화. 단 Case 12(E4)는 sequence에서 급개선(FeatLSTM 0.155→rel 0.082)"
     note: >
       I class(신규, 2026-06-23) — delta 정의 2×2 ablation(#1 rel, #2 robust=초기 2-run median).
-      모델 FeatGRU/LSTM(5-seed)+XGBoost(1-seed), 4센서/MSE/19-dim 고정.
+      모델 FeatGRU/LSTM(5-seed)+XGBoost(1-seed), 당시 A5=4센서/MSE/4-stat/19-dim 고정.
       결과(negative/진단): rel·robust 모두 aggregate RMSE 악화(0.091 벽 못 넘음). 그러나
       E4 가설 확인 — robust/rel delta가 Case 12 baseline 편이를 sequence에서 극적 개선
       (FeatLSTM Case12 0.155→0.082, FeatGRU 0.160→0.110). 정상 case는 손해 → net 악화.
@@ -1488,7 +1539,7 @@ experiments:
       - scripts/run_E1_S2_causal_window_sensitivity.py
     best: "이력 길수록 단조 개선: N=1 0.2778 → N=3 0.1871 → N=5 0.1594 → N=all 0.1035. 전체 이력이 압도적 best(단, S1은 평가 subset 교란 있음 → S2 참조)"
     note: >
-      S1(2026-06-23): mask=45/4센서, MSE, 19-dim. N=all 0.103496은 B1_S1 FeatGRU·B4
+      S1(2026-06-23): 당시 A5=mask=45/4센서, MSE, 4-stat/19-dim. N=all 0.103496은 B1_S1 FeatGRU·B4
       ordered와 정확히 일치(3-way sanity). **단 S1은 'case 꼬리 truncation'이라 N이 작을수록
       평가 대상도 case 말기(고마모) run으로 줄어드는 subset 교란**이 있어 "N=1 0.278"의 큰 값은
       난이도 교란 포함. S2(2026-06-25)가 이를 교정.

@@ -8,4 +8,4 @@ hyperparameters:
   alphas: [0.01, 0.1, 1.0, 10.0, 100.0]
 scaling: StandardScaler (train-fold fit only)
 seeds: [0]
-official_baseline_rmse: 0.138250   # B1_S7, 16-모델 중 최하위
+official_baseline_rmse: 0.135089   # B1_S12(2026-07-06), 3-stat/15-dim 공식 baseline, 16-모델 중 최하위 (1-seed)

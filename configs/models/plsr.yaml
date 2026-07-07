@@ -9,4 +9,4 @@ hyperparameters:
   scale: false
 scaling: "StandardScaler(train-fold fit only) 외부 적용 + PLSRegression 내부 scale=False(중복 방지)"
 seeds: [0]
-official_baseline_rmse: 0.134185
+official_baseline_rmse: 0.134600   # B1_S12(2026-07-06), 3-stat/15-dim 공식 baseline (1-seed)

@@ -1,7 +1,7 @@
 # zhang2017_WDCNN — Wide first-kernel Deep CNN encoder (Zhang et al. 2017) + GRU 시퀀스 헤드
 # (WDCNN_GRU 구성, B1 공식 16-모델 표에서 사용하는 arm). 원래 고장진단(fault diagnosis)
 # 아키텍처를 raw-signal representation encoder로 채택.
-# 출처: scripts/run_B1_S7_all16_official_baseline.py (WDCNN_CFG + RNN_CFG, cell_type=GRU).
+# 출처: scripts/run_B1_S12_all16_3stat_official_baseline.py (WDCNN_CFG + RNN_CFG, cell_type=GRU).
 name: zhang2017_WDCNN
 model_type: DL
 family: run-sequence-rnn-repr
@@ -30,7 +30,7 @@ training:
   grad_clip: 1.0
   lr_schedule: CosineAnnealingLR
 seeds: [0, 1, 2, 3, 4]
-official_baseline_rmse: 0.108799   # B1_S7 (WDCNN_GRU 구성), ±0.006036
+official_baseline_rmse: 0.108604   # B1_S12(2026-07-06, WDCNN_GRU 구성), A5 무관(raw signal), ±0.005007
 alt_arm:
   name: WDCNN_indep
   description: "run-independent MLP head 대신 사용(I3_S7) — 0.176122±0.005(R2 0.32), sequence 효과 없음 확인용 counter-arm"

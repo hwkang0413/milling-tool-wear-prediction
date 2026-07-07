@@ -1,8 +1,8 @@
 # ICTC 2026 — 시도한 방법 & 결과 정리
 
 VB(공구 flank wear) 예측을 위해 지금까지 시도한 접근과 그 결과를 한 곳에 정리한다.
-판정 범례: ✅ 채택 · ⚠️ 중립/무이득 · ❌ 기각 · 🔴 폐기(인용금지) · 🚧 진행/미완.
-(기준일 2026-06-23, 2026-07-03 부분 갱신[B1_S7/B1_S8/B4_S2/E3_S1], 2026-07-06 부분 갱신[§13.6 configs/ 단일출처]. 실험 ID/매핑 단일 출처는 `experiments/ledger.yaml`, 배경은 `ICTC2026_research_context.md`.)
+판정 범례: ✅ 채택 · ⚠️ 중립/무이득 · ❌ 기각 · 🟡 보류 · 🔴 폐기(인용금지) · 🚧 진행/미완.
+(기준일 2026-06-23, 2026-07-03 부분 갱신[B1_S7/B1_S8/B4_S2/E3_S1], 2026-07-06 부분 갱신[§13.6 configs/ 단일출처, A5 3-stat 전환+B1_S12 확정, Li2026 LSTM 검토 보류/Sun2025 KA-TCN 계획]. 실험 ID/매핑 단일 출처는 `experiments/ledger.yaml`, 배경은 `ICTC2026_research_context.md`.)
 
 > 🔤 표기(기호·모델명·용어) 통일은 `docs/notation.md` 참조 (원본은 Notion Knowledge Base → Notation). (2026-07-02)
 
@@ -11,19 +11,22 @@ VB(공구 flank wear) 예측을 위해 지금까지 시도한 접근과 그 결�
 ## 0. 한 줄 요약
 
 - **핵심 가설**: run 간 순차 의존성을 모델링하는 Run-level Sequential Approach(GRU/LSTM/TCN)가 Run-independent Approach(RF/XGBoost 등)보다 낮은 LOCV RMSE를 낸다.
-- **현재 결론(2026-07-03 갱신)**: 통제변수(A1~A8)+MSE 손실 확정 + EXTRAPOLATED_RUNS 공식 Baseline Protocol 승격 → **B1_S7(16모델 통합비교)로 공식 best 확정**. B4_S2(shuffle ablation 확장)로 가설이 hand-crafted/학습 representation 축 양쪽에서 재확인됨.
+- **현재 결론(2026-07-06 갱신)**: 통제변수(A1~A8)+MSE 손실 확정 + EXTRAPOLATED_RUNS 공식 Baseline Protocol 유지. A5는 mean을 제거한 **Delta+Meta 15-dim(3-stat: rms/std/absmax + meta)** 로 전환했고, 같은 날 B1_S12(16모델 통합 재실행)로 신규 A5 기준 공식 baseline이 확정됐다(FeatLSTM 0.093037, best-of-16). 기존 B1_S7/B1_S10 4-stat/19-dim 통합 결과는 pre-A5-change reference로 보존한다. B4_S2(shuffle ablation 확장)로 가설이 hand-crafted/학습 representation 축 양쪽에서 재확인됨.
 - **목표 (LOCV RMSE)**: NASA ≤0.080 / PHM2010 ≤10 µm. sequence 우위는 **데이터셋 의존적**(NASA 약, PHM2010 delta에서 역전).
 
 | 데이터셋 | 목표 LOCV RMSE | 공식 best | 참고(superseded) |
 |---|---|---|---|
-| NASA Ames (B1, 16모델 공식비교) | ≤ 0.080 mm | **FeatLSTM 0.094252**(B1_S7, 2026-07-03) | FeatLSTM 0.097576 (4센서, ε-RMSE·Notion폐기) / 0.092217 (3센서) |
+| NASA Ames (B1, 16모델 공식비교, 3-stat) | ≤ 0.080 mm | **FeatLSTM 0.093037**(B1_S12, 2026-07-06) | pre-A5-change: FeatLSTM 0.094252(B1_S7, 4-stat/19-dim) |
 | NASA Ames (전체 프로젝트, I-class 앙상블) | ≤ 0.080 mm | I16_S1+I20 PGA **0.080786** | — |
 | PHM2010 (VB_max) | ≤ 10 µm | (후속연구) | FeatLSTM 20.23 µm (delta feature) |
 
-> ✅ **B1 공식 best 확정(2026-07-03)**: B1_S7(16모델, EXTRAPOLATED_RUNS 반영)에서 FeatLSTM
-> 0.094252 best, FeatGRU 0.100995 2위 — Run-level Sequential Approach가 1·2위 독점, 나머지
-> run-independent 계열은 CarryForward(0.096361)보다도 대체로 열위. 상세: §2, `experiments/
-> ledger.yaml` feat-model-comparison §S7.
+> ✅ **A5 갱신 및 B1 공식 best 확정(2026-07-06)**: B-class 공식 A5를 Delta+Meta
+> 15-dim(3stat_nomean: rms/std/absmax)으로 전환한 뒤, B1_S12(16모델 통합, EXTRAPOLATED_RUNS
+> 반영)에서 **FeatLSTM 0.093037**(best-of-16) / FeatGRU 0.096631(2위)로 신규 공식
+> baseline이 확정됐다. B1_S7(4-stat/19-dim)의 FeatLSTM 0.094252는 pre-A5-change
+> reference로 보존한다. 단, 24-모델 최종 통합표(B1_S10/B1_F, SymRegRecursive·ReprTCN·
+> SignalCNN 등 포함)는 아직 3-stat으로 재실행되지 않았다 — B1_S12는 I16 pool과 동일한
+> 16개 모델까지만 포함한다.
 
 > ⚠️ **LOCV-15 해석 caveat(2026-07-03)**: 15-case 중 14개는 같은 (DOC,feed,material) 형제
 > case가 항상 train에 존재 — cross-condition이 아니라 **cross-specimen 일반화** 테스트임.
@@ -46,13 +49,14 @@ VB(공구 flank wear) 예측을 위해 지금까지 시도한 접근과 그 결�
 
 | 실험 | 방법 | 핵심 결과 (LOCV RMSE, mm) | 판정 |
 |---|---|---|---|
-| **B1_S7** 16-모델 공식 baseline(2026-07-03) | Delta+Meta 13종 + raw-signal 학습 representation 3종, mask=45(4센서), EXTRAPOLATED_RUNS | **FeatLSTM 0.094252**(best), FeatGRU 0.100995(2위), WDCNN 0.108799, FeatTCN 0.112825, … CarryForward 0.096361(참고선) | ✅ **NASA 공식 best(현행 정책 준수)** — Run-level Sequential이 1·2위 독점 |
+| **B1_S7** 16-모델 baseline(2026-07-03, pre-A5-change) | Delta+Meta 13종(4-stat/19-dim) + raw-signal 학습 representation 3종, mask=45(4센서), EXTRAPOLATED_RUNS | **FeatLSTM 0.094252**(best), FeatGRU 0.100995(2위), WDCNN 0.108799, FeatTCN 0.112825, … CarryForward 0.096361(참고선) | ⚠️ pre-A5-change 참고값 — S12로 대체됨 |
+| **B1_S12** 16-모델 baseline, 신규 A5(2026-07-06) | S7과 동일 16모델·통제변수, feature만 Delta+Meta 3stat_nomean/15-dim(mean 제거)으로 교체 | **FeatLSTM 0.093037**(best), FeatGRU 0.096631(2위), WDCNN 0.108604, FeatTCN 0.108679, … CarryForward 0.096361(참고선) | ✅ **NASA 공식 best(현행 A5 기준)** — S7 대비 FeatLSTM/FeatGRU 개선폭 최대, 1·2위 독점 구도 유지 |
 | **B1_S8** 물리기반 재귀 심볼릭회귀(2026-07-03) | Han/Awasthi/Bollas 2025(gplearn 이식), initA/B/C(W₀ 초기화 3-way) | 전부 0.23~0.24대, R² 음수 | ❌ **NEGATIVE** — CarryForward보다도 열위, 재귀 예측 plateau |
 | **B3** Model x (Entry+Steady) | Entry+Steady 입력에 10개 모델 전부 신규 실행 | 🚧 시작 전 (10모델 재실행 필요) | — |
 | **B4_S1** Shuffled-Sequence Ablation | FeatGRU 하나로 run 순서 셔플 검증 | ordered 0.103496 → shuffled 0.130415(+26.0%) | ✅ 순서 정보 유의 사용 |
 | **B4_S2** Shuffle ablation 확장(2026-07-03) | Feat/Repr 6모델(FeatGRU/LSTM/TCN, ReprGRU/LSTM/TCN)로 확장, ReprTCN 신규 구현 | 6개 전부 shuffled>ordered(+13.1%~+42.6%) | ✅ 가설이 representation 축까지 일반화 |
 
-- **스크립트**: `run_B1_S7_all16_official_baseline.py`, `run_B1_S8_physics_symbolic_regression.py`, `run_B2_S1_shuffled_ablation.py`(B4_S1), `run_B4_S2_shuffled_ablation_repr.py`.
+- **스크립트**: `run_B1_S7_all16_official_baseline.py`, `run_B1_S12_all16_3stat_official_baseline.py`, `run_B1_S8_physics_symbolic_regression.py`, `run_B2_S1_shuffled_ablation.py`(B4_S1), `run_B4_S2_shuffled_ablation_repr.py`.
 
 ---
 
@@ -148,8 +152,9 @@ VB(공구 flank wear) 예측을 위해 지금까지 시도한 접근과 그 결�
 | 🔴 **Prefix 비율 고정값** (H12~H16) | GRU prefix=80% → 0.081977 | 인접 비율(70%→0.098, 90%→0.093)과 단절된 단일 지점. 고정 상수의 일반화 보장 없음 → 배포 부적합 |
 | 🔴 **Cai2020 hybrid LSTM** | 0.0626 (1-seed) | test 시점에 이전 run의 **실측 VB**를 입력으로 사용 — 배포 시 알 수 없는 값 가정(비현실적 leakage) |
 | 🔴 **Entry_Steady (I3/I4)** | 0.083903 등 | `idx_start` 경계 오염 |
+| 🟡 **Li2026 LSTM notebook** | 미실행 | 저자의 구현 의도 자체가 논문과 불일치한다고 판단. notebook은 MI/ExtraTrees feature pipeline + `timesteps=1` tabular LSTM + 고정 holdout split 구조라 B1 실험 편입 보류. 상세: `docs/li2026_lstm_transfer_note.md` |
 
-> 이들을 제외하고 **고정 센서 정책(AC+vT+vS+aS)** 까지 적용한 NASA 공식 best = FeatLSTM **0.097576** (B7). 구 0.092217은 3센서라 정책 미준수.
+> 이들을 제외하고 **고정 센서 정책(AC+vT+vS+aS)** 까지 적용했던 당시 참고 best = FeatLSTM **0.097576** (B7). 구 0.092217은 3센서라 정책 미준수였고, B7도 ε-RMSE라 현재 정책 기준 공식 수치가 아니다.
 
 ---
 
@@ -169,6 +174,9 @@ VB(공구 flank wear) 예측을 위해 지금까지 시도한 접근과 그 결�
 - 🚧 **B3 Model×(Entry+Steady)**: 10개 모델 전부 신규 실행 (현재 시작 전).
 - 🚧 **B2 / I3·I4 재실행**: `cutting_segment_index.csv` 정상 경계 기준으로 segment 결과 복구.
 - 🚧 **I5 표현학습**: FiLM+RNC LOCV 실측으로 0.080 돌파 시도 (목표 기준 재확정 필요 — 구 0.0839 폐기됨).
+- 🟡 **Sun2025 knowledge-embedded KA-TCN**: Run-level Sequential 후보이나, 원 논문은 NASA에서
+  최종 wear prediction을 수행하지 않았으므로 NASA 적용은 적응 구현으로만 취급. 현재 구현 없음.
+  계획 문서: `docs/sun2025_knowledge_katcn_plan.md`.
 - 🚧 **B4 Shuffled / E1 / E2**: sequence가 순서를 실제로 쓰는지 + 이력 길이 민감도 + hidden state 해석.
 - ❓ **NASA 0.080 돌파 경로 부재**: 정책준수 best 0.0976(3센서 비정책도 0.0922) — 모든 정당한 접근이 0.092~0.098 부근에서 정체. Case 1/12 처리 또는 표현학습이 관건.
 
@@ -183,7 +191,7 @@ VB(공구 flank wear) 예측을 위해 지금까지 시도한 접근과 그 결�
 | A2 | 데이터/라벨 | case 15, VB, 선형보간 VB, run=1 제거 |
 | A3 | 센서 세트 | AC+vT+vS+aS (4센서) |
 | A4 | Segment | `datasets/nasa/cutting_segment_index.csv` 단일 출처 |
-| A5 | Feature 차원 | Delta+Meta 19-dim |
+| A5 | Feature 차원 | Delta+Meta 15-dim = 4센서 x 3-stat(rms,std,absmax) + meta 3; mean 제거 |
 | A6 | Meta feature | `{DOC, feed, material}` |
 | A7 | 입력 길이 | Full |
 | A8 | 지표·시드 | RMSE primary, 확률모델 5-seed / 결정론 1-seed, mean±std |
@@ -205,10 +213,13 @@ VB(공구 flank wear) 예측을 위해 지금까지 시도한 접근과 그 결�
 - **❌ 불일치 (정합 필요)**:
   - **A3 센서** — leaderboard 3/4/6센서 혼재. B7만 4센서 준수.
   - **A4 segment** — `idx_start` 오염, B2/I3/I4 재실행 전까지 불일치.
-  - **A5 차원** — 15/19/24-dim 혼재.
+  - **A5 차원** — 과거 15/19/24-dim 혼재. 현재 공식 A5는 3stat_nomean 기반 15-dim으로 재정의.
   - **A8 시드** — 과거 1-seed(Cai2020)·3-seed(H8) 잔존.
   - **손실함수** — ε-RMSE 사용 결과(B7 포함) MSE 재실행 필요.
-- **요지**: 현재 어떤 라인도 통제 변수를 **전부** 만족하지 않음(B7도 손실함수에서 위반). B class 재실행 시 A1~A8 + MSE를 모두 만족시켜야 진정한 공식 best가 확정됨.
+- **요지(2026-07-06 갱신)**: EXTRAPOLATED_RUNS와 A5=3stat_nomean/15-dim을 반영한 B-class
+  16-모델 재실행은 **B1_S12로 완료·확정**됐다(FeatLSTM 0.093037 best-of-16). 24-모델
+  최종 통합표(B1_S10/B1_F 방식)는 아직 3-stat으로 재실행되지 않았다. 기존 4-stat/19-dim
+  B1_S7/B1_S10은 재현성 보존용 참고값이다.
 
 ### 13.6 하이퍼파라미터·통제변수 단일 출처 — `configs/` (2026-07-06)
 위 A1~A8 표와 각 모델의 아키텍처/학습 하이퍼파라미터를 리터럴로 여러 스크립트에 복붙해온
@@ -221,8 +232,12 @@ VB(공구 flank wear) 예측을 위해 지금까지 시도한 접근과 그 결�
   `kim2026_pga`, `mo2023_cumulative_descriptor`)의 수식·하이퍼파라미터.
 - 로더: `scripts/_configs.py`.
 
-참조 구현으로 `scripts/run_B1_S7_all16_official_baseline.py`(공식 16-모델 baseline)만
-이 방식으로 리팩터링했고, 기존 하드코딩 리터럴과 값이 정확히 일치함을 확인 + `--smoke` 전체
-실행으로 동작 검증했다. **B1_S1~S6/I1~I23 등 이미 결과가 보고된 과거 스크립트는 재현성 보존을
-위해 소급 리팩터링하지 않는다** — 그대로 자기완결적 스냅샷 유지. 논문 Methods/하이퍼파라미터
-표 작성 시 이 디렉터리를 직접 인용할 것(상세: `experiments/ledger.yaml` meta.model_config_policy).
+참조 구현으로 `scripts/run_B1_S7_all16_official_baseline.py`를 이 방식으로 리팩터링했고,
+기존 하드코딩 리터럴과 값이 정확히 일치함을 확인 + `--smoke` 전체 실행으로 동작 검증했다.
+같은 날 A5가 3stat_nomean/15-dim으로 바뀌면서 B1_S7 자체는 4-stat/19-dim 기준 참고
+실행으로 남고, 신규 A5를 반영한 `scripts/run_B1_S12_all16_3stat_official_baseline.py`가
+동일한 configs/ 로드 방식으로 작성되어 **B1의 현행 공식 baseline이자 참조 구현**이 됐다
+(FeatLSTM 0.093037 best-of-16). **B1_S1~S6/I1~I23 등 이미 결과가 보고된 과거 스크립트는
+재현성 보존을 위해 소급 리팩터링하지 않는다** — 그대로 자기완결적 스냅샷 유지. 논문
+Methods/하이퍼파라미터 표 작성 시 이 디렉터리를 직접 인용할 것(상세: `experiments/ledger.yaml`
+meta.model_config_policy).

@@ -1,6 +1,7 @@
 # NASA Ames 공통 통제변수 (A1~A8) — Notion Experiment > Common Setup 표와 1:1 대응.
 # 단일 출처: 새 실험 스크립트는 이 파일을 scripts/_configs.py로 로드해서 쓸 것.
-# 확정 이력: A1~A8 2026-06-23, EXTRAPOLATED_RUNS(A2 갱신) 2026-07-02
+# 확정 이력: A1~A8 2026-06-23, EXTRAPOLATED_RUNS(A2 갱신) 2026-07-02,
+# A5 mean 제거/3-stat 전환 2026-07-06
 # (experiments/ledger.yaml meta.extrapolated_runs_policy 참조).
 
 a1_evaluation_protocol:
@@ -50,13 +51,16 @@ a4_segment:
   setting: Full
 
 a5_feature_dim:
-  hand_crafted: "Delta+Meta 19-dim (4 sensors x 4 stats [mean,rms,std,absmax] + 3 meta)"
-  n_stat: 4
-  stat_names: [mean, rms, std, absmax]
+  hand_crafted: "Delta+Meta 15-dim (4 sensors x 3 stats [rms,std,absmax] + 3 meta)"
+  n_stat: 3
+  stat_names: [rms, std, absmax]
+  dropped_stats:
+    - mean
+  decision: "2026-07-06: mean stat은 제거하고 3-stat_nomean을 공식 A5로 채택"
   exception: >
     ReprGRU/ReprLSTM/ReprTCN/WDCNN(zhang2017_WDCNN)은 raw 4-sensor 신호를 학습된
-    representation으로 사용 — A5 미준수, B-class 16-모델 통합비교(B1_S7)에서
-    사용자 명시 요청으로 예외 인정.
+    representation으로 사용 — A5 미준수, B-class 16-모델 통합비교(B1_S12, 3-stat/15-dim
+    공식 baseline)에서 사용자 명시 요청으로 예외 인정.
 
 a6_meta_features: [DOC, feed, material]
 

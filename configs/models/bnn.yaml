@@ -1,10 +1,10 @@
 # BNN — MC-Dropout Bayesian Neural Network (Gal & Ghahramani, 2016 근사기법).
 # 추론 시에도 Dropout을 활성 상태로 유지해 예측 분포의 불확실성을 근사.
-# 출처: scripts/run_B1_S7_all16_official_baseline.py (BNN_CFG, class BNNMlp).
+# 출처: scripts/run_B1_S12_all16_3stat_official_baseline.py (BNN_CFG, class BNNMlp).
 name: BNN
 model_type: DL
 family: run-independent-mlp
-input_representation: "Delta+Meta 19-dim (단일 run)"
+input_representation: "Delta+Meta 15-dim (3-stat_nomean, 단일 run)"
 architecture:
   hidden: [128, 64]
   dropout: 0.2
@@ -15,4 +15,4 @@ training:
   epochs: 300
   mc_samples: 30       # 추론 시 dropout 유지 후 평균낼 forward pass 횟수
 seeds: [0, 1, 2, 3, 4]
-official_baseline_rmse: 0.115958   # B1_S7, R2=0.648(최고 적합도)이나 RMSE는 중위
+official_baseline_rmse: 0.119894   # B1_S12(2026-07-06), 3-stat/15-dim 공식 baseline (±0.004724)
