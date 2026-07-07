@@ -2,7 +2,7 @@
 
 ICTC 2026 논문 작업의 Notion 마스터 페이지와 하위 페이지 맥락을 repo에 고정한 문서.
 어느 디바이스에서 clone해도 연구 배경/가설/도메인 지식을 Notion 접근 없이 파악할 수 있게 한다.
-(스냅샷 기준일: 2026-06-23, 2026-07-03 부분 갱신[§2 데이터/§3 Performance Objective/§3.1 신규실험], 2026-07-06 부분 갱신[§7.6 configs/ 단일출처]. Notion이 최신 원본이며, 본 문서는 요약·맥락 보존용.)
+(스냅샷 기준일: 2026-06-23, 2026-07-03 부분 갱신[§2 데이터/§3 Performance Objective/§3.1 신규실험], 2026-07-06 부분 갱신[§7.6 configs/ 단일출처], 2026-07-07 부분 갱신[§3 Performance Objective — absmax-only+noise-aug 진단 및 0.080mm 명목상 돌파, 전부 selection bias 미검증 비공식]. Notion이 최신 원본이며, 본 문서는 요약·맥락 보존용.)
 
 > 📒 **실험 ID ↔ 스크립트 ↔ Notion 매핑의 단일 출처는 이제 `experiments/ledger.yaml`**
 > (생성 리포트 `experiments/EXPERIMENTS.md`, `python scripts/gen_experiment_report.py`).
@@ -128,6 +128,7 @@ Segment-aware 입력 선택과 Run-sequence Modeling을 독립적인 두 기여 
 |---|---|---|---|
 | NASA Ames (B1 16모델 공식비교, 3-stat) | ≤ 0.080 mm | No | **FeatLSTM 0.093037**(B1_S12, 2026-07-06) |
 | NASA Ames (전체 프로젝트, I-class 앙상블 포함) | ≤ 0.080 mm | 근접 | **I16_S1+I20 PGA, 0.080786** — gap 0.000786mm |
+| NASA Ames (비공식 진단, nested-CV 미검증) | ≤ 0.080 mm | 🟡 명목상 달성 | I16_S3 정적 가중앙상블 **0.079096**(τ=0.01) — 아래 caveat 참조 |
 | PHM2010 | ≤ 10 µm | No | (후속연구) FeatLSTM 22.04 (raw feature) |
 
 > ✅ **A5 갱신 및 B1 공식 best 확정(2026-07-06)**: EXTRAPOLATED_RUNS 정책은 유지하되,
@@ -139,6 +140,19 @@ Segment-aware 입력 선택과 Run-sequence Modeling을 독립적인 두 기여 
 > 재실행되지 않았다.
 > 전체 프로젝트 best는 I-class 앙상블(I16+I20)이 여전히 별도로 앞섬(0.080786) — B1은 "통제된
 > 모델 비교" 트랙, I-class는 "탐색/앙상블" 트랙으로 성격이 다름.
+
+> 🟡 **Absmax-only 발견 + 0.080mm 명목상 돌파, 전부 비공식(2026-07-07)**: I1_S7~S10에서
+> Delta+Meta의 mean/rms/std/absmax 중 **absmax 하나만** 남기면(7-dim) FeatLSTM(0.086069)/
+> FeatGRU(0.087448)/FeatTCN(0.101161) 전부 공식 3-stat baseline을 앞섰고(XGBoost만 악화),
+> 여기에 noise augmentation(α=0.10)까지 더하면 **FeatLSTM 0.081749 / FeatGRU 0.082079**
+> (NASA gap<0.002mm, 단일모델 전체 최저치)까지 개선됐다. 이 base를 I16 pool에 넣고
+> GatingNet 재학습·KL 없이 정적 prior 가중치만 적용하면(I16_S3, τ=0.01) **0.079096**로
+> 0.080mm를 명목상 돌파한다. **그러나 absmax 선택·센서 개수 선택(AC-only는 대부분 모델에서
+> 오히려 악화, I1_S9)·α 선택·τ 선택 전부 같은 LOCV-15로 탐색+보고**한 것이라, I17(SFS 자동
+> 탐색)이 폐기된 것과 동일한 구조의 selection bias 위험이 있다. **nested-CV 검증 전까지
+> 이 라인의 어떤 수치도 공식으로 인정하지 않기로 사용자와 합의**했다. 상세:
+> `experiments/ledger.yaml` id=feature-component-ablation §S7~S10, id=full-pool-gating §S3,
+> id=ensemble-composition-ablation.
 
 > 단, E5_S1(Delta feature)에서 PHM2010 sequence 모델이 RF를 역전 (FeatLSTM delta 20.23 / FeatGRU raw+delta 20.39µm) — 본 repo 실험 라인 참조.
 
@@ -298,6 +312,7 @@ NASA 라인(B/I/E·H 시리즈)은 `datasets/nasa/raw_signal.csv`(gitignored)가
 - **prefix-fixed**(H12~H16) / **cai2020** (discarded — §3 "배제된 접근" 참조).
 - **li2026_LSTM notebook** (review-only — 저자 구현 의도와 논문 불일치로 실험 편입 보류, `docs/li2026_lstm_transfer_note.md` 참조).
 - **sun2025 knowledge-embedded KA-TCN** (planning-only — Run-level Sequential 후보이나 NASA 적용은 적응 구현, `docs/sun2025_knowledge_katcn_plan.md` 참조).
+- **ensemble-composition-ablation** (2026-07-07, Notion 미등록·ledger-only — 사용자 승인 시 등록) — sequence 모델(FeatGRU/FeatLSTM/FeatTCN/ReprGRU/ReprLSTM/WDCNN)을 제외한 run-independent 10모델만 단순평균하면 단일 FeatLSTM보다도 나쁨(0.112035 vs 0.092703) — 앙상블 구성 축에서도 핵심 가설 재확인. leave-one-model-out·weighted 재검증은 계획만, 미착수.
 
 ### 7.6 하이퍼파라미터 단일 출처 = `configs/` (2026-07-06)
 `experiments/ledger.yaml`이 실험 서사(무엇을 왜 했는가)의 단일 출처라면, **모델·기법의

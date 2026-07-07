@@ -489,8 +489,9 @@ experiments:
     dataset: NASA
     status: active
     leaderboard:
-      # S6가 S4(3stat_nomean, FeatLSTM 0.093037 best 유지)와 S5(feature-component 6조건)를
-      # 3-stat 축에서 합친 상위 superset — FeatGRU/RandomForest 신규 최저치도 포함.
+      # S10(2026-07-07)이 absmax-only+noise-aug로 S6보다 낮은 FeatLSTM/FeatGRU를 냄 —
+      # 단 S10은 4-dim(4센서×absmax만)이라 S6(15-dim 공식 A5)와 스키마가 달라 leaderboard
+      # 포인터는 여전히 공식 A5 기준인 S6를 가리킨다. S7~S10 수치는 note/아래 참고.
       predictions: experiments/executions/class_I/I1/S6/2026-07-06_140551_feature_component_3stat/metrics/predictions.csv
       schema: long
       model: best
@@ -502,7 +503,11 @@ experiments:
       - scripts/run_I1_S4_stat_ablation_extrapolated.py
       - scripts/run_I1_S5_feature_component_extrapolated.py
       - scripts/run_I1_S6_feature_component_3stat.py
-    best: "[A5 갱신 근거, 2026-07-06, EXTRAPOLATED_RUNS+3stat_nomean 축] FeatLSTM 0.093037(Delta+Meta, ±0.001517) — 4모델 scope 최저, B1_S12(16모델 통합)에서도 그대로 best-of-16으로 확정됨. [S6 신규] FeatGRU 최적=Raw+Delta+Meta(3stat) 0.096094(4stat 대비도, 3stat Delta+Meta 대비도 개선 — 단 B-class 공식 A5는 Delta+Meta이므로 이 Raw+Delta+Meta 변형은 I-class 참고치), RandomForest 최적=Raw+Delta+Meta(3stat) 0.119409. XGBoost만 4stat Delta+Meta(0.115710)가 3stat(0.115984)보다 근소하게 나음. **2026-07-06 사용자 결정: B-class 공식 A5를 Delta+Meta 15-dim(3stat_nomean: rms/std/absmax)으로 전환** — mean은 제거한다. B1_S12로 16모델 전체 확정 반영 완료."
+      - scripts/run_I1_S7_single_stat_ablation.py
+      - scripts/run_I1_S8_absmax_only_featgru_feattcn.py
+      - scripts/run_I1_S9_ac_only_absmax_vs_moving.py
+      - scripts/run_I1_S10_absmax_noise_aug.py
+    best: "[공식 A5(3-stat) 기준, 2026-07-06] FeatLSTM 0.093037(Delta+Meta, ±0.001517) — B1_S12(16모델)에서도 best-of-16으로 확정. [비공식 I-class 진단, 2026-07-07] S7~S10에서 mean/rms/std/absmax 중 absmax 하나만 남기면(7-dim) FeatLSTM/FeatGRU/FeatTCN 전부 공식 baseline을 앞섬(S8: 0.086069/0.087448/0.101161), S10에서 noise augmentation(α=0.10)까지 추가하면 FeatLSTM 0.081749/FeatGRU 0.082079까지 개선(NASA 0.080mm 목표 gap<0.002mm). **단 이 수치들은 stat 선택·α 선택 전부 동일 LOCV-15로 탐색+보고한 것이라 selection bias 검증(nested-CV) 전까지 비공식** — feature-component-ablation의 공식 A5(3-stat_nomean, 15-dim)는 변경되지 않았다."
     note: >
       I class — A3~A7(센서/segment/차원/meta) 탐색 허용(A1·A2·A8·MSE 고정). 2026-06-23
       재실행(loss MSE, 산출물 정책). S1=GRU AC+vT+vS(3센서) 6-feature-condition ablation:
@@ -565,6 +570,57 @@ experiments:
       B1_S12에서도 그대로 best-of-16 — 이 4모델 scope 결과가 16모델 전체로 일반화됨을
       확인(상세: feat-model-comparison §S12).
       exec: experiments/executions/class_I/I1/S6/2026-07-06_140551_feature_component_3stat
+
+      **S7~S10(2026-07-07, 비공식 진단 라인 — 아래 전부 selection bias caveat 적용)**:
+      S6까지는 "몇 개 stat을 남길까"(3-stat vs 4-stat) 축이었는데, S7부터는 "1개 stat만
+      남기면 어떻게 되는가"로 더 밀어붙임.
+
+      S7(mean/rms/std/absmax 중 1개, 4센서, Delta+Meta 7-dim, FeatLSTM+XGBoost) —
+      FeatLSTM은 absmax-only가 압도적 best **0.086069±0.003001**(공식 3-stat 0.093037
+      대비 -7.5%), XGBoost는 rms-only가 best 0.112495(공식 0.115984 대비 개선)이나
+      **absmax-only는 오히려 0.136998로 악화**(+18.1%) — 모델마다 최적 stat이 다름.
+
+      S8(S7의 absmax-only를 FeatGRU/FeatTCN까지 확장) — **3개 sequence 모델(LSTM/GRU/TCN)
+      전부** absmax-only에서 개선: FeatGRU 0.087448(-9.5%, 공식 0.096631 대비 최대 개선폭),
+      FeatTCN 0.101161(-6.9%, 공식 0.108679 대비). XGBoost만 예외로 악화 — "absmax-only는
+      sequence 아키텍처 특이적 이득"이라는 가설에 힘을 싣지만, 3개 모델 전부 **같은
+      15-case LOCV 분할을 공유**하므로 fold 특이성 자체를 배제하진 못함.
+
+      absmax 정의 확인(사용자 질문에 답): `np.abs(arr).max()` — 9000-timestep run 신호
+      전체에서 절댓값이 가장 큰 지점 딱 1개 값(분포 정보 없음, mean/rms/std와 성격이
+      완전히 다름).
+
+      S9(AC-only, absmax vs moving-absmax[window=3000/stride=1000, 7-window 평균],
+      5모델 FeatLSTM/FeatGRU/FeatTCN/XGBoost/RandomForest, Delta+Meta 4-dim) — **AC
+      하나로 줄이면 FeatLSTM(0.117389)/FeatGRU(0.107779)/XGBoost(0.149936)/
+      RandomForest(0.141539) 전부 4센서 버전보다 악화** — vT/vS/aS가 개별 상관은 약해도
+      (Spearman-vs-VB 랭킹에서 vT는 top-8에 없었음) AC와 결합 시 보완 정보를 제공하고
+      있었다는 반증. **FeatTCN만 예외**: AC-only Absmax **0.096466**로 4센서 버전
+      (0.101161)과 공식 baseline(0.108679) 둘 다 갱신 — 모델마다 "센서 몇 개"에 대한
+      답도 갈림. moving-absmax는 AC-only에서도 거의 전부(RandomForest 제외) plain
+      absmax보다 나쁨 — smoothing 가설 기각, 단일 스파이크 값 자체가 window 평균보다
+      유용한 신호를 담고 있음.
+
+      S10(S7/S8의 absmax-only 7-dim feature에 I4_S2/S3식 noise augmentation 적용,
+      FeatLSTM+FeatGRU만) — σ_d=α×std(raw_d), 매 epoch train raw에 가우시안 노이즈
+      추가 후 delta 계산(test는 clean), α∈{0.05,0.10,0.15,0.20}. **α=0.10에서
+      FeatLSTM 0.081749, FeatGRU 0.082079** — NASA 목표(0.080mm) gap 0.0017~0.0021,
+      단일 모델로는 프로젝트 전체 최저치(참고: 앙상블 공식 best I16=0.080965).
+      α는 뒤집힌 U자(0.05<0.10 개선, 0.10>0.15>0.20 방향은 아니고 0.10이 sweet spot,
+      0.15/0.20 다시 악화) — I4_S2/S3에서 구 19-dim feature 기준 찾은 α=0.15 최적과는
+      다른 sweet spot(feature가 달라졌으니 당연).
+
+      **[중요 caveat, S7~S10 전체 적용]** absmax 선택(S7)·센서 개수 선택(S9)·α 선택(S10)
+      전부 **같은 LOCV-15 15-case 세트로 "탐색"과 "보고"를 동시에 수행** — I17(198회 SFS
+      자동탐색)이 selection leakage로 폐기된 것과 동일한 구조의 위험(다만 매 축마다 사람이
+      설계한 3~5개 후보 비교라 I17보다 다중비교 인플레이션은 작음, 0은 아님). **사용자와
+      합의(2026-07-07): 이 라인의 어떤 수치도 nested-CV(outer 15-fold 평가, inner
+      14-fold에서만 stat/센서/α 선택) 검증 전까지 B-class 공식 baseline으로 승격하지
+      않는다** — 전부 I-class 진단으로만 취급.
+      exec: experiments/executions/class_I/I1/S7/2026-07-07_090648_single_stat_ablation,
+      class_I/I1/S8/2026-07-07_091952_absmax_only_featgru_feattcn,
+      class_I/I1/S9/2026-07-07_093037_ac_only_absmax_vs_moving,
+      class_I/I1/S10/2026-07-07_094526_absmax_noise_aug
     legacy_results:
       - result: "(구 feature component ablation 실행, 구 정책)"
         bucket: superseded
@@ -1096,7 +1152,8 @@ experiments:
       - scripts/_i16_pool_cache.py
       - scripts/run_I16_S1_full_pool_gating.py
       - scripts/run_I16_S2_finetau_and_diagnosis.py
-    best: "prior_E_sharper(τ=0.007) RMSE=0.080965±0.002223 (Δ_I11=−0.002094) — I11(0.083059) 갱신, 전체 NEW BEST. 성공기준(Δ<-0.003)은 미세 τ탐색(S2, 0.006~0.009)으로도 돌파 못함 — τ만으로는 한계로 확정. Case1 제외(14-case) RMSE=0.074196±0.001725(R²=0.865) — Case1이 지표를 크게 끌어올림. GatingNet 추론시간=0.0151ms/run(gate 단독, base 16모델 forward 미포함)."
+      - scripts/run_I16_S3_static_weighted_improved_base.py
+    best: "[공식] prior_E_sharper(τ=0.007) RMSE=0.080965±0.002223 (Δ_I11=−0.002094) — I11(0.083059) 갱신, 전체 NEW BEST(2026-07-01). 성공기준(Δ<-0.003)은 미세 τ탐색(S2, 0.006~0.009)으로도 돌파 못함 — τ만으로는 한계로 확정. Case1 제외(14-case) RMSE=0.074196±0.001725(R²=0.865). GatingNet 추론시간=0.0151ms/run. [비공식, S3, 2026-07-07] GatingNet 학습·KL 없이 이 pool의 FeatLSTM/FeatGRU를 I1_S10 absmax+noise-aug(0.081749/0.082079)로 교체하고 정적 prior 가중치(softmax(-RMSE/τ), 학습 없음)만 적용 → τ=0.01에서 RMSE=**0.079096**로 NASA 0.080mm 목표를 명목상 첫 돌파(τ=0.007도 0.080014로 I16_S1 원 결과보다 낮음) — **단 I1_S7~S10과 동일한 selection bias caveat이 그대로 적용되는 비공식 수치이며, nested-CV 검증 전까지 공식 best로 인정하지 않는다**."
     note: >
       I class(2026-07-01, 사용자 요청) — CarryForward를 제외한 전 모델 계열(16개: FeatLSTM/
       FeatGRU/FeatTCN/ReprGRU/ReprLSTM/WDCNN/BNN/XGBoost/SVR/RandomForest/GPR/ElasticNet/
@@ -1138,6 +1195,26 @@ experiments:
       I6_S2("weights≈prior 고정")와 동일 계열의 구조적 한계 재확인.
       exec: experiments/executions/class_I/I16/S1/2026-07-01_114220_*,
       class_I/I16/S2/2026-07-01_125922_finetau_and_diagnosis
+
+      S3(2026-07-07, 비공식 진단) — 같은 날 진행된 I1_S7~S10(feature-component-ablation
+      참조)에서 FeatLSTM/FeatGRU가 Absmax-only(7-dim)+noise augmentation(α=0.10)으로
+      각각 0.081749/0.082079까지 개선됨을 확인한 뒤, "GatingNet을 다시 학습하지 않고
+      이 개선된 base로 prior 공식만 재적용하면 어떻게 되는가"를 확인. 방법: I16 pool
+      14개 모델은 그대로 두고 FeatLSTM/FeatGRU만 교체, softmax(-RMSE/τ)를 **학습 없이
+      그대로 정적 가중치**로 적용(GatingNet forward/backward 자체가 없음, KL loss도 없음).
+      결과: τ=0.005→0.080628, **τ=0.007→0.080014**(I16_S1 원 결과 0.080965보다 이미 낮음,
+      학습된 gate 없이), **τ=0.01→0.079096(전체 최저, NASA 0.080mm 명목상 돌파)**,
+      τ=0.02→0.079718, τ=0.05→0.084025(flat이 다시 최악, S1과 같은 패턴). 참고로 비가중
+      단순평균(교체 pool, 16개)은 0.088419로 훨씬 나쁨 — 가중치 자체는 여전히 중요.
+      τ 최적점이 S1의 0.007에서 0.01로 이동한 것은 LSTM/GRU 성능이 거의 동률(0.0817 vs
+      0.0817)이 되어 prior가 덜 뾰족해도 되기 때문으로 추정.
+      **caveat(feature-component-ablation §S7~S10과 동일, 여기서는 한 겹 더 쌓임)**:
+      이 숫자는 absmax 선택 + α=0.10 선택 + 이번 τ 선택까지 **3개 축 전부를 같은
+      LOCV-15로 탐색+보고**한 결과다 — "NASA 목표 돌파"라는 상징적 문턱을 넘었다는 점이
+      오히려 검증 없이 발표하기엔 더 조심스러운 이유가 된다. **사용자와 합의(2026-07-07):
+      nested-CV로 이 3개 선택을 outer-fold 밖에서 재현했을 때도 비슷한 성능이 나오는지
+      확인하기 전까지는 "돌파"로 인정하지 않는다.**
+      exec: experiments/executions/class_I/I16/S3/2026-07-07_101020_static_weighted_improved_base
 
   - id: ensemble-composition-ablation
     notion_id: null   # 미등록 — Notion 페이지 생성은 사용자 승인 필요, 등록 전까지 ledger-only

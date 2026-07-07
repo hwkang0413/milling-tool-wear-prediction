@@ -2,7 +2,7 @@
 
 VB(공구 flank wear) 예측을 위해 지금까지 시도한 접근과 그 결과를 한 곳에 정리한다.
 판정 범례: ✅ 채택 · ⚠️ 중립/무이득 · ❌ 기각 · 🟡 보류 · 🔴 폐기(인용금지) · 🚧 진행/미완.
-(기준일 2026-06-23, 2026-07-03 부분 갱신[B1_S7/B1_S8/B4_S2/E3_S1], 2026-07-06 부분 갱신[§13.6 configs/ 단일출처, A5 3-stat 전환+B1_S12 확정, Li2026 LSTM 검토 보류/Sun2025 KA-TCN 계획]. 실험 ID/매핑 단일 출처는 `experiments/ledger.yaml`, 배경은 `ICTC2026_research_context.md`.)
+(기준일 2026-06-23, 2026-07-03 부분 갱신[B1_S7/B1_S8/B4_S2/E3_S1], 2026-07-06 부분 갱신[§13.6 configs/ 단일출처, A5 3-stat 전환+B1_S12 확정, Li2026 LSTM 검토 보류/Sun2025 KA-TCN 계획], 2026-07-07 부분 갱신[I1_S7~S10 absmax-only+noise-aug 진단, I16_S3 정적 가중앙상블 진단(0.080mm 명목상 돌파, 미검증), ensemble-composition-ablation 신설 — 전부 selection bias 미검증 I-class]. 실험 ID/매핑 단일 출처는 `experiments/ledger.yaml`, 배경은 `ICTC2026_research_context.md`.)
 
 > 🔤 표기(기호·모델명·용어) 통일은 `docs/notation.md` 참조 (원본은 Notion Knowledge Base → Notation). (2026-07-02)
 
@@ -18,6 +18,7 @@ VB(공구 flank wear) 예측을 위해 지금까지 시도한 접근과 그 결�
 |---|---|---|---|
 | NASA Ames (B1, 16모델 공식비교, 3-stat) | ≤ 0.080 mm | **FeatLSTM 0.093037**(B1_S12, 2026-07-06) | pre-A5-change: FeatLSTM 0.094252(B1_S7, 4-stat/19-dim) |
 | NASA Ames (전체 프로젝트, I-class 앙상블) | ≤ 0.080 mm | I16_S1+I20 PGA **0.080786** | — |
+| NASA Ames (비공식 진단, 2026-07-07) | ≤ 0.080 mm | 🟡 I16_S3 정적 가중앙상블 **0.079096**(τ=0.01) — 명목상 돌파 | **selection bias 미검증, 공식 아님**(아래 캐비엇 박스) |
 | PHM2010 (VB_max) | ≤ 10 µm | (후속연구) | FeatLSTM 20.23 µm (delta feature) |
 
 > ✅ **A5 갱신 및 B1 공식 best 확정(2026-07-06)**: B-class 공식 A5를 Delta+Meta
@@ -31,6 +32,27 @@ VB(공구 flank wear) 예측을 위해 지금까지 시도한 접근과 그 결�
 > ⚠️ **LOCV-15 해석 caveat(2026-07-03)**: 15-case 중 14개는 같은 (DOC,feed,material) 형제
 > case가 항상 train에 존재 — cross-condition이 아니라 **cross-specimen 일반화** 테스트임.
 > 상세: memory `project_locv_sibling_condition_caveat`.
+
+> 🟡 **Absmax-only 발견 + 0.080mm 명목상 돌파(2026-07-07, 전부 비공식 — nested-CV 검증 전)**:
+> mean/rms/std/absmax 중 **absmax 하나만** 남긴 Delta+Meta(7-dim, 4센서)가 FeatLSTM/
+> FeatGRU/FeatTCN 전부에서 공식 3-stat baseline을 앞섰다(I1_S7/S8: 0.086069/0.087448/
+> 0.101161, XGBoost만 악화 — sequence 아키텍처 특이적 이득으로 추정). 여기에 I4식 noise
+> augmentation(α=0.10)을 더하면(I1_S10) **FeatLSTM 0.081749 / FeatGRU 0.082079**로
+> NASA 목표까지 gap 0.002mm 미만 — 단일 모델로는 프로젝트 전체 최저치. 이 개선된
+> FeatLSTM/FeatGRU를 I16의 16-모델 pool에 넣고 **GatingNet 재학습·KL 없이 정적 prior
+> 가중치**(softmax(-RMSE/τ), τ=0.01)만 적용하면(I16_S3) **RMSE=0.079096**로 이 프로젝트에서
+> 처음 0.080mm 문턱을 명목상 넘는다.
+>
+> **그러나 이 라인 전체(absmax 선택·센서 개수 선택·α 선택·τ 선택)는 같은 LOCV-15
+> 15-case 세트로 "탐색"과 "보고"를 동시에 수행한 것** — I17(198회 SFS 자동탐색)이
+> selection leakage로 전면 폐기된 것과 동일한 구조의 위험이다(`feedback_locv_selection_
+> bias_search_vs_manual`). 후보 수가 적어(축마다 3~5개) I17만큼 심각하진 않지만 0은
+> 아니다. **사용자와 합의: nested-CV(outer 15-fold 평가·inner 14-fold에서만 선택)로
+> 재검증하기 전까지 이 라인의 어떤 수치도 B-class 공식 baseline이나 프로젝트 공식
+> best로 인정하지 않는다** — 전부 I-class 진단으로만 취급. AC 센서 단독으로 줄이면
+> (I1_S9) 대부분의 모델이 오히려 악화(FeatTCN만 예외) — "AC가 지배적"이라는 EDA
+> 관찰만으로 센서를 줄이면 안 된다는 반증도 같이 나왔다. 상세: `experiments/ledger.yaml`
+> id=feature-component-ablation §S7~S10, id=full-pool-gating §S3.
 
 ---
 
