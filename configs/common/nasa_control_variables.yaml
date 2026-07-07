@@ -1,7 +1,9 @@
 # NASA Ames 공통 통제변수 (A1~A8) — Notion Experiment > Common Setup 표와 1:1 대응.
 # 단일 출처: 새 실험 스크립트는 이 파일을 scripts/_configs.py로 로드해서 쓸 것.
-# 확정 이력: A1~A8 2026-06-23, EXTRAPOLATED_RUNS(A2 갱신) 2026-07-02,
-# A5 mean 제거/3-stat 전환 2026-07-06
+# 확정 이력: A1~A8 2026-06-23, A5 mean 제거/3-stat 전환 2026-07-06,
+# EXTRAPOLATED_RUNS(Case7 Run8, C7R8)는 2026-07-02 Baseline Protocol로 도입되어
+# 2026-07-07부로 A2의 영구적 공식 구성요소로 확정(더 이상 "실험적 protocol"이 아니라
+# excluded_runs/non_observed_runs와 동급의 A2 항목).
 # (experiments/ledger.yaml meta.extrapolated_runs_policy 참조).
 
 a1_evaluation_protocol:
@@ -16,7 +18,7 @@ a2_data_and_label:
   excluded_runs:          # 비정상 run 제거
     - [2, 1]
     - [12, 1]
-  extrapolated_runs:      # 2026-07-02 공식 Baseline Protocol로 승격
+  extrapolated_runs:      # 공식 A2 구성요소(2026-07-02 도입, 2026-07-07 영구 확정) — C7R8
     "7,8": 0.477404       # Case7 Run8, time-linear extrapolation, R2=0.9682
   non_observed_runs:      # VB 보간/대치 run — RMSE 집계에서 제외 (관측치 아님)
     - [1, 2]

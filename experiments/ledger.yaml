@@ -80,7 +80,13 @@ meta:
     counter-check로 별도 수행.
     **2026-07-02 사용자 결정: 이 정책을 공식 Baseline Protocol로 승격.** 앞으로 신규 B/I
     실험은 EXTRAPOLATED_RUNS를 포함한 이 preprocess()를 기준으로 삼는다(B1_S1 등 구 실행은
-    소급 변경하지 않되, "공식"이라는 표현은 이후 신규 실행 기준). 참조 구현 = B1_S7(16-모델
+    소급 변경하지 않되, "공식"이라는 표현은 이후 신규 실행 기준).
+    **2026-07-07 재확정(사용자 지시): EXTRAPOLATED_RUNS(C7R8)를 A2의 영구적 공식
+    통제변수로 승격.** 더 이상 "채택 여부를 논의 중인 protocol"이 아니라 excluded_runs/
+    non_observed_runs와 동급인 A2의 고정 구성요소다 — `configs/common/
+    nasa_control_variables.yaml`의 a2_data_and_label.extrapolated_runs, `docs/
+    ICTC2026_methods_and_results.md` §13.1 A2 행, Notion Outline/Experiment 페이지의
+    A2 행에 반영됨. 참조 구현 = B1_S7(16-모델
     통합 비교, scripts/run_B1_S7_all16_official_baseline.py) — I16 pool과 동일한 16개 모델
     (FeatLSTM/FeatGRU/FeatTCN/ReprGRU/ReprLSTM/WDCNN/BNN/XGBoost/SVR/RandomForest/GPR/
     ElasticNet/Lasso/Ridge/FeatureMLP/PLSR)을 이 baseline 위에서 통일 비교. **A5 예외 명시**:

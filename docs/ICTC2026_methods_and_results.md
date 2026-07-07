@@ -219,7 +219,7 @@ VB(공구 flank wear) 예측을 위해 지금까지 시도한 접근과 그 결�
 | # | 항목 | 기준값 |
 |---|---|---|
 | A1 | 평가 프로토콜 | LOCV-15, observed-VB-only, `NON_OBSERVED_RUNS` 제외, `EXCLUDED_RUNS={(2,1),(12,1)}` |
-| A2 | 데이터/라벨 | case 15, VB, 선형보간 VB, run=1 제거 |
+| A2 | 데이터/라벨 | case 15, VB, 선형보간 VB, run=1 제거, **EXTRAPOLATED_RUNS(Case7 Run8=0.477404, C7R8) 포함 — 2026-07-07 영구 확정** |
 | A3 | 센서 세트 | AC+vT+vS+aS (4센서) |
 | A4 | Segment | `datasets/nasa/cutting_segment_index.csv` 단일 출처 |
 | A5 | Feature 차원 | Delta+Meta 15-dim = 4센서 x 3-stat(rms,std,absmax) + meta 3; mean 제거 |
