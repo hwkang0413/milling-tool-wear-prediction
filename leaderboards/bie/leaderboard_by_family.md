@@ -20,7 +20,7 @@
 | Exp | Variant | RMSE | R² | MAE | seeds |
 |---|---|---|---|---|---|
 | I15: IMMD + MonoReg 결합 (3-way DWA, FeatLSTM/FeatGRU) | `Baseline` | 0.084666 ± 0.0023 | +0.740 | 0.071112 | 5 |
-| I5: Feature Noise Augmentation — All B1 Statistical Models | `NoiseAug_a15` | 0.088379 ± 0.0007 | +0.634 | 0.074409 | 5 |
+| I5: Feature Noise Augmentation — All B1 Statistical Models | `NoiseAug_a20` | 0.087677 ± 0.0015 | +0.629 | 0.073668 | 5 |
 | B1: Comparison: Feature-based Model | `Baseline` | 0.093037 ± 0.0015 | +0.530 | 0.078090 | 5 |
 | B4: Shuffled-Sequence Ablation — Run-sequence model이 순서를 쓰는가 | `ordered` | 0.093037 ± 0.0015 | +0.530 | 0.078090 | 5 |
 | I1: Ablation: Feature component | `Delta+Meta` | 0.093037 ± 0.0015 | +0.530 | 0.078090 | 5 |

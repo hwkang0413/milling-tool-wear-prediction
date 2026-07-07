@@ -14,8 +14,8 @@
 | 5 | I | I6: KL Ensemble: Noise-Aug FeatLSTM + FeatGRU + GPR | **Ensemble** | `prior_A` | 0.084386 ± 0.0008 | +0.713 | 0.069036 | 5 |
 | 6 | I | I15: IMMD + MonoReg 결합 (3-way DWA, FeatLSTM/FeatGRU) | FeatLSTM | `Baseline` | 0.084666 ± 0.0023 | +0.740 | 0.071112 | 5 |
 | 7 | I | I14: Run-order Monotonicity-Consistency Regularization (PLPR 변형, FeatLSTM/FeatGRU) | FeatGRU | `Baseline` | 0.085404 ± 0.0024 | +0.730 | 0.069925 | 5 |
-| 8 | B | B5: ID-SWE — Inverse-Disagreement Sequence-Weighted Ensemble | **Ensemble** | `kl_1.0` | 0.088358 ± 0.0000 | +0.663 | 0.072295 | 1 |
-| 9 | I | I5: Feature Noise Augmentation — All B1 Statistical Models | FeatLSTM | `NoiseAug_a15` | 0.088379 ± 0.0007 | +0.634 | 0.074409 | 5 |
+| 8 | I | I5: Feature Noise Augmentation — All B1 Statistical Models | FeatLSTM | `NoiseAug_a20` | 0.087677 ± 0.0015 | +0.629 | 0.073668 | 5 |
+| 9 | B | B5: ID-SWE — Inverse-Disagreement Sequence-Weighted Ensemble | **Ensemble** | `kl_1.0` | 0.088358 ± 0.0000 | +0.663 | 0.072295 | 1 |
 | 10 | B | B1: Comparison: Feature-based Model | FeatLSTM | `Baseline` | 0.093037 ± 0.0015 | +0.530 | 0.078090 | 5 |
 | 11 | B | B4: Shuffled-Sequence Ablation — Run-sequence model이 순서를 쓰는가 | FeatLSTM | `ordered` | 0.093037 ± 0.0015 | +0.530 | 0.078090 | 5 |
 | 12 | I | I1: Ablation: Feature component | FeatLSTM | `Delta+Meta` | 0.093037 ± 0.0015 | +0.530 | 0.078090 | 5 |

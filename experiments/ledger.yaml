@@ -803,23 +803,37 @@ experiments:
     dataset: NASA
     status: active
     leaderboard:
-      predictions: experiments/executions/class_I/I5/S1/2026-06-26_105338_noise_all_b1/metrics/predictions.csv
+      predictions: experiments/executions/class_I/I5/S2/2026-07-07_112455_noise_all_b1_3stat/metrics/predictions.csv
       schema: long
       model: best
     scripts:
       - scripts/run_I5_S1_noise_aug_all_b1.py
+      - scripts/run_I5_S2_noise_aug_all_b1_3stat.py
     best: >
-      S1 FeatLSTM::NoiseAug_a15 RMSE=0.088379±0.000710 (R²=0.634/MAE=0.074) —
-      13종 통계-feature 모델 전체(ML 8+DL-Tab 2+DL-Seq 3)에 noise aug 적용, α∈{0.10~0.30}.
-      DL-Seq 최대 수혜: FeatGRU -13.5%(a25=0.0895), FeatTCN -9.5%(a30=0.1022), FeatLSTM -7.9%(a15=0.0884).
-      SVR 유일 손해(RBF 커널 거리 의존). 선형모델 높은α(a25-30) 선호, 커널/트리 낮은α(a10) 선호.
-      exec: I5/S1/2026-06-26_105338_noise_all_b1.
+      [현 공식 A5=3-stat_nomean+C7R8, S2, 2026-07-07] FeatLSTM::NoiseAug_a20
+      RMSE=0.087677±0.001472(R²=0.629/MAE=0.074) — 13종 전체 재실행, α∈{0.10~0.30}
+      동일. DL-Seq 최대 수혜: FeatGRU -8.8%(Baseline 0.096155→a25=0.087690), FeatTCN
+      -7.5%(Baseline 0.108755→a30=0.100630), FeatLSTM -5.8%(Baseline 0.093037→a20=
+      0.087677). FeatLSTM::Baseline(0.093037)이 B1_S12과 정확히 일치(sanity). S1(구
+      4-stat, pre-A5-change)은 참고값으로 보존.
+      exec: I5/S2/2026-07-07_112455_noise_all_b1_3stat.
     note: >
       I5(2026-06-26): I4의 FeatLSTM 결과를 B1 전체 모델로 확장. ML/DL-Tab/DL-Seq
       모델 유형별 noise 전략 구분(ML: per-seed 1회, DL-Tab: per-epoch+clean scaler,
       DL-Seq: per-epoch per-case raw matrix). α = noise_std / feature_std 비율.
       제외: CarryForward(훈련없음), SignalCNN/SignalGRU(raw-signal temporal, B1_S4).
-      소요: 1829.3s. commit 5bef74e.
+      S1 소요: 1829.3s. commit 5bef74e.
+
+      S2(2026-07-07, 3-stat 보완실험) — 2026-07-06 공식 A5 전환(4-stat→3-stat_nomean)과
+      EXTRAPOLATED_RUNS(C7R8) 정책(2026-07-02, S1 실행 당시엔 미적용) 둘 다 반영해 재실행.
+      13개 모델·α 6-arm·하이퍼파라미터·noise 전략 전부 S1과 완전히 동일, N_STAT(4→3)과
+      preprocess()의 EXTRAPOLATED_RUNS 삽입만 변경(diff 최소화를 위해 S1 파일을 그대로
+      복사 후 이 두 지점만 수정). **결과**: FeatLSTM::Baseline=0.093037(B1_S12과 정확히
+      일치, sanity), best arm은 여전히 noise 증강 쪽(a20=0.087677, -5.8%). FeatGRU
+      -8.8%(a25), FeatTCN -7.5%(a30) — DL-Seq 3종 전부 noise aug로 여전히 개선되나
+      개선폭은 S1(4-stat, C7R8 없음) 대비 다소 작아짐(FeatGRU -13.5%→-8.8%). ML 모델
+      대부분 큰 변화 없음(±1~3%p 수준). 소요 1762.3s.
+      exec: experiments/executions/class_I/I5/S2/2026-07-07_112455_noise_all_b1_3stat
 
   - id: noise-aug-kl-ensemble
     notion_id: I6
@@ -1188,7 +1202,9 @@ experiments:
       - scripts/run_I16_S1_full_pool_gating.py
       - scripts/run_I16_S2_finetau_and_diagnosis.py
       - scripts/run_I16_S3_static_weighted_improved_base.py
-    best: "[공식] prior_E_sharper(τ=0.007) RMSE=0.080965±0.002223 (Δ_I11=−0.002094) — I11(0.083059) 갱신, 전체 NEW BEST(2026-07-01). 성공기준(Δ<-0.003)은 미세 τ탐색(S2, 0.006~0.009)으로도 돌파 못함 — τ만으로는 한계로 확정. Case1 제외(14-case) RMSE=0.074196±0.001725(R²=0.865). GatingNet 추론시간=0.0151ms/run. [비공식, S3, 2026-07-07] GatingNet 학습·KL 없이 이 pool의 FeatLSTM/FeatGRU를 I1_S10 absmax+noise-aug(0.081749/0.082079)로 교체하고 정적 prior 가중치(softmax(-RMSE/τ), 학습 없음)만 적용 → τ=0.01에서 RMSE=**0.079096**로 NASA 0.080mm 목표를 명목상 첫 돌파(τ=0.007도 0.080014로 I16_S1 원 결과보다 낮음) — **단 I1_S7~S10과 동일한 selection bias caveat이 그대로 적용되는 비공식 수치이며, nested-CV 검증 전까지 공식 best로 인정하지 않는다**."
+      - scripts/_i16_pool_cache_3stat.py
+      - scripts/run_I16_S4_full_pool_gating_3stat.py
+    best: "[공식, 여전히 유효] prior_E_sharper(τ=0.007) RMSE=0.080965±0.002223 (Δ_I11=−0.002094) — I11(0.083059) 갱신, 전체 프로젝트 공식 best(2026-07-01). 성공기준(Δ<-0.003)은 미세 τ탐색(S2)으로도 돌파 못함. Case1 제외(14-case) RMSE=0.074196. [비공식, S3, 2026-07-07] GatingNet 학습 없이 정적 prior만 적용 → τ=0.01에서 0.079096(명목상 0.080mm 돌파) — selection bias 미검증, 트랙 종결(추가 검증 안 함). [3-stat 보완, S4, 2026-07-07] FeatLSTM/FeatGRU를 B1_S12(plain 3-stat)로, ML모델을 I5_S2(3-stat)로 교체 → RMSE=0.093046로 크게 악화 — **원인은 3-stat이 아니라 I14/I15(MonoReg/IMMD 강화)가 이번 pass에 빠져 pool의 최강 모델 2개가 약화됐기 때문**. I16의 '진짜' 3-stat 공식 baseline을 확정하려면 I14/I15도 재실행 필요 — 그때까지 I16 공식 best는 S1(0.080965, pre-A5-change) 유지."
     note: >
       I class(2026-07-01, 사용자 요청) — CarryForward를 제외한 전 모델 계열(16개: FeatLSTM/
       FeatGRU/FeatTCN/ReprGRU/ReprLSTM/WDCNN/BNN/XGBoost/SVR/RandomForest/GPR/ElasticNet/
@@ -1251,6 +1267,27 @@ experiments:
       판단해 진행하지 않는다 — 이 0.079096은 "돌파"로 인정하지 않고 I-class 비공식 진단으로
       남긴다. 전체 프로젝트 공식 best는 그대로 I16_S1+I20(0.080786)이다.
       exec: experiments/executions/class_I/I16/S3/2026-07-07_101020_static_weighted_improved_base
+
+      S4(2026-07-07, 3-stat 보완실험) — 사용자 지정 순서([B4,I5,I16])에 따라 pool을
+      3-stat_nomean+C7R8로 갱신한 정식(GatingNet 재학습) 버전. FeatLSTM/FeatGRU는
+      B1_S12(현 공식 3-stat baseline, 0.093037/0.096631)로 교체, 10개 ML/DL-Tab
+      noise-aug 모델은 I5_S2(3-stat+C7R8, 원 pool과 동일 arm 식별자 유지)로 교체.
+      **FeatTCN/ReprGRU/ReprLSTM/WDCNN은 교체하지 않음** — 이들의 root(I8 HPO,
+      I3 pretext)는 이번 순서([B4,I5,I16])에 포함되지 않아 pre-A5-change/A5-무관
+      상태 그대로 둠(명시적 scope 제한, 누락 아님). GatingNet 구조·prior 공식·τ
+      5-arm·λ_KL 전부 S1과 동일, 코드도 run_I16_S1의 함수를 그대로 import해 재사용.
+      **결과(예상 밖의 큰 악화)**: τ=0.05(flat) 최선 RMSE=**0.093046**(Δ_I11=+0.010764) —
+      S1의 0.080965보다 훨씬 나쁘고, 심지어 단일 FeatLSTM(0.093037)보다도 사실상
+      개선이 없음(gate가 사실상 아무 가치를 못 더함). **원인은 3-stat 전환이 아니라
+      FeatLSTM/FeatGRU를 MonoReg/IMMD 강화판(I15_S3 0.084666/I14_S3 0.085404)에서
+      plain B1_S12(0.093037/0.096631)로 낮춘 것이 지배적** — 두 모델의 개별 성능
+      저하폭(+0.0084/+0.0112)이 ML 모델들의 3-stat 갱신 폭(대부분 ±1~3%p)보다
+      훨씬 크다. 즉 **"3-stat이 앙상블에 나쁘다"가 아니라 "이번 pass가 I14/I15
+      재실행을 포함하지 않아 pool의 최강 모델 2개가 약화된 채로 갱신됐다"**는 해석이
+      맞다. **결론**: I16을 진정한 "현 A5 기준 공식 baseline"으로 확정하려면 I14/I15도
+      3-stat+C7R8로 재실행한 뒤 그 결과를 pool에 넣어야 한다 — 이번 S4는 그 전 단계의
+      중간 결과로만 취급, I16의 공식 best는 여전히 S1(0.080965, pre-A5-change).
+      exec: experiments/executions/class_I/I16/S4/2026-07-07_115502_full_pool_gating_3stat
 
   - id: ensemble-composition-ablation
     notion_id: null   # 미등록 — Notion 페이지 생성은 사용자 승인 필요, 등록 전까지 ledger-only
