@@ -1139,6 +1139,57 @@ experiments:
       exec: experiments/executions/class_I/I16/S1/2026-07-01_114220_*,
       class_I/I16/S2/2026-07-01_125922_finetau_and_diagnosis
 
+  - id: ensemble-composition-ablation
+    notion_id: null   # 미등록 — Notion 페이지 생성은 사용자 승인 필요, 등록 전까지 ledger-only
+    thread: run-sequence
+    dataset: NASA
+    status: active
+    kind: ensemble
+    scripts:
+      - scripts/run_ensemble_composition_ablation.py
+    best: "[S1 quick-check, 2026-07-07] Sequence-only(6모델) 단순평균 RMSE=0.091789 vs Run-independent-only(10모델) 단순평균 RMSE=0.112035 — Δ=+0.020246(+22.1%, run-independent 쪽이 크게 열위). 전체 16모델 단순평균=0.094962는 sequence-only보다도 나쁨(약한 모델이 섞여 희석). 단일 최고 FeatLSTM(seed-avg 기준)=0.092703."
+    note: >
+      **동기**: B5(ID-SWE)·I16(Full-Pool GatingNet) 등 기존 앙상블 실험은 전부 "어떻게
+      가중치를 줄까"(combination method)만 다뤘고, "sequence 모델을 pool에 넣을 필요가
+      실제로 있는가"(pool composition) 자체를 격리해서 본 적이 없었다. 사용자 질문
+      ("Run-level sequential 모델 없이 단순평균하면?")에 답하려고 B1_S12(16모델 공식
+      baseline)의 이미 계산된 held-out 예측을 재학습 없이 post-hoc으로 재조합해 확인.
+
+      **S1(2026-07-07, quick-check)**: 방법론은 B5/B6_S1의 E0(mean ensemble)와 동일 —
+      모델별 5-seed 예측을 먼저 seed-평균해 (case,run)당 1개 예측으로 만든 뒤, pool 내
+      모델들을 단순(비가중) 평균. 3-way 비교:
+        - Run-independent-only(10): Ridge/RandomForest/XGBoost/SVR/FeatureMLP/BNN/GPR/
+          ElasticNet/Lasso/PLSR → RMSE=0.112035, R²=0.676
+        - Sequence-only(6): FeatGRU/FeatLSTM/FeatTCN/ReprGRU/ReprLSTM/WDCNN →
+          RMSE=0.091789, R²=0.580
+        - Full-pool(16, CarryForward 제외, I16과 동일 정의): RMSE=0.094962, R²=0.726
+      **핵심 발견**: run-independent만 평균내면 단일 FeatLSTM(0.0927) 하나보다도 나쁘다
+      (+0.0193). sequence-only 평균은 오히려 16개 전부 평균보다 낮다(0.0918<0.0950) —
+      단순평균이라는 가장 기초적인 결합에서도 약한 run-independent 모델들이 섞여 들어가면
+      강한 sequence 신호가 희석된다는 뜻. R²는 반대 방향(run-independent-only가 더 높음)
+      인데, 이는 RMSE(절대오차 제곱 기반)와 R²(분산 설명력)가 다른 실패모드를 반영하기
+      때문 — run-independent 모델들은 평균적 추세는 잘 맞히지만 극단치(고마모 case)에서
+      크게 못 미친 것으로 추정(별도 확인 필요, 아래 S2 후보).
+
+      **[계획] S2 (미착수) — leave-one-model-out 분해**: full-pool(16)에서 sequence
+      모델을 하나씩 빼며(15→10개 조합) RMSE 변화를 추적, "sequence 모델 중 어느 것이
+      pool 기여도가 가장 큰지" 개별 기여도를 분리. 마찬가지로 run-independent 쪽도
+      하나씩 빼서 대조.
+
+      **[계획] S3 (미착수) — weighted 결합으로 격차가 줄어드는지 검증**: run-independent-
+      only(10모델) pool에 I16과 동일한 GatingNet(prior-KL)을 적용했을 때도 여전히
+      sequence 포함 pool에 못 미치는지 확인 — 만약 weighted에서도 못 따라잡으면 "격차가
+      결합방식이 아니라 pool의 정보량 자체에 있다"는 훨씬 강한 근거가 됨. 반대로 weighted가
+      격차를 크게 줄이면 "단순평균의 한계였을 뿐"이라는 다른 해석이 필요.
+
+      **[계획] S4 (미착수) — Case별 분해**: R²/RMSE 방향이 갈린 이유를 Case1(비단조)·
+      고마모 case들 위주로 case-level 분해해 확인(Case1 제외 지표 병기).
+
+      데이터 출처: experiments/executions/class_B/B1/S12/2026-07-06_161520_all16_3stat_
+      official_baseline/metrics/predictions.csv (재학습 없음, held-out 예측 재사용이라
+      LOCV 무결성 그대로 유지). exec(S1, EDA 산출물, 학습 없어 executions/가 아니라 eda/
+      아래 저장): experiments/eda/ensemble_composition_ablation/2026-07-07_095711
+
   - id: feature-pool-expansion
     notion_id: I17
     notion_url: https://app.notion.com/p/3903fe1c1eaf8193b808ddbc3fe38dbc

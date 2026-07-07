@@ -178,6 +178,13 @@ VB(공구 flank wear) 예측을 위해 지금까지 시도한 접근과 그 결�
   최종 wear prediction을 수행하지 않았으므로 NASA 적용은 적응 구현으로만 취급. 현재 구현 없음.
   계획 문서: `docs/sun2025_knowledge_katcn_plan.md`.
 - 🚧 **B4 Shuffled / E1 / E2**: sequence가 순서를 실제로 쓰는지 + 이력 길이 민감도 + hidden state 해석.
+- 🟡 **Ensemble Composition Ablation** (Notion 미등록, `experiments/ledger.yaml`
+  id=ensemble-composition-ablation): B5/I16은 "가중치를 어떻게 줄까"만 다뤘지 "sequence
+  모델이 pool에 있어야 하는가" 자체는 격리한 적이 없었음. S1(quick-check, 2026-07-07,
+  재학습 없이 B1_S12 post-hoc 재조합): 단순평균 기준 sequence-only(6모델) RMSE 0.091789
+  vs run-independent-only(10모델) RMSE 0.112035(+22.1%, 단일 FeatLSTM보다도 열위) —
+  단순 결합에서도 sequence 정보 기여 재확인. S2(leave-one-model-out)·S3(run-independent
+  pool에도 GatingNet 적용해 weighted가 격차를 줄이는지)·S4(case별 분해) 계획, 미착수.
 - ❓ **NASA 0.080 돌파 경로 부재**: 정책준수 best 0.0976(3센서 비정책도 0.0922) — 모든 정당한 접근이 0.092~0.098 부근에서 정체. Case 1/12 처리 또는 표현학습이 관건.
 
 ---
