@@ -17,10 +17,19 @@
 #   폐기된 옛 페이지(Sensor Subset/E2/E3/E4/B7 등)는 Notion 휴지통 → 여기선 결과를
 #   superseded/discarded 버킷으로 보존(notion_id=null).
 #
-# status:  active | to-run | planned | superseded | discarded | archived
+# status:  active | to-run | planned | superseded | discarded | archived | abandoned
 #   - to-run  : Notion 현행 + 정의 확정, 통제변수+MSE로 재실행 대상
 #   - superseded: 결과 보존하나 새 정책 미준수/구 정의 → 참고 baseline only
 #   - discarded : 무효 확정(인용·재사용 금지)
+#   - abandoned : 트랙 자체를 더 이상 이어가지 않기로 확정(결과는 유효하나 후속 없음)
+#
+# core: true (2026-07-08, 사용자 확정) — 논문에 독립된 절로 실리는 "Core Experiment".
+#   현재 core:true = B1, B4, I1, I4+I5(병합 서술), I15, I16, I19+I20(병합 서술), I23, E4.
+#   나머지는 POSITIVE라도 더 이상 세부 실험을 이어가지 않으며 core 플래그를 달지 않는다.
+#   구조적 의존성(내부 데이터, core 아님): I8(HPO, I14/I15/I16의 base 아키텍처 출처),
+#   I11(I16 직전 baseline, "Δ_I11"의 기준점) — 논문엔 각주/baseline 인용으로만 등장.
+#   I14는 이번 정리로 abandoned(모든 모델에서 I15에 열위 확인, ablation 성분으로 흡수).
+#   I2도 abandoned(delta 재정의 결론은 유효하나 트랙 종결, 서사는 I1이 담당).
 #
 # 리포트 생성: python scripts/gen_experiment_report.py
 # ============================================================================
@@ -169,6 +178,7 @@ experiments:
     thread: run-sequence
     dataset: NASA
     status: active
+    core: true
     leaderboard:
       predictions: experiments/executions/class_B/B1/S12/2026-07-06_161520_all16_3stat_official_baseline/metrics/predictions.csv
       schema: long
@@ -400,6 +410,7 @@ experiments:
     thread: run-sequence
     dataset: NASA
     status: active
+    core: true
     leaderboard:
       predictions: experiments/executions/class_B/B4/S3/2026-07-07_111856_shuffled_ablation_3stat/metrics/predictions.csv
       schema: long
@@ -512,6 +523,7 @@ experiments:
     thread: run-sequence
     dataset: NASA
     status: active
+    core: true
     leaderboard:
       # S10(2026-07-07)이 absmax-only+noise-aug로 S6보다 낮은 FeatLSTM/FeatGRU를 냄 —
       # 단 S10은 4-dim(4센서×absmax만)이라 S6(15-dim 공식 A5)와 스키마가 달라 leaderboard
@@ -662,7 +674,7 @@ experiments:
     title: "Delta Representation Ablation"
     thread: run-sequence
     dataset: NASA
-    status: active
+    status: abandoned
     leaderboard:
       predictions: experiments/executions/class_I/I2/S1/2026-06-23_171620_delta_representation_ablation/metrics/predictions.csv
       schema: long
@@ -679,6 +691,11 @@ experiments:
       전역 delta 재정의는 무딘 도구; case-adaptive(병적 case만 robust-ref) 후속 여지.
       XGBoost는 절대 delta가 더 적합(rel에서 Case12 0.083→0.232 악화).
       exec: experiments/executions/I2/S1/2026-06-23_171620_*
+
+      **트랙 폐기(2026-07-08, Core Experiment 재정리, 사용자 지시)**: 전역 delta
+      재정의가 무딘 도구라는 결론은 그대로 유효하며 3-stat 재실행도 진행하지 않는다.
+      Delta 표현 자체에 대한 서사는 Core로 채택된 I1(feature-component-ablation)이
+      담당한다.
 
   - id: learned-repr-tcn-gru
     notion_id: E4
@@ -708,6 +725,7 @@ experiments:
     thread: run-sequence
     dataset: NASA
     status: active
+    core: true
     leaderboard:
       predictions: experiments/executions/class_I/I3/S2/2026-06-24_100441_repr_gru_forecast_pretrain/metrics/predictions.csv
       schema: long
@@ -788,6 +806,7 @@ experiments:
     thread: run-sequence
     dataset: NASA
     status: active
+    core: true
     scripts:
       - scripts/run_I4_S2_feature_noise_aug.py
       - scripts/run_I4_S3_feature_noise_aug_ext.py
@@ -801,6 +820,13 @@ experiments:
       I4(2026-06-26): FeatLSTM 단일모델 집중 탐색. I5(전체 B1 확장)에 의해
       leaderboard 상으론 대체됨. exec: I4/S{2,3}/2026-06-26_*.
 
+      **Core Experiment 병합 표기(2026-07-08, 사용자 지시)**: I4와 I5는 논문에서
+      하나의 서사(discovery→generalization)로 병합 서술한다 — I4가 FeatLSTM 단일
+      모델로 noise augmentation을 발견, I5가 B1 13개 모델 전체로 확장해 일반화를
+      확인. ledger 항목은 실행 이력 보존을 위해 분리 유지하되, EXPERIMENTS.md의
+      Core Experiments 요약 및 논문 본문에서는 "I4/I5: Feature Noise Augmentation"
+      한 절로 통합.
+
   - id: feature-noise-aug-all-b1
     notion_id: I5
     notion_url: https://app.notion.com/p/38b3fe1c1eaf819ba93bfa35130570b1
@@ -808,6 +834,7 @@ experiments:
     thread: run-sequence
     dataset: NASA
     status: active
+    core: true
     leaderboard:
       predictions: experiments/executions/class_I/I5/S2/2026-07-07_112455_noise_all_b1_3stat/metrics/predictions.csv
       schema: long
@@ -972,6 +999,11 @@ experiments:
       데이터(163 run)에서 overfit 억제가 용량보다 중요. Overall best는 여전히 I6(앙상블).
       exec: experiments/executions/I8/S1~S4/2026-06-30_*
 
+      **Core Experiment 재정리(2026-07-08, 사용자 지시): 내부 데이터로 보관, Core 아님.**
+      I8 자체는 논문의 독립된 절이 되지 않지만, 여기서 나온 아키텍처/하이퍼파라미터가
+      I14/I15/I16(Core)이 쓰는 base 모델 구성의 근거이므로 방법론 섹션에서 한 줄
+      각주("각 모델은 I8 HPO로 튜닝된 아키텍처를 사용")로만 인용한다.
+
   - id: signal-noise-augmentation
     notion_id: I9
     notion_url: null
@@ -1076,7 +1108,7 @@ experiments:
     title: "Run-order Monotonicity-Consistency Regularization (PLPR 변형, FeatLSTM/FeatGRU/FeatTCN)"
     thread: run-sequence
     dataset: NASA
-    status: active
+    status: abandoned
     leaderboard:
       predictions: experiments/executions/class_I/I14/S4/2026-07-07_122127_monoreg_3models_3stat/metrics/predictions.csv
       schema: long
@@ -1144,6 +1176,13 @@ experiments:
       exec: experiments/executions/class_I/I14/S4/2026-07-07_122127_monoreg_3models_3stat
       exec: experiments/executions/class_I/I14/S{1,2,3}/2026-07-01_*
 
+      **트랙 폐기(2026-07-08, Core Experiment 재정리, 사용자 지시)**: S4에서도 3개
+      모델 전부 I15(IMMD+MonoReg)에 열위(FeatLSTM -0.001786, FeatGRU -0.001931,
+      FeatTCN -0.008126, 전부 I15 우세)로 확인 — MonoReg 단독은 항상 IMMD+MonoReg
+      결합에 밀린다는 결론이 3-stat 하에서도 재확인됨. I14는 논문에서 별도 서술하지
+      않고 I15(Core)의 ablation 성분("MonoReg만 vs IMMD+MonoReg")으로만 흡수 서술.
+      더 이상 추가 실험 없음.
+
   - id: immd-monoreg-combined
     notion_id: I15
     notion_url: https://app.notion.com/p/3903fe1c1eaf812db548fdd08be00933
@@ -1151,6 +1190,7 @@ experiments:
     thread: run-sequence
     dataset: NASA
     status: active
+    core: true
     leaderboard:
       predictions: experiments/executions/class_I/I15/S5/2026-07-07_122810_immd_monoreg_3models_3stat/metrics/predictions.csv
       schema: long
@@ -1223,6 +1263,7 @@ experiments:
     thread: run-sequence
     dataset: NASA
     status: active
+    core: true
     kind: ensemble
     leaderboard:
       predictions: experiments/executions/class_I/I16/S5/2026-07-07_123852_full_pool_gating_3stat_v2/metrics/predictions.csv
@@ -1534,6 +1575,7 @@ experiments:
     thread: run-sequence
     dataset: NASA
     status: active
+    core: true
     family_override: FeatLSTM
     scripts:
       - scripts/run_I19_S1_physics_guided_adjustment.py
@@ -1587,6 +1629,12 @@ experiments:
       exec: experiments/executions/class_I/I19/S1/2026-07-01_170938_physics_guided_adjustment,
       class_I/I19/S2/2026-07-01_172109_pga_sibling_support_set(ablation, NEGATIVE)
 
+      **Core Experiment 병합 표기(2026-07-08, 사용자 지시)**: I19와 I20은 함께 하나의
+      Core Experiment로 채택한다. I19가 PGA를 단일 모델(FeatLSTM)에 적용해 발견,
+      I20이 그 기법을 I16 앙상블 출력에 적용해 추가 개선을 확인 — 논문에는 I19
+      단독이 아니라 "I19에서 발견한 후처리 보정을 I16(Core)의 확장으로 적용"하는
+      한 절로 서술한다(I19는 독립 기법 발견, I20은 그 적용 결과).
+
   - id: pga-on-i16-ensemble
     notion_id: I20
     notion_url: https://app.notion.com/p/3903fe1c1eaf81f3b3bcc2f4a96afa0f
@@ -1594,6 +1642,7 @@ experiments:
     thread: run-sequence
     dataset: NASA
     status: active
+    core: true
     family_override: Ensemble
     scripts:
     - scripts/run_I20_S1_pga_on_i16_ensemble.py
@@ -1708,6 +1757,7 @@ experiments:
     thread: run-sequence
     dataset: NASA
     status: active
+    core: true
     kind: ensemble
     leaderboard:
       predictions: experiments/executions/class_I/I23/S1/2026-07-02_110250_runpos_weight_flattening/metrics/predictions.csv
@@ -1775,6 +1825,10 @@ experiments:
       Δ=-0.000334)보다 기여 큼. 두 모델 함께 교체(S3, Δ=-0.001327)가 최선.
       seed 분산이 I6(±0.000774) 대비 S3(±0.002506)에서 증가 — HPO 모델 seed variance 반영.
       exec: experiments/executions/I11/S1/2026-06-30_161214_hpo_kl_ensemble
+
+      **Core Experiment 재정리(2026-07-08, 사용자 지시): 내부 데이터로 보관, Core 아님.**
+      I11 자체는 논문의 독립된 절이 되지 않지만, I16(Core)의 모든 결과가 "Δ_I11"로
+      보고되므로 I16 절에서 직전 baseline(0.083059)으로 한 줄 인용된다.
 
   - id: lstm-gru-ensemble
     notion_id: I10

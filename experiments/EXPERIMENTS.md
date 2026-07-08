@@ -16,6 +16,26 @@
 | `run-sequence` | 🟢 active | run 간 순차 의존성을 GRU/LSTM으로 모델링(핵심 가설, NASA 중심, 현재 초점). |
 | `phm2010-followup` | ⚪ planned | PHM2010 일반화 검증(후속 연구). 전부 E class, 현재 Notion 미등록. |
 
+## Core Experiments (2026-07-08, 사용자 확정)
+
+논문에 독립된 절로 실리는 실험. 나머지는 POSITIVE라도 더 이상 세부 실험을 이어가지 않는다(ledger `core: true`, Notion `Core` 체크박스로 표시).
+
+| id | notion | 목적 |
+|---|---|---|
+| `feat-model-comparison` | [B1](https://app.notion.com/p/3873fe1c1eaf806f812bc129ef2f83d4) | Run-level Sequential vs. Run-level independent 비교 |
+| `shuffled-ablation` | [B4](https://app.notion.com/p/3803fe1c1eaf81ed993dc1f3d7b36926) | Run-level Sequential approach의 순서 활용 효과 확인 (Ablation) |
+| `feature-component-ablation` | [I1](https://app.notion.com/p/3803fe1c1eaf81f2b8cbdcda651b4a59) | Delta(파생변수)의 효과 확인 |
+| `feature-noise-aug-lstm` + `feature-noise-aug-all-b1` | [I4](https://app.notion.com/p/38b3fe1c1eaf81448759f678141e748f) + [I5](https://app.notion.com/p/38b3fe1c1eaf819ba93bfa35130570b1) | Feature vector 노이즈 기반 증강의 이점 확인(I4, Ablation) 및 all-model 일반화 확인(I5) — **논문에는 discovery→generalization 한 절로 병합 서술** |
+| `immd-monoreg-combined` | [I15](https://app.notion.com/p/3903fe1c1eaf812db548fdd08be00933) | Run-order 일관성(MonoReg) + cross-case 정렬(IMMD) 결합이 Run-level Sequential 3개 모델(FeatLSTM/FeatGRU/FeatTCN) 전부에 이득인지 확인 |
+| `full-pool-gating` | [I16](https://app.notion.com/p/3903fe1c1eaf81d88828f28a32be4d84) | Run-level sequential과 Run-level independent의 앙상블로 성능 개선 여부 검증 |
+| `physics-guided-adjustment` + `pga-on-i16-ensemble` | [I19](https://app.notion.com/p/3903fe1c1eaf817e8598d8a995f4abc3) + [I20](https://app.notion.com/p/3903fe1c1eaf81f3b3bcc2f4a96afa0f) | 관련 연구의 후처리 보정 방법 채택 및 성능 추가 개선 확인 — **단독 결과가 아니라 I16의 확장으로만 논문에 적용 언급** |
+| `runpos-weight-flattening` | [I23](https://app.notion.com/p/3913fe1c1eaf8104a6bcf15c18698961) | Run 진행도 기반 게이트 가중치 flattening 후처리로 I16 앙상블 추가 개선 확인 |
+| `learned-repr-tcn-gru` | [E4](https://app.notion.com/p/3893fe1c1eaf81c3b0b2dac2af76d002) | TS-forecast Pretext Run-level sequential approach 모델 성능 실험, feature selection 문제 완화 |
+
+**구조적 의존성(내부 데이터, Core 아님)**: `dl-seq-hpo`(I8, I14/I15/I16의 base 아키텍처 출처), `hpo-kl-ensemble`(I11, I16의 baseline "Δ_I11" 기준점) — 독립 절 없이 방법론 각주로만 인용.
+
+**이번 정리로 폐기(abandoned)**: `monoreg-run-order`(I14, 3-stat 재실행에서도 3개 모델 전부 I15에 열위 확인 — I15의 ablation 성분으로 흡수), `delta-representation-ablation`(I2, 결론은 유효하나 트랙 종결 — 서사는 I1이 담당).
+
 ## 제목 정책
 
 ```
