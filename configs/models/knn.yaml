@@ -1,0 +1,11 @@
+# KNN — local interpolation baseline in standardized feature space.
+name: KNN
+model_type: ML
+family: run-independent-neighbor
+library: sklearn.neighbors.KNeighborsRegressor
+hyperparameters:
+  n_neighbors: 5
+  weights: distance
+  p: 2
+scaling: StandardScaler (train-fold fit only)
+seeds: [0]

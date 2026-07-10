@@ -7,14 +7,14 @@
 
 | # | Class | Exp | Family | Variant | RMSE | R² | MAE | seeds |
 |---|---|---|---|---|---|---|---|---|
-| 1 🏆 | I | I23: Run-Position Dependent Weight Flattening | **Ensemble** | `flatten_a0.1` | 0.080857 ± 0.0022 | +0.775 | 0.066865 | 5 |
-| 2 | I | I22: Sequence GatingNet (causal GRU) on I16 Full-Pool | **Ensemble** | `SeqGate_kl1.0` | 0.081766 ± 0.0022 | +0.766 | 0.067671 | 5 |
-| 3 | I | I16: Full-Pool Prior-KL GatingNet Ensemble (16 models, CarryForward 제외) | **Ensemble** | `prior_D_supersharp` | 0.083029 ± 0.0016 | +0.755 | 0.068983 | 5 |
-| 4 | I | I11: HPO-best + GatingNet KL Ensemble (I8 base 교체) | **Ensemble** | `S3_Both_I8/prior_A` | 0.083059 ± 0.0025 | +0.745 | 0.068254 | 5 |
-| 5 | I | I6: KL Ensemble: Noise-Aug FeatLSTM + FeatGRU + GPR | **Ensemble** | `prior_A` | 0.084386 ± 0.0008 | +0.713 | 0.069036 | 5 |
-| 6 | I | I15: IMMD + MonoReg 결합 (3-way DWA, FeatLSTM/FeatGRU/FeatTCN) | FeatLSTM | `Baseline` | 0.084566 ± 0.0011 | +0.732 | 0.070676 | 5 |
-| 7 | I | I5: Feature Noise Augmentation — All B1 Statistical Models | FeatLSTM | `NoiseAug_a20` | 0.087677 ± 0.0015 | +0.629 | 0.073668 | 5 |
-| 8 | B | B5: ID-SWE — Inverse-Disagreement Sequence-Weighted Ensemble | **Ensemble** | `kl_1.0` | 0.088358 ± 0.0000 | +0.663 | 0.072295 | 1 |
+| 1 🏆 | I | I22: Sequence GatingNet (causal GRU) on I16 Full-Pool | **Ensemble** | `SeqGate_kl1.0` | 0.081763 ± 0.0021 | +0.766 | 0.067671 | 5 |
+| 2 | I | I11: HPO-best + GatingNet KL Ensemble (I8 base 교체) | **Ensemble** | `S3_Both_I8/prior_A` | 0.083099 ± 0.0026 | +0.744 | 0.068262 | 5 |
+| 3 | I | I6: KL Ensemble: Noise-Aug FeatLSTM + FeatGRU + GPR | **Ensemble** | `prior_A` | 0.084417 ± 0.0008 | +0.713 | 0.069057 | 5 |
+| 4 | I | I15: IMMD + MonoReg 결합 (3-way DWA, FeatLSTM/FeatGRU/FeatTCN) | FeatLSTM | `Baseline` | 0.084566 ± 0.0011 | +0.732 | 0.070676 | 5 |
+| 5 | I | I23: Run-Position Dependent Weight Flattening | **Ensemble** | `flatten_a0.0` | 0.085197 ± 0.0011 | +0.738 | 0.070271 | 5 |
+| 6 | I | I5: Feature Noise Augmentation — All B1 Statistical Models | FeatLSTM | `NoiseAug_a20` | 0.087677 ± 0.0015 | +0.629 | 0.073668 | 5 |
+| 7 | B | B5: ID-SWE — Inverse-Disagreement Sequence-Weighted Ensemble | **Ensemble** | `kl_0.01` | 0.087902 ± 0.0000 | +0.676 | 0.072310 | 1 |
+| 8 | I | I16: Full-Pool Prior-KL GatingNet Ensemble (16 models, CarryForward 제외) | **Ensemble** | `prior_D_supersharp` | 0.088743 ± 0.0012 | +0.679 | 0.072532 | 5 |
 | 9 | B | B1: Comparison: Feature-based Model | FeatLSTM | `Baseline` | 0.093037 ± 0.0015 | +0.530 | 0.078090 | 5 |
 | 10 | B | B4: Shuffled-Sequence Ablation — Run-sequence model이 순서를 쓰는가 | FeatLSTM | `ordered` | 0.093037 ± 0.0015 | +0.530 | 0.078090 | 5 |
 | 11 | I | I1: Ablation: Feature component | FeatLSTM | `Delta+Meta` | 0.093037 ± 0.0015 | +0.530 | 0.078090 | 5 |

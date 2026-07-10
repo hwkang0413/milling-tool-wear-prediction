@@ -5,6 +5,11 @@
 # 2026-07-07부로 A2의 영구적 공식 구성요소로 확정(더 이상 "실험적 protocol"이 아니라
 # excluded_runs/non_observed_runs와 동급의 A2 항목).
 # (experiments/ledger.yaml meta.extrapolated_runs_policy 참조).
+# 2026-07-08: Repr* 계열(a5_feature_dim.repr_pool_exclusion 참조)을 E4 제외 전 CE 공식
+# pool에서 제외하기로 확정 — B1 모델 Pool 재정의.
+# 2026-07-09: A9(인과적 추론 제약) 신설 — test 시점 t의 VB 예측에 t+1 이상 데이터 사용 금지.
+# 기존 게이팅/앙상블 계열(B5/I6/I11/I12/I16/I22/I23)의 runpos 정규화 feature가 이를
+# 위반하는지 감사 필요(experiments/ledger.yaml meta.causal_inference_constraint_policy 참조).
 
 a1_evaluation_protocol:
   description: "LOCV-15, observed-VB-only, LOCV case 평균 RMSE (mean ± std)"
@@ -63,6 +68,11 @@ a5_feature_dim:
     ReprGRU/ReprLSTM/ReprTCN/WDCNN(zhang2017_WDCNN)은 raw 4-sensor 신호를 학습된
     representation으로 사용 — A5 미준수, B-class 16-모델 통합비교(B1_S12, 3-stat/15-dim
     공식 baseline)에서 사용자 명시 요청으로 예외 인정.
+  repr_pool_exclusion: >
+    2026-07-08 확정: 위 Repr*/WDCNN 군("Repr* 계열")을 E4(learned-repr-tcn-gru)를 제외한
+    모든 CE(core:true, experiments/ledger.yaml)의 공식 비교/앙상블 pool에서 앞으로
+    제외한다 — Feat* 계열의 성능을 객관적으로 평가하기 위함(사용자 지시). 기존 결과
+    (B1_S7/S10/S12, B4_S2, I16 pool 등)는 소급 변경하지 않고 역사적 참고로 보존한다.
 
 a6_meta_features: [DOC, feed, material]
 
@@ -74,6 +84,35 @@ a8_metric_and_seed:
   seeds_stochastic: [0, 1, 2, 3, 4]     # 확률모델(DL 전반, RandomForest)
   seeds_deterministic: 1                 # 결정론 모델(Ridge/SVR/XGBoost/Lasso/ElasticNet/PLSR/GPR/CarryForward)
   loss: MSE                              # 구 epsilon-RMSE 방침 폐기(2026-06-23)
+
+a9_causal_and_leakage_free_constraint:
+  rule_a_test_time_causality: >
+    Test 과정에서 시점 t의 VB를 예측할 때, 그 case의 t+1 이상(미래) 시점 데이터를
+    직접적으로도 간접적으로도 확인/사용할 수 없다. 예: 해당 test case의 총 run 개수
+    (마지막 run의 시점)로부터 역산한 run-position 정규화(runpos = i/(T_c-1))는
+    "이 공구가 앞으로 몇 run 더 버틸지"를 미리 알아야만 계산 가능하므로 위반.
+  rule_b_train_time_leakage_free: >
+    학습(fold의 train 단계) 과정에서 held-out(test) case의 데이터(입력 신호/feature)와
+    라벨(VB)을 어떤 형태로도 사용할 수 없다 — 라벨만이 아니라 **입력 데이터도 전면 금지**.
+    예: IMMD의 test-case(transductive) 버전은 라벨 없이 test case의 입력 feature 분포에만
+    forward-pass로 접근해 domain alignment를 수행하는데, 이 역시 "test 데이터 사용"에
+    해당하므로 위반 — train-only(pseudo-target round-robin 등, test 데이터 전혀 안 봄)
+    버전만 허용.
+  scope: "B/I/E 전 클래스 공통, A1~A8과 동급 — 탐색 허용 항목 아님(고정)"
+  known_audit_targets: >
+    [rule_a] 2026-07-09 확인 결과 runpos(정규화 run 위치) feature가 게이팅 네트워크
+    입력으로 쓰인 스크립트 전체(B5_S2/S5/S6/S7/S8, I6_S1/S2/S4, I11_S1, I12_S2/S3,
+    I16_S1/S2/S4/S5/S6/S7, I22_S1, I23_S1/S2) — 감사·재실행 여부는 별도 지시 대기.
+    PGA(I19/I20)는 물리 시간(process_info.time)과 train-only 산출 t*만 사용해 위반 아님.
+
+    [rule_b] **I15_S5(IMMD+MonoReg, test-case/transductive, 현재 leaderboard·core
+    포인터)가 위반** — held-out case의 입력 feature를 학습 중 forward-pass로 사용.
+    I13(IMMD 단독, 전 sub)도 동일 구조라 위반. leakage-free 대체 후보: I14_S5
+    (MonoReg-only, train-only, I16_S7이 이미 채택)는 규칙 준수. I15_S6(Both,
+    train-only)도 규칙 준수하나 ledger 기록상 test-case 버전보다 성능 열위 — I15의
+    "결합이 단독보다 우세"라는 핵심 주장이 leakage-free 버전에서도 유지되는지 재검토
+    필요(별도 지시 대기, 미착수).
+  decision: "2026-07-09, 사용자 지시로 신설. 위반 여부 감사·재실행은 착수 전."
 
 class_compliance:
   B: "A1~A8 전부 준수 (ablation은 대상 변수만 독립변수로 변동, 그 외 고정)"

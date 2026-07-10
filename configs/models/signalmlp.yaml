@@ -1,0 +1,22 @@
+# SignalMLP — run-independent raw-signal MLP: flatten downsampled raw 4-sensor signal
+# -> MLP(1200->256->64->1). No temporal encoder at all (no conv, no recurrence) — the
+# "weakest possible" raw-signal baseline, showing what SignalCNN/SignalGRU's encoders
+# actually buy over naive flatten+MLP. Counterfactual alongside SignalCNN/SignalGRU
+# (run-independent, no cross-run sequence layer, unlike ReprGRU/ReprLSTM/WDCNN).
+# 출처: scripts/run_B1_S13_signalmlp_and_rerun.py (신규, 2026-07-08)
+name: SignalMLP
+model_type: DL
+family: run-independent-signal-mlp
+input_representation: "raw 4-sensor signal, downsampled 1/30, flattened"
+architecture:
+  hidden_dims: [256, 64]
+  dropout: 0.2
+downsample: 30
+training:
+  optimizer: Adam
+  lr: 0.001
+  batch_size: 32
+  epochs: 150
+  lr_schedule: CosineAnnealingLR
+seeds: [0, 1, 2, 3, 4]
+note: "신규 모델 — 이전 실행 없음. B1_S13이 최초이자 공식 실행."

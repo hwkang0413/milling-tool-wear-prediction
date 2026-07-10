@@ -1,0 +1,13 @@
+# ExtraTrees — extremely randomized trees, run-independent tabular baseline.
+name: ExtraTrees
+model_type: ML
+family: run-independent-tree
+library: sklearn.ensemble.ExtraTreesRegressor
+hyperparameters:
+  n_estimators: 500
+  max_depth: null
+  min_samples_leaf: 1
+  max_features: 1.0
+  bootstrap: false
+  n_jobs: 4
+seeds: [0, 1, 2, 3, 4]

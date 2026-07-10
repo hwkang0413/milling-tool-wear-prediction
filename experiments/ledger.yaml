@@ -23,13 +23,23 @@
 #   - discarded : 무효 확정(인용·재사용 금지)
 #   - abandoned : 트랙 자체를 더 이상 이어가지 않기로 확정(결과는 유효하나 후속 없음)
 #
-# core: true (2026-07-08, 사용자 확정) — 논문에 독립된 절로 실리는 "Core Experiment".
+# core: true (2026-07-08, 사용자 확정) — 논문에 독립된 절로 실리는 "Core Experiment"(약칭 CE, docs/notation.md §F).
 #   현재 core:true = B1, B4, I1, I4+I5(병합 서술), I15, I16, I19+I20(병합 서술), I23, E4.
 #   나머지는 POSITIVE라도 더 이상 세부 실험을 이어가지 않으며 core 플래그를 달지 않는다.
 #   구조적 의존성(내부 데이터, core 아님): I8(HPO, I14/I15/I16의 base 아키텍처 출처),
 #   I11(I16 직전 baseline, "Δ_I11"의 기준점) — 논문엔 각주/baseline 인용으로만 등장.
 #   I14는 이번 정리로 abandoned(모든 모델에서 I15에 열위 확인, ablation 성분으로 흡수).
 #   I2도 abandoned(delta 재정의 결론은 유효하나 트랙 종결, 서사는 I1이 담당).
+#
+# Repr* 계열 제외 정책 (2026-07-08, 사용자 확정) — B1 모델 Pool 재정의.
+#   Repr* 계열 = ReprGRU/ReprLSTM/ReprTCN/WDCNN(raw-signal 학습 representation, A5 미준수
+#   예외군 — configs/common/nasa_control_variables.yaml a5_feature_dim.exception 참조).
+#   E4(learned-repr-tcn-gru)를 제외한 모든 core:true 실험의 공식 비교/앙상블 pool에서
+#   앞으로 이 계열을 제외한다 — Feat* 계열 성능을 객관적으로 평가하기 위함(사용자 지시).
+#   영향: B1(feat-model-comparison) 공식 pool 축소(재실행 시부터), B4(shuffled-ablation)
+#   Repr축 추가 확장 중단(기존 B4_S2는 유효한 역사적 근거로 보존), I16(full-pool-gating)
+#   pool 16→13(재실행 대기), I19/I20/I23은 I16 pool 변경에 연쇄. 기존 결과는 소급
+#   변경하지 않는다 — 이번 정리는 문서화만(재실행은 별도 지시 필요).
 #
 # 리포트 생성: python scripts/gen_experiment_report.py
 # ============================================================================
@@ -60,10 +70,56 @@ meta:
     2026-07-02부터 공식 Baseline Protocol** — 상세는 extrapolated_runs_policy), A3 센서(AC+vT+vS+aS),
     A4 segment(cutting_segment_index.csv), A5 feature차원(Delta+Meta 15 =
     4센서×3stat[rms,std,absmax]+meta3, mean 제거), A6 meta{DOC,feed,material},
-    A7 입력길이(Full), A8 지표(RMSE)·시드(확률5/결정1).
-    - B class: A1~A8 전부 반드시 준수(입력측 고정, 동일조건 비교 라인).
-    - I class: HPO 탐색 위해 A3·A4·A5·A6·A7 변동 허용(A1·A2·A8은 고정).
+    A7 입력길이(Full), A8 지표(RMSE)·시드(확률5/결정1), **A9 인과적 추론 제약(2026-07-09
+    신설, 상세는 causal_inference_constraint_policy)**.
+    - B class: A1~A9 전부 반드시 준수(입력측 고정, 동일조건 비교 라인).
+    - I class: HPO 탐색 위해 A3·A4·A5·A6·A7 변동 허용(A1·A2·A8·A9은 고정).
     - E class: 미규정(추후).
+  causal_inference_constraint_policy: |
+    **A9(2026-07-09, 사용자 지시로 신설)** — 두 가지 규칙:
+    (a) test-time causality: 시점 t의 VB 예측에 그 case의 t+1 이상(미래) 데이터를
+    직접·간접적으로 사용할 수 없다.
+    (b) train-time leakage-free: 학습(fold의 train 단계)에서 held-out(test) case의
+    데이터(입력)와 라벨을 어떤 형태로도 사용할 수 없다 — 라벨뿐 아니라 **입력 데이터도
+    전면 금지**.
+    B/I/E 전 클래스 공통, A1·A2·A8과 동급으로 고정(탐색 허용 항목 아님).
+
+    **(a) known audit target(감사 필요, 미착수)**: `runpos = i/(T_c-1)`(i=현재 run 순번,
+    T_c=그 case의 전체 run 수)를 게이팅 네트워크 입력 feature로 쓰는 스크립트 전체가
+    이 제약을 위반할 가능성이 있다 — T_c(그 case가 총 몇 run만에 끝나는지)는 공구가
+    실제로 교체되는 시점을 미리 알아야만 계산 가능한 값이기 때문. 해당 스크립트:
+    B5_S2/S5/S6/S7/S8, I6_S1/S2/S4, I11_S1, I12_S2/S3, **I16(S1~S7 전체, Core
+    Experiment)**, I22_S1, **I23(S1~S2 전체, Core Experiment)**. I16/I23은 현재
+    core:true로 논문 결과에 직접 사용되므로 영향이 크다 — 위반 확정 시 runpos를
+    causal-safe 대체(예: "현재까지 관측된 run 수"를 미래 정보 없이 누적 카운트만
+    쓰거나, 정규화 없이 raw run index만 사용)로 교체 후 재실행 필요.
+
+    **(b) known audit target(감사 필요, 미착수)**: **I15_S5(IMMD+MonoReg, test-case/
+    transductive, 현재 leaderboard·core 포인터)가 위반** — held-out case의 입력
+    feature를 학습 중 forward-pass로 사용(라벨은 안 씀, 하지만 rule_b는 입력 데이터도
+    금지). I13(IMMD 단독, 전 sub)도 동일 구조로 위반. leakage-free 대체 후보: I14_S5
+    (MonoReg-only, train-only — I16_S7이 이미 채택, 규칙 준수)와 I15_S6(Both,
+    train-only, 규칙 준수)가 있으나, ledger 기록상 I15_S6은 test-case 버전보다 성능
+    열위 — "IMMD+MonoReg 결합이 단독보다 우세"라는 I15의 핵심 주장이 leakage-free
+    버전에서도 유지되는지 재검토 필요.
+
+    **(b) 확인 완료(2026-07-09, I16_S9로 정량 검증)**: prior=softmax(-RMSE_i/τ) 계산에
+    쓰는 RMSE_i(FAMILY_RMSE)가 15-case 전체 집계 평균이라 매 fold 자기 자신의 held-out
+    기여(1/15)가 그 fold의 prior에 섞여 들어간다 — I16_S8까지 전부 이 방식. fold별
+    자기 제외 14-case 평균(nested)으로 재계산(I16_S9)한 결과, **1/15 희석 수준이
+    아니라 실질적 성능 차이**로 확인됨(전 τ에서 Δ+0.0015~+0.0049 악화, nested
+    최선도 개별 최고 base 모델보다 열위 — 상세는 experiments/ledger.yaml
+    full-pool-gating 항목 S9 참조). 동일한 고정 FAMILY_RMSE 기반 prior를 재사용하는
+    B5/I6/I11/I12/I22/I23도 구조적으로 동일 노출 — 감사 범위 확장은 별도 지시 대기.
+    I16의 "공식" 리더보드 수치를 S7(누수 소지)/S9(leakage-free) 중 무엇으로 할지도
+    미결.
+
+    PGA(I19/I20)는 물리 시간(`process_info.time`, 매 run 시점에 이미 관측 가능)과
+    train-only(held-out 자신은 전혀 안 씀)로 산출한 t*만 사용 — (a)·(b) 모두 위반 아님.
+
+    **상태: 감사·재실행 미착수, 별도 지시 대기.** 문서 반영: `configs/common/
+    nasa_control_variables.yaml` a9_causal_and_leakage_free_constraint, `docs/
+    ICTC2026_methods_and_results.md` §13.1 A9 행 + §13.1b.
   sensor_policy_rationale: |
     A3(4센서 AC+vT+vS+aS, smcDC·AE_table 제외)의 논문 서술 근거는 **도메인 신호 품질**로
     통일한다(2026-07-02 확정). smcDC는 데이터셋 전반에서 로그함수형 포화 패턴을 보여
@@ -196,6 +252,9 @@ experiments:
       - scripts/run_B1_S10_final_consolidation.py   # 24모델 통합, pre-A5-change(4-stat/19-dim) 기준
       - scripts/run_B1_S11_signal_models_final.py
       - scripts/run_B1_S12_all16_3stat_official_baseline.py
+      - scripts/run_B1_S13_signalmlp_and_rerun.py
+      - scripts/run_B1_S14_augmentation_ablation.py
+      - scripts/run_B1_S15_extra_ml_baselines.py
     best: "[공식, 2026-07-06] FeatLSTM 0.093037±0.001517 (16개 모델 통합 표 1위, S12/EXTRAPOLATED_RUNS+3stat_nomean/15-dim — 현행 A5 기준 공식 baseline). FeatGRU 0.096631 2위, CarryForward 0.096361(참고선)이 그 사이에 위치. pre-A5-change 참고값: S7 FeatLSTM 0.094252(4-stat/19-dim, 24개 모델 최종 통합표 S10/B1_F는 아직 3-stat으로 재실행되지 않음). S1 구값(0.095934, EXTRAPOLATED_RUNS 이전)은 참고용."
     note: >
       2026-06-23 정책준수 재실행(당시 A5=mask=45/AC+vT+vS+aS, MSE, 4-stat/19-dim).
@@ -350,6 +409,75 @@ experiments:
       S12(3-stat/15-dim)이며, S7(4-stat/19-dim)은 pre-A5-change reference로 격하**.
       exec: experiments/executions/class_B/B1/S12/2026-07-06_161520_all16_3stat_official_baseline
       (smoke: .../2026-07-06_161331_all16_3stat_official_baseline_smoke)
+
+      S13(2026-07-08, 사용자 지시) — **SignalMLP 신규 추가** + SignalCNN/SignalGRU
+      재실행. SignalMLP는 downsample(1/30)된 raw 4센서 신호를 flatten해 MLP
+      (1200→256→64→1)에 바로 넣는 모델 — conv/recurrence 인코더가 전혀 없는 "가장
+      단순한" run-independent raw-signal baseline. SignalCNN/SignalGRU는 S11과 완전히
+      동일한 아키텍처·하이퍼파라미터로 재실행(SignalLSTM은 이번 실행 범위에서 제외,
+      사용자가 3개만 지정). 통제변수는 S11과 동일(mask=45 4센서, EXTRAPOLATED_RUNS,
+      MSE, LOCV-15 observed-VB-only, 5-seed) — 이 셋은 raw-signal 모델이라 A5(feature
+      dim) 자체가 무관(ReprGRU/ReprLSTM/WDCNN과 동일한 A5 예외 지위).
+      **결과**: SignalMLP 0.172175±0.001218(R²=0.281, best) / SignalCNN
+      0.182192±0.004041(R²=0.166, S11의 0.181807과 거의 일치·sanity) / SignalGRU
+      0.253634±0.012175(R²=-1.306, S11과 소수점까지 정확히 일치·완전 재현). **의외의
+      결과: 인코더가 전혀 없는 SignalMLP가 SignalCNN(conv 인코더)보다도 근소하게
+      우수** — 이 데이터 규모(163 run)·downsample(1/30, 300 timestep)에서는 raw
+      신호에 복잡한 인코더를 얹는 것 자체가 이득이 없고 오히려 손해일 수 있음을
+      시사(가설 단계). 셋 다 CarryForward(0.096361)·FeatLSTM(0.093037)에는 크게
+      열위 — run-independent 순수 raw-signal 계열의 근본 한계(B1_S11 결론)는 그대로
+      유지, SignalMLP도 예외가 아님. exec:
+      experiments/executions/class_B/B1/S13/2026-07-08_124311_signalmlp_and_rerun
+
+      S14(2026-07-08, 사용자 지시) — **라벨 증강(내삽/외삽) Ablation**. 공식
+      preprocess()의 두 라벨완성 메커니즘 — 외삽(EXTRAPOLATED_RUNS, 현재 C7R8
+      1개 포인트) / 내삽(interior gap, `.interpolate(method="index",
+      limit_area="inside")`, ~19개 포인트) — 을 독립적으로 토글해 4개 조건으로
+      분해: 없음(둘 다 off, 20행 drop) / 내삽만 / 외삽만 / 내삽+외삽(=현 공식,
+      재실행 없이 B1_S12/I5_S2 수치 재사용). **핵심 불변량**: observed-VB 평가셋은
+      네 조건에서 완전히 동일(내삽/외삽은 학습용 pseudo-label만 채우거나 빼는 것이라
+      실측 VB 포인트 자체엔 영향 없음) — 순수 단일변수 ablation. 13개 모델(Feat*3+
+      ML/DL-Tab10) × 3개 신규 조건(없음/내삽만/외삽만) × 5-seed 실행(내삽+외삽은
+      기존 수치 재사용, 재실행 안 함).
+      **결과(RMSE, 없음→내삽만/외삽만 Δ%)**:
+      - **Feat*(RS) 3종**: FeatLSTM 0.105827→0.096982(내삽만, **-8.4%**)/0.104132
+        (외삽만, -1.6%). FeatGRU 0.111980→0.099415(내삽만, **-11.2%**)/0.108832
+        (외삽만, -2.8%). FeatTCN 0.119543→0.108840(내삽만, **-9.0%**)/0.122673
+        (외삽만, +2.6%, 유일하게 외삽 단독은 악화). **RS 3종 평균: 내삽만 -9.5%,
+        외삽만 -0.6%(부호 혼재)**.
+      - **ML/DL-Tab(RI) 10종**: 전 모델이 내삽만·외삽만 둘 다 ±0.2~1.3%p 범위
+        (Ridge -0.6%/+0.4%, RandomForest -0.2%/-0.5%, XGBoost -0.2%/+0.9%, SVR
+        +0.2%/-0.4%, Lasso +0.4%/-0.7%, ElasticNet +0.4%/-0.9%, PLSR -1.3%/-0.9%,
+        GPR -0.9%/-1.3%, FeatureMLP -0.6%/-1.9%, BNN +0.4%/+0.8%) — **평균 절대값
+        약 0.7%p, 사실상 노이즈 수준, 부호도 뒤섞임**.
+      - Both(내삽+외삽, 기존 B1_S12) vs InterpOnly 비교: FeatLSTM 0.093037<0.096982,
+        FeatGRU 0.096631<0.099415, **FeatTCN 0.108679≈0.108840**(거의 동일 — 외삽이
+        FeatTCN엔 추가 이득이 거의 없다는 위 관찰과 정합) — 외삽이 내삽 위에 소폭의
+        추가 이득을 얹는 구조.
+      **결론: "라벨 증강(내삽+외삽)은 Run-level Sequential 계열에서 압도적으로 더
+      효과적이다"** — 내삽만으로도 RS는 평균 -9.5%인 반면 RI는 평균 ±0.7%p(노이즈
+      수준). I4/I5(noise-aug: RS 평균 -7.3%p vs RI 평균 -2.7%p)와 **독립적인 두 번째
+      증강 메커니즘에서 같은 패턴이 재현**됨 — RS가 데이터 증강 일반에 더 민감하다는
+      논문의 교차-검증 근거가 하나 더 확보됨. 내삽(19포인트)이 외삽(1포인트)보다
+      효과가 훨씬 크고 일관적인 것은 개입 규모 차이로 자연스럽게 설명됨.
+      exec: experiments/executions/class_B/B1/S14/2026-07-08_142802_augmentation_ablation
+
+      S15(2026-07-09, 사용자 지시) — run-independent ML baseline 3종 추가:
+      ExtraTrees/GradientBoosting/KNN. 공식 B1_S12와 동일한 Delta+Meta 15-dim,
+      EXTRAPOLATED_RUNS, LOCV-15 observed-VB-only protocol로 실행. 결과:
+      GradientBoosting 0.114170(1-seed), ExtraTrees 0.116029±0.000623(5-seed),
+      KNN 0.135494(1-seed). GradientBoosting은 기존 XGBoost(0.115984)보다 근소하게
+      낮지만, FeatLSTM(0.093037)·FeatGRU(0.096631)·CarryForward(0.096361)보다
+      여전히 열위 — 추가 ML baseline을 넣어도 RS 우위 결론은 유지된다.
+      exec: experiments/executions/class_B/B1/S15/2026-07-09_160500_extra_ml_baselines
+
+      **B1 모델 Pool 재정의(2026-07-08, 사용자 지시)**: Repr* 계열(ReprGRU/ReprLSTM/
+      ReprTCN/WDCNN)을 앞으로 B1(및 E4를 제외한 다른 모든 core:true 실험)의 공식
+      비교/앙상블 pool에서 제외한다 — Feat* 계열의 성능을 독립적/객관적으로 평가하기
+      위함. 신규 pool은 Feat*(FeatLSTM/FeatGRU/FeatTCN, 3종) + ML/DL-Tab(10종) +
+      CarryForward(참고선)로 한정. S7/S10/S12(Repr* 포함)는 소급 변경하지 않고 역사적
+      결과로 보존 — S15는 ML baseline 3종 추가 확인용이며, Repr* 제외 pool 전체
+      재실행은 별도 지시 필요.
     legacy_results:
       - result: "FeatLSTM 0.092217 / FeatGRU 0.095122"
         bucket: superseded
@@ -462,6 +590,11 @@ experiments:
       FeatTCN +13.1%→+19.7%) — mean 제거가 순서 의존도 신호를 희석하지 않고 오히려
       더 뚜렷하게 드러낸 것으로 추정(미검증 가설).
       exec: experiments/executions/class_B/B4/S3/2026-07-07_111856_shuffled_ablation_3stat
+
+      **Repr* 계열 CE 제외 정책(2026-07-08)과의 관계**: B4_S2(Repr축 ReprGRU/ReprLSTM/
+      ReprTCN 포함 shuffle ablation, "가설이 representation 축까지 일반화"의 근거)는
+      역사적 결과로 유효하게 보존한다. 다만 이 정책 이후 B4의 신규 sub-experiment에서
+      Repr축을 추가 확장하지 않는다 — Feat*축(B4_S3까지)만 CE 공식 pool로 유지.
     legacy_results:
       - result: "(구 B2 슬롯 셔플 ablation 실행, 3센서)"
         bucket: superseded
@@ -476,9 +609,9 @@ experiments:
     status: active
     kind: ensemble
     leaderboard:
-      predictions: experiments/executions/class_B/B5/S5/2026-06-24_165347_gating_with_lstm_prior/metrics/predictions_kl_1.0.csv
+      predictions: experiments/executions/class_B/B5/S9/2026-07-10_105907_runpos_causal_fix/metrics/predictions.csv
       schema: long
-      model: kl_1.0
+      model: best
     aliases: [B6]
     scripts:
       - scripts/run_B6_S1_inverse_disagreement_sequence_weighted_ensemble.py
@@ -486,7 +619,8 @@ experiments:
       - scripts/run_B5_S4_e1_weight_sensitivity.py
       - scripts/run_B5_precompute_base_cache.py
       - scripts/run_B5_S5_gating_with_lstm_prior.py
-    best: "S5 kl_1.0(GatingNet+KL Prior) 0.088492±0.001 (5-seed mean) best — B5 신기록. E1 static-seq(0.7/0.3) 0.090741 대비 Δ=-0.0022. NASA 목표(≤0.080) 대비 gap=0.0085"
+      - scripts/run_B5_S9_runpos_causal_fix.py
+    best: "S5 kl_1.0(GatingNet+KL Prior) 0.088492±0.001 (5-seed mean) best — B5 신기록. E1 static-seq(0.7/0.3) 0.090741 대비 Δ=-0.0022. NASA 목표(≤0.080) 대비 gap=0.0085. [S9, 2026-07-10, A9(a) 수정] runpos를 raw run index로 교체 재실행 — best kl_0.01=0.088220(S5 leaky kl_1.0 대비 Δ-0.000138), kl_1.0 자체도 0.088316(Δ-0.000042) — 사실상 동일, 결론 불변. 리더보드 포인터는 S9로 교체(model:best)."
     note: >
       2026-06-23 정책준수 재실행(구 B6→B5 renumber, slug 불변). 전 base 모델
       AC+vT+vS+aS(mask=45)·MSE·당시 4-stat/19-dim 통일(own-best subset 폐지). base FeatLSTM 0.095934·
@@ -543,7 +677,9 @@ experiments:
       - scripts/run_I1_S8_absmax_only_featgru_feattcn.py
       - scripts/run_I1_S9_ac_only_absmax_vs_moving.py
       - scripts/run_I1_S10_absmax_noise_aug.py
-    best: "[공식 A5(3-stat) 기준, 2026-07-06] FeatLSTM 0.093037(Delta+Meta, ±0.001517) — B1_S12(16모델)에서도 best-of-16으로 확정. [비공식 I-class 진단, 2026-07-07] S7~S10에서 mean/rms/std/absmax 중 absmax 하나만 남기면(7-dim) FeatLSTM/FeatGRU/FeatTCN 전부 공식 baseline을 앞섬(S8: 0.086069/0.087448/0.101161), S10에서 noise augmentation(α=0.10)까지 추가하면 FeatLSTM 0.081749/FeatGRU 0.082079까지 개선(NASA 0.080mm 목표 gap<0.002mm). **단 이 수치들은 stat 선택·α 선택 전부 동일 LOCV-15로 탐색+보고한 것이라 selection bias 검증(nested-CV) 전까지 비공식** — feature-component-ablation의 공식 A5(3-stat_nomean, 15-dim)는 변경되지 않았다."
+      - scripts/run_I1_S11_feature_component_9models_3stat.py
+      - scripts/run_I1_S12_extra_ml_feature_component.py
+    best: "[공식 A5(3-stat) 기준, 2026-07-06] FeatLSTM 0.093037(Delta+Meta, ±0.001517) — B1_S12(16모델)에서도 best-of-16으로 확정. [비공식 I-class 진단, 2026-07-07] S7~S10에서 mean/rms/std/absmax 중 absmax 하나만 남기면(7-dim) FeatLSTM/FeatGRU/FeatTCN 전부 공식 baseline을 앞섬(S8: 0.086069/0.087448/0.101161), S10에서 noise augmentation(α=0.10)까지 추가하면 FeatLSTM 0.081749/FeatGRU 0.082079까지 개선(NASA 0.080mm 목표 gap<0.002mm). **단 이 수치들은 stat 선택·α 선택 전부 동일 LOCV-15로 탐색+보고한 것이라 selection bias 검증(nested-CV) 전까지 비공식** — feature-component-ablation의 공식 A5(3-stat_nomean, 15-dim)는 변경되지 않았다. [I-class 진단, 2026-07-08, S11] 6-조건 feature-component ablation을 나머지 9개 모델로 확장한 결과 **9/9 전부 Delta+Meta보다 다른 조건 선호**(5개는 Raw+Meta, 2개는 Delta만, 2개는 Raw+Delta+Meta) — S6의 4모델과 합치면 13개 모델 중 Delta+Meta 유지는 단 2개(FeatLSTM/XGBoost)뿐. 공식 A5는 유지(B-class 공정비교 목적), 모델별 최적 feature 불균일성의 근거로 인용."
     note: >
       I class — A3~A7(센서/segment/차원/meta) 탐색 허용(A1·A2·A8·MSE 고정). 2026-06-23
       재실행(loss MSE, 산출물 정책). S1=GRU AC+vT+vS(3센서) 6-feature-condition ablation:
@@ -663,6 +799,47 @@ experiments:
       class_I/I1/S8/2026-07-07_091952_absmax_only_featgru_feattcn,
       class_I/I1/S9/2026-07-07_093037_ac_only_absmax_vs_moving,
       class_I/I1/S10/2026-07-07_094526_absmax_noise_aug
+
+      S11(2026-07-08, 사용자 지시) — S6의 6조건(Raw/Delta/Raw+Delta/Raw+Meta/Delta+Meta/
+      Raw+Delta+Meta) feature-component ablation을 S6의 4-모델 scope(FeatLSTM/FeatGRU/
+      XGBoost/RandomForest) 밖의 **나머지 9개 모델**(Ridge/SVR/Lasso/ElasticNet/PLSR/GPR/
+      FeatureMLP/BNN/FeatTCN)로 확장 — B1/I5 13-모델 pool 전체 커버리지 완성. S6의
+      FEAT_CONDITIONS/build_raw_cache/build_sequences/cases_to_df를 그대로 재사용(동일
+      3-stat_nomean 12-dim raw block), 모델 하이퍼파라미터는 I5_S2의 make_sklearn_model/
+      FeatMLP/BNNMlp/FeatTCN을 그대로 재사용(config 값과 100% 동일). **Delta+Meta 행
+      sanity**: Ridge 0.135089/GPR 0.122916/PLSR 0.134600(각 B1_S12과 정확히 일치),
+      SVR 0.117259(일치), ElasticNet 0.122208/Lasso 0.126629(B1_S12과 0.00001 이내,
+      solver 내부 비결정성)/BNN 0.119898/FeatTCN 0.108656(B1_S12과 각 0.000004/0.000023
+      이내) — 전부 사실상 일치, 파이프라인 정합성 확인.
+      **결과(모델별 Delta+Meta → best 조건, Δ%)**: Ridge 0.135089→**Raw+Meta 0.128023
+      (-5.2%)**, SVR 0.117259→Raw+Meta 0.116880(-0.3%, 사실상 동률), Lasso 0.126629→
+      **Delta 0.123892(-2.2%)**, ElasticNet 0.122208→Delta 0.120280(-1.6%), PLSR
+      0.134600→**Raw+Delta+Meta 0.124423(-7.6%)**, GPR 0.122916→**Raw+Meta 0.108854
+      (-11.4%, 9개 중 최대 개선폭)**, FeatureMLP 0.122725→Raw+Meta 0.115460(-5.9%), BNN
+      0.119898→**Raw+Meta 0.108766(-9.3%)**, FeatTCN 0.108656→Raw+Delta+Meta 0.102058
+      (-6.1%).
+      **핵심 발견: 9개 모델 전부 Delta+Meta보다 다른 조건을 선호**(0/9가 Delta+Meta를
+      유지) — 그 중 5/9(Ridge/SVR/GPR/FeatureMLP/BNN)는 **Raw+Meta**(Delta 성분을 아예
+      빼고 절대 통계값+메타만 사용)를 선호, 2/9(Lasso/ElasticNet)는 **Delta만**(메타
+      없이), 2/9(PLSR/FeatTCN)는 **Raw+Delta+Meta**(전부 포함)를 선호 — 단일 우세
+      조건이 없고 모델군마다 갈림. **S6(4모델)와 종합하면 13개 모델 중 Delta+Meta를
+      유지하는 건 단 2개(FeatLSTM/XGBoost)뿐** — "Delta+Meta 보편 채택"은 B-class
+      공정비교용 통제변수로는 유효하나 모델별 최적 feature 구성은 전혀 균일하지 않다는
+      S5의 결론이 13-모델 전체로 강하게 재확인됨. 공식 A5(Delta+Meta, 3-stat_nomean)는
+      변경하지 않음(B-class 통제변수 목적 자체가 "각 모델의 최적"이 아니라 "공정 비교"
+      이므로) — 이 결과는 I-class 진단으로 논문에 "모델별 최적 feature는 균일하지
+      않다"는 caveat 근거로만 인용.
+      exec: experiments/executions/class_I/I1/S11/2026-07-08_181751_feature_component_9models_3stat
+
+      S12(2026-07-09, 사용자 지시) — S11 이후 추가한 ML baseline 3종(ExtraTrees/
+      GradientBoosting/KNN)에 동일 6조건 feature-component ablation 적용. 결과:
+      ExtraTrees는 Delta+Meta 0.116081→Raw+Delta 0.109617(-5.6%)가 best,
+      GradientBoosting은 Delta+Meta 0.114381→Delta 0.111922(-2.2%)가 best,
+      KNN은 Delta+Meta 0.135996→Delta 0.119984(-11.8%)가 best. 세 모델 모두
+      Delta+Meta보다 다른 조건을 선호해 S11의 "모델별 최적 feature 구성은 균일하지
+      않다"는 결론을 추가 ML baseline에서도 재확인. 공식 A5는 공정비교용
+      Delta+Meta 15-dim으로 유지.
+      exec: experiments/executions/class_I/I1/S12/2026-07-09_160526_extra_ml_feature_component
     legacy_results:
       - result: "(구 feature component ablation 실행, 구 정책)"
         bucket: superseded
@@ -799,6 +976,10 @@ experiments:
       결론: sequence model pretext는 task-aligned(VB 직접)보다 sequence-aligned(미래 변화)가 우선.
       exec: I3/S8/2026-06-26_170619_wdcnn_vb_pretrain.
 
+      **Repr* 계열 CE 제외 정책(2026-07-08) 예외 확인**: E4는 Repr*(ReprGRU/ReprLSTM/
+      WDCNN, pretext pretraining) 자체가 연구 주제이므로 이 정책에서 명시적으로 제외된다
+      — 다른 core:true 실험과 달리 계속 Repr* 계열을 사용/확장한다.
+
   - id: feature-noise-aug-lstm
     notion_id: I4
     notion_url: https://app.notion.com/p/38b3fe1c1eaf81448759f678141e748f
@@ -827,6 +1008,11 @@ experiments:
       Core Experiments 요약 및 논문 본문에서는 "I4/I5: Feature Noise Augmentation"
       한 절로 통합.
 
+      **트랙 종결(2026-07-08, 사용자 지시) — 최종 결론**: "NoiseAug는 대부분 모델에서
+      효과적이나 Run-level Sequential Model 계열에서 더욱 효과적이다". 상세 근거
+      (13종 전체 개선/악화 내역, 상대개선폭 비교)는 `feature-noise-aug-all-b1`(I5)의
+      note 참조 — I4는 그 결론의 discovery 단계(FeatLSTM 단일모델)로 위치.
+
   - id: feature-noise-aug-all-b1
     notion_id: I5
     notion_url: https://app.notion.com/p/38b3fe1c1eaf819ba93bfa35130570b1
@@ -842,6 +1028,9 @@ experiments:
     scripts:
       - scripts/run_I5_S1_noise_aug_all_b1.py
       - scripts/run_I5_S2_noise_aug_all_b1_3stat.py
+      - scripts/run_I5_S3_noise_aug_delta_order_3stat.py
+      - scripts/run_I5_S4_noise_aug_curriculum.py
+      - scripts/run_I5_S5_extra_ml_noise_aug.py
     best: >
       [현 공식 A5=3-stat_nomean+C7R8, S2, 2026-07-07] FeatLSTM::NoiseAug_a20
       RMSE=0.087677±0.001472(R²=0.629/MAE=0.074) — 13종 전체 재실행, α∈{0.10~0.30}
@@ -868,6 +1057,111 @@ experiments:
       대부분 큰 변화 없음(±1~3%p 수준). 소요 1762.3s.
       exec: experiments/executions/class_I/I5/S2/2026-07-07_112455_noise_all_b1_3stat
 
+      **트랙 종결(2026-07-08, 사용자 지시) — I4/I5 최종 결론**: S2가 13개 모델(전체
+      B1 non-Repr pool: FeatLSTM/FeatGRU/FeatTCN + XGBoost/SVR/RandomForest/GPR/
+      ElasticNet/Lasso/Ridge/FeatureMLP/PLSR/BNN) 전부에 대해 α∈{0.10~0.30} 5-arm을
+      완료했고, 이것이 I4/I5의 최종 결과다 — 추가 sub-experiment 없음.
+      **최종 성적**: 13종 중 **10종 개선**(FeatLSTM −5.8%/FeatGRU −8.8%/FeatTCN −7.5%/
+      BNN −4.7%/SVR −1.1%/GPR −4.3%/FeatureMLP −2.0%/RandomForest −0.5%/Ridge −5.7%/
+      PLSR −1.8%), **3종 악화**(XGBoost +1.1%/ElasticNet +2.5%/Lasso +0.8% — 셋 다
+      L1/트리 기반이라 feature noise가 오히려 변수 선택·분할 안정성을 해침).
+      **결론: "NoiseAug는 대부분 모델에서 효과적이나 Run-level Sequential Model
+      계열(FeatLSTM/FeatGRU/FeatTCN)에서 더욱 효과적이다"** — 개선된 10종의 평균
+      개선폭은 −3.6%p이지만, Sequential 3종만 따로 보면 평균 −7.3%p로 나머지 7종
+      평균(−2.7%p)의 약 2.7배. Sequential 3종은 예외 없이 전부 개선(3/3)한 반면,
+      악화된 3종은 전부 non-sequential(XGBoost/ElasticNet/Lasso)이었다는 점도 이
+      결론을 뒷받침. I4(FeatLSTM 단일, discovery)+I5(13종 확장, generalization)는
+      이 결론으로 논문 한 절에 병합 서술한다(`feature-noise-aug-lstm` 참조).
+
+      S3(2026-07-08, 사용자 지시, 트랙 종결 이후 메커니즘 추가실험) — 지금까지 전부
+      **NoiseAug→Delta**(raw에 먼저 노이즈를 더한 뒤 delta=raw_noised-raw_noised[ref]를
+      계산 — 이 순서에서는 delta의 노이즈가 eps_i-eps_ref로 두 독립 draw의 차이가 되고,
+      같은 epoch의 모든 delta가 같은 eps_ref로 상관됨) 순서만 썼다. 사용자가 반대 순서
+      (**Delta→NoiseAug**: 먼저 clean raw로 delta_true=raw-raw[ref]를 계산한 뒤 그
+      delta에 직접 노이즈 추가, 각 delta가 독립적인 단일 noise draw만 가짐)와 비교를
+      요청. σ는 새 순서에 맞게 alpha×std(delta)로 재계산(raw std가 아니라 delta 자체의
+      스케일 기준). 나머지(13개 모델·α 6-arm·하이퍼파라미터·3-stat+C7R8)는 완전히 동일.
+      `run_I5_S3_noise_aug_delta_order_3stat.py`(신규, `compute_sigma_delta`/
+      `raw_to_delta_meta_noised_after`만 새로 정의, 나머지 모델 클래스는 I5_S2 재사용).
+      **결과(모델별 최선 arm, 두 순서 비교, %=Delta→NoiseAug가 원래 순서 대비)**:
+      | 모델 | NoiseAug→Delta(원래, I5_S2) | Delta→NoiseAug(신규, S3) | Δ% |
+      |---|---|---|---|
+      | FeatLSTM | 0.087677 | 0.092485(a10) | **+5.5%(악화)** |
+      | FeatGRU | 0.087690 | 0.094086(a25) | **+7.3%(악화)** |
+      | FeatTCN | 0.100630 | 0.105434(a30) | **+4.8%(악화)** |
+      | BNN | 0.114202 | 0.113575(a30) | -0.5% |
+      | SVR | 0.115642 | 0.114330(a25) | -1.1% |
+      | XGBoost | 0.114674 | 0.113486(a10) | -1.0% |
+      | GPR | 0.117352 | 0.116685(a30) | -0.6% |
+      | FeatureMLP | 0.120024 | 0.119665(a30) | -0.3% |
+      | RandomForest | 0.121104 | 0.119691(a20) | -1.2% |
+      | ElasticNet | 0.121621 | 0.121567(a30) | ≈0%(-0.04%) |
+      | Ridge | 0.126752 | 0.122994(a30) | **-3.0%** |
+      | Lasso | 0.126054 | 0.123780(a30) | -1.8% |
+      | PLSR | 0.131409 | 0.125954(a30) | **-4.2%** |
+      **핵심 발견: 13/13 모델이 예외 없이 RS/RI 경계로 정확히 갈린다** — **RS 3종
+      (FeatLSTM/FeatGRU/FeatTCN)은 전부 원래 순서(NoiseAug→Delta)가 낫고**(Delta→
+      NoiseAug로 바꾸면 +4.8~+7.3% 악화), **RI 10종은 전부 반대 순서(Delta→NoiseAug)가
+      낫거나 동률**(-0.04~-4.2%, 전부 개선 또는 무변화, 악화 0건).
+      **해석(가설)**: NoiseAug→Delta에서는 같은 epoch 안의 모든 run이 같은 reference-run
+      노이즈(eps_ref)를 공유해 delta에 "케이스 전체가 같은 방향으로 흔들리는" 상관노이즈가
+      생기는데, RS 모델은 run-to-run **추세**를 학습하므로 이런 케이스-단위 상관노이즈가
+      "다른 시작점/베이스라인 이동" 시나리오에 대한 견고성을 오히려 길러주는 것으로
+      추정된다. 반면 RI 모델은 row 하나하나가 독립 샘플이라 이런 상관구조가 그냥
+      잡음일 뿐이고, Delta→NoiseAug의 순수 독립 노이즈(표준 입력 노이즈 정규화)가 더
+      깨끗한 정규화 신호를 준다.
+      **결론**: 이번 프로젝트 전체에서 이미 써온 NoiseAug→Delta 순서는 우연이 아니라
+      **NoiseAug의 효과가 가장 큰 RS 계열에 최적인 순서였다** — I4/I5의 "NoiseAug는
+      RS에서 더 효과적" 결론과 정합적으로 맞물린다(순서 선택이 그 결론을 강화하는
+      방향으로 우연히 일치). RI 계열은 Delta→NoiseAug가 근소하게 더 낫지만 RI 자체의
+      noise-aug 이득이 작아(2.7%p 평균) 실익은 제한적 — **공식 파이프라인은 그대로
+      NoiseAug→Delta 유지**(변경 불필요, RS가 이 프로젝트의 핵심 가설 대상이므로).
+      exec: experiments/executions/class_I/I5/S3/2026-07-08_202010_noise_aug_delta_order_3stat
+
+      S4(2026-07-09, 사용자 지시, 트랙 종결 이후 curriculum-learning 실험) — 지금까지
+      alpha(=noise_std/feature_std)는 학습 전체 epoch에 걸쳐 상수였다. 사용자가 curriculum
+      learning 아이디어(epoch 초반=약한 노이즈, 후반=강한 노이즈로 점증)를 제안해 검증.
+      범위: per-epoch 노이즈 메커니즘을 쓰는 5개 모델만(FeatGRU/FeatLSTM/FeatTCN/
+      FeatureMLP/BNN) — ML 8종은 per-seed 1회 노이즈라 epoch 축이 없어 제외. 6-arm:
+      Baseline(무노이즈)/Fixed_best(S2의 모델별 최적 상수 alpha, in-run sanity anchor)/
+      Curriculum_00to30·10to30·00to40(선형 증가, 0.30은 S2 탐색 상한이었고 00to40은 그
+      상한을 넘어 curriculum이 더 강한 최종 alpha를 견디게 하는지 시험)/
+      AntiCurriculum_30to00(역방향 — 방향성 대조군, CosineAnnealingLR의 LR 감쇠와
+      노이즈 감쇠를 같은 방향으로 맞춤). 나머지(15-case LOCV·5-seed·3-stat+C7R8·
+      NoiseAug→Delta 순서)는 S2와 완전히 동일. Baseline/Fixed_best 수치가 S2와 정확히
+      일치(FeatGRU 0.096155/0.087690, FeatLSTM 0.093037/0.087677, FeatTCN 0.108755/
+      0.100630, FeatureMLP 0.122459/0.120024, BNN 0.119790/0.114202 — sanity 전부 통과).
+      **결과: 원래 가설(약→강)은 5/5 모델에서 지지되지 않았다** — Curriculum_00to30/
+      10to30/00to40은 5개 모델 전부에서 Fixed_best와 동등하거나 열위, Baseline보단
+      낫지만 상수 alpha를 넘어서지 못함. **대신 RS/RI로 정확히 갈리는 방향성 효과가
+      나타났다**: RS 3종(FeatGRU/FeatLSTM/FeatTCN)은 전부 AntiCurriculum(강→약)이
+      최선 또는 동률최선 — FeatGRU 0.086669(Fixed_best 0.087690 대비 -1.2%, **이
+      트랙 전체 신기록**), FeatLSTM 0.087004(Fixed_best 0.087677 대비 -0.8%, 역시
+      신기록), FeatTCN 0.100746(Fixed_best 0.100630과 사실상 동률, +0.1%). RI 2종
+      (BNN/FeatureMLP)은 반대로 Fixed_best가 그대로 최선 — BNN은 AntiCurriculum이
+      노이즈 arm 중 최악(0.117064, Fixed_best 대비 +2.5%), FeatureMLP도 전 curriculum
+      arm이 Fixed_best보다 열위(+0.17~+0.49%). **해석(가설)**: "약→강" curriculum은
+      노이즈와 LR가 반대 방향으로 움직여(초반 저노이즈·고LR, 후반 고노이즈·저LR) 학습
+      후반부에 안정화를 방해하는 반면, AntiCurriculum은 노이즈·LR가 같은 방향으로
+      감쇠해 후반부 fine-tuning이 더 깨끗해짐 — RS 모델이 이 후반부 안정성에 더
+      민감한 것으로 추정(RS는 run-to-run 추세를 학습하므로 학습 후반 미세조정의 질에
+      더 의존). I5_S3(NoiseAug 순서)와 마찬가지로 이번에도 13(5)개 모델이 RS/RI
+      경계로 정확히 갈렸다는 점이 이 프로젝트의 핵심 RS>RI noise-aug 패턴을 또 다른
+      메커니즘(스케줄 방향)에서 재확인한다. **미정(사용자 판단 대기)**: FeatGRU/
+      FeatLSTM의 AntiCurriculum 결과가 이 id의 공식 best/leaderboard 포인터(현재
+      S2 FeatLSTM a20=0.087677)를 갱신할 신기록이나, 리더보드 승격 여부는 별도 확정
+      전까지 보류 — best/leaderboard 필드는 아직 S2를 가리키도록 유지.
+      exec: experiments/executions/class_I/I5/S4/2026-07-09_142110_noise_aug_curriculum
+
+      S5(2026-07-09, 사용자 지시) — B1_S15의 추가 ML baseline 3종(ExtraTrees/
+      GradientBoosting/KNN)에 I5_S2와 동일한 NoiseAug→Delta 6-arm sweep 적용(test는
+      clean). 결과: ExtraTrees baseline 0.116029→best a20 0.113901(-1.8%),
+      GradientBoosting 0.114170→best a20 0.113375(-0.7%), KNN은 baseline 0.135494가
+      최선(noise arm 전부 악화). 세 모델 중 2개는 소폭 개선, KNN은 악화 — 추가 ML
+      baseline에서도 noise augmentation 효과는 작고 불균일하며, RS 3종의 큰 개선폭
+      (S2/S4)과 대비된다.
+      exec: experiments/executions/class_I/I5/S5/2026-07-09_160526_extra_ml_noise_aug
+
   - id: noise-aug-kl-ensemble
     notion_id: I6
     notion_url: https://app.notion.com/p/38b3fe1c1eaf81bc9688c0e813855b21
@@ -877,16 +1171,20 @@ experiments:
     status: active
     kind: ensemble
     leaderboard:
-      predictions: experiments/executions/class_I/I6/S1/2026-06-26_125946_noise_aug_kl_ensemble/metrics/predictions.csv
+      predictions: experiments/executions/class_I/I6/S5/2026-07-10_104727_runpos_causal_fix/metrics/predictions.csv
       schema: long
       model: best
     scripts:
       - scripts/run_I6_S1_noise_aug_kl_ensemble.py
+      - scripts/run_I6_S5_runpos_causal_fix.py
     best: >
       S1 prior_A RMSE=0.084386±0.000774 (R²=0.713/MAE=0.069) —
       I5 best-arm 예측(FeatLSTM_a15, FeatGRU_a25, GPR_a10)을 GatingNet KL_1.0 앙상블.
       prior_A[0.5,0.3,0.2] best; B5_S5(0.088492), I5_FeatLSTM(0.088379) 대비 -4.6% RMSE.
       exec: I6/S1/2026-06-26_125946_noise_aug_kl_ensemble.
+      [S5, 2026-07-10, A9(a) 수정] runpos를 raw run index로 교체 재실행 — prior_A
+      RMSE=0.084417±0.000770(S1 leaky 대비 Δ+0.000031, 사실상 동일). 리더보드
+      포인터는 S5로 교체.
     note: >
       I6(2026-06-26): I5의 3모델 best-arm 예측을 KL앙상블. 재훈련 없이 GatingNet만 학습(76s).
       GatingNet 입력 8-dim = [p_LSTM, p_GRU, p_GPR, std(p), runpos, DOC, feed, material].
@@ -980,10 +1278,17 @@ experiments:
       - scripts/run_I8_S2_hpo_featgru.py
       - scripts/run_I8_S3_hpo_feattcn.py
       - scripts/run_I8_S4_best_confirm.py
+      - scripts/_i8_hpo_runner_3stat.py
+      - scripts/run_I8_S5_best_confirm_3stat.py
     best: >
       FeatLSTM 0.087941±0.002798 (S4, h=64,L=4,drop=0.198,head=128,lr=3.31e-3,wd=5.85e-4,α=0.20).
       FeatGRU 0.088087±0.002608 (S4, h=128,L=2,drop=0.103,head=32,lr=1.08e-3,wd=1.58e-5,α=0.25).
       FeatTCN 0.102023±0.005094 (S4, n_layers=5,ch=32,k=7,drop=0.072,lr=9.91e-4,wd=6.34e-5,α=0.20).
+      [3-stat+C7R8, S5, 2026-07-08] 동일 하이퍼파라미터를 현재 A5(3-stat_nomean)+
+      EXTRAPOLATED_RUNS(C7R8)로 재실행 — FeatLSTM 0.086826±0.001401, FeatGRU
+      0.089260±0.001772, FeatTCN 0.101128±0.004827. 이것이 I13/I14/I15의 None(no aux
+      loss) 비교에 써야 할 올바른 baseline이다(§note 참조 — 기존엔 B1_S12/구 S4 값이
+      잘못 쓰였음).
     note: >
       I class(2026-06-30) — FeatLSTM·FeatGRU·FeatTCN의 architecture+학습HP+noise_α를
       Optuna(TPE, 50 trials/model)로 joint 최적화. Proxy=LOCV-15 seed=0, 확정=S4 5-seed.
@@ -1003,6 +1308,38 @@ experiments:
       I8 자체는 논문의 독립된 절이 되지 않지만, 여기서 나온 아키텍처/하이퍼파라미터가
       I14/I15/I16(Core)이 쓰는 base 모델 구성의 근거이므로 방법론 섹션에서 한 줄
       각주("각 모델은 I8 HPO로 튜닝된 아키텍처를 사용")로만 인용한다.
+
+      S5(2026-07-08, 사용자 지시) — **I13/I14/I15의 "None" 비교 baseline이 잘못됐다는
+      것을 발견해 보정**. I13_S4/I14_S4/I15_S5는 MonoReg/IMMD/Both의 효과를 "None"과
+      비교하면서 FeatLSTM/FeatGRU엔 B1_S12(B1 자체 아키텍처 hidden_size=256/layers=3,
+      noise 전혀 없음)를, FeatTCN엔 이 S4의 구(pre-A5, 4-stat, C7R8 이전) 수치를 그대로
+      가져다 썼다 — 셋 다 MonoReg/IMMD/Both가 실제로 쓰는 **I8 HPO-튜닝 아키텍처(예:
+      FeatLSTM hidden_size=64/layers=4)도, noise_alpha(0.20/0.25/0.20)도 반영하지 않은
+      값**. 즉 지금까지 보고된 "None→MonoReg/IMMD/Both" 개선폭은 (a) 아키텍처 교체 +
+      (b) noise augmentation 추가 + (c) 정규화 기법 추가가 뒤섞인 수치였다(사용자가
+      질문으로 발견).
+      이 S5는 I13/I14/I15와 **완전히 동일한 아키텍처+noise_alpha+3-stat+C7R8**로,
+      auxiliary loss만 없는(순수 MSE) 버전을 재실행 — 진짜 "None".
+      **결과**: FeatLSTM 0.086826±0.001401, FeatGRU 0.089260±0.001772, FeatTCN
+      0.101128±0.004827.
+      **재계산된 결과(올바른 None 기준)**:
+      | 모델 | True None(S5) | MonoReg-testcase | MonoReg-trainonly | IMMD-testcase | IMMD-trainonly | Both-testcase | Both-trainonly |
+      |---|---|---|---|---|---|---|---|
+      | FeatLSTM | 0.086826 | 0.086352(-0.6%) | 0.086718(-0.1%) | 0.089049(**+2.6%**) | 0.087559(+0.8%) | **0.084566(-2.6%)** | 0.087927(+1.3%) |
+      | FeatGRU | 0.089260 | 0.088233(-1.2%) | 0.088863(-0.4%) | 0.090773(**+1.7%**) | 0.090657(+1.6%) | **0.086302(-3.3%)** | 0.091711(+2.7%) |
+      | FeatTCN | 0.101128 | 0.099789(-1.3%) | 0.101110(≈0%) | 0.112046(**+10.8%**) | 0.101451(+0.3%) | **0.091663(-9.4%)** | 0.101709(+0.6%) |
+      **결론(이전 서술을 대체)**: (1) **MonoReg 단독의 진짜 효과는 작다**(-0.1~-1.3%p) —
+      기존에 보고한 -2.2~-8.7%는 대부분 아키텍처/noise 변화였다. (2) **IMMD 단독은
+      진짜로는 POSITIVE가 아니라 중립~약간 해로움**(FeatLSTM/FeatGRU 둘 다 +) — "3-stat
+      전환으로 IMMD가 POSITIVE로 반전했다"는 이전 결론은 잘못된 baseline 비교의 산물이었다
+      (FeatTCN의 test-case 버전만 여전히 뚜렷이 해로움, +10.8%). (3) **Both(test-case,
+      I15_S5)는 올바른 baseline과 비교해도 여전히 진짜 개선**(-2.6~-9.4%) — I15의
+      핵심 결론은 유지됨, 다만 절대 개선폭이 이전에 생각한 것보다 작다(그 차이의 상당
+      부분은 baseline이 이미 아키텍처+noise로 개선돼 있었기 때문). (4) **Both
+      (train-only, I15_S6)는 올바른 baseline 대비 FeatLSTM/FeatGRU에서 오히려 악화** —
+      train-only 결합판이 "그냥 아무 정규화도 안 하는 것"보다도 못하다는 뜻, I15_S6의
+      "Both-trainonly가 test-case보다 열위"라는 결론이 한층 강화됨.
+      exec: experiments/executions/class_I/I8/S5/2026-07-08_195459_best_confirm_3stat
 
   - id: signal-noise-augmentation
     notion_id: I9
@@ -1075,7 +1412,11 @@ experiments:
       - scripts/run_I13_S1_immd_featlstm.py
       - scripts/run_I13_S2_immd_featgru.py
       - scripts/run_I13_S3_immd_feattcn.py
-    best: "전부 NEGATIVE — baseline(I8 HPO-best) 유지. FeatLSTM/FeatGRU/FeatTCN 3개 전부 악화."
+      - scripts/_i13_immd_runner_3stat.py
+      - scripts/run_I13_S4_immd_3models_3stat.py
+      - scripts/_i13_immd_runner_trainonly_3stat.py
+      - scripts/run_I13_S5_immd_trainonly_3models_3stat.py
+    best: "[pre-A5, S1-S3] 전부 NEGATIVE — baseline(I8 HPO-best) 유지. [현 공식 A5=3-stat+C7R8, S4, 2026-07-08] 혼재: FeatLSTM 0.089049(-4.3%, POSITIVE) / FeatGRU 0.090773(-6.1%, POSITIVE) / FeatTCN 0.112046(+9.8%, 여전히 NEGATIVE). MonoReg 단독(I14_S4)·Both(I15_S5)가 항상 IMMD 단독보다 우세 — I16 pool은 계속 I15_S5(Both) 채택. [leakage 진단, S5, 2026-07-08] held-out을 학습 중 전혀 안 건드리는 train-only 변형(pseudo-target 라운드로빈)이 3개 모델 전부에서 test-case 버전과 동등 이상 — FeatLSTM -5.9%/FeatGRU -6.2%/**FeatTCN -0.6%로 반전(S4는 +9.8% 악화)**. transductive 노출이 이득의 원천이 아니었다는 근거. **[baseline 보정, 2026-07-08, dl-seq-hpo/I8_S5 참조] 위 %는 전부 잘못된 None(B1_S12, 아키텍처·noise 불일치)과의 비교였다 — 올바른 None(I8_S5=아키텍처+noise 동일, aux loss만 없음) 기준 재계산 시 IMMD 단독은 POSITIVE가 아니라 중립~해로움(FeatLSTM +2.6%/FeatGRU +1.7%/FeatTCN +10.8%, 전부 악화). 상세는 I8_S5 note."
     note: >
       I class(2026-07-01) — Peng et al.(2026, docs/papers/2026_Frequency-aware...)의
       IMMD(process-condition weighted pairwise MMD) loss를 I8 HPO-best FeatLSTM/
@@ -1102,6 +1443,57 @@ experiments:
       HPO-best가 계속 base 모델 best.
       exec: experiments/executions/class_I/I13/S{1,2,3}/2026-07-01_*
 
+      S4(2026-07-08, 사용자 지시) — I15_S5(IMMD+MonoReg)의 None/IMMD/MonoReg/Both
+      4-arm ablation을 완성하기 위해 IMMD 단독을 현재 공식 A5(3-stat_nomean)+C7R8
+      데이터 파이프라인·I14_S4/I15_S5와 동일한 I8 HPO-best 하이퍼파라미터/noise_alpha로
+      재실행(3개 모델 전부, 2-term λc(epoch) DWA — I15의 3-way DWA가 아니라 원래
+      I13의 스케줄 그대로). `_i13_immd_runner_3stat.py`(신규, data 파이프라인만
+      3-stat+C7R8로 교체, condition_weights/immd_loss/모델 클래스는 `_i13_immd_runner.py`
+      원본 그대로 재사용).
+      **결과(4-arm 비교, None→MonoReg→IMMD→Both)**:
+      | 모델 | None | MonoReg(I14_S4) | IMMD(S4) | Both(I15_S5) |
+      |---|---|---|---|---|
+      | FeatLSTM | 0.093037 | 0.086352(-7.2%) | 0.089049±0.001827(**-4.3%**) | 0.084566(-9.1%) |
+      | FeatGRU | 0.096631 | 0.088233(-8.7%) | 0.090773±0.001364(**-6.1%**) | 0.086302(-10.7%) |
+      | FeatTCN | 0.102023 | 0.099789(-2.2%) | 0.112046±0.004279(**+9.8%, 악화**) | 0.091663(-10.2%) |
+      **핵심 관찰**: (1) IMMD 단독은 3-stat+C7R8 하에서 FeatLSTM/FeatGRU엔 이제
+      POSITIVE(pre-A5 S1-S3의 "전부 NEGATIVE"에서 부분 반전) — 반면 FeatTCN은 여전히,
+      오히려 더 크게 NEGATIVE(파라미터 적은 TCN이 λc 스케줄 후반부 IMMD 과다가중에
+      가장 취약하다는 S1-S3 진단과 정합). (2) 모든 모델에서 **MonoReg 단독이 IMMD
+      단독보다 우세**, **Both가 항상 최선**(4-arm 중 1위) — 두 정규화가 상호보완적.
+      (3) FeatTCN이 가장 흥미로운 사례: IMMD 단독은 명확히 해로운데(+9.8%), MonoReg와
+      결합(Both)하면 MonoReg 단독보다도 크게 개선(-8.1%p 추가) — 개별 성분이 약하거나
+      해로워도 결합 시 시너지가 나는 사례(3-way DWA가 두 손실의 상대 기여를 case별로
+      동적 조정하기 때문으로 추정, 미검증).
+      exec: experiments/executions/class_I/I13/S4/2026-07-08_164340_immd_3models_3stat
+
+      S5(2026-07-08, 사용자 지시, MonoReg-S5와 동일한 leakage 진단) — S4의 IMMD가
+      매 epoch held-out case를 forward-pass해 그 hidden state로 조건가중 MMD를 계산하는
+      transductive 설계(VB 라벨은 미사용이나 test feature가 학습 중 노출)라는 지적에
+      따라, "held-out case를 학습 중 전혀 건드리지 않는" 대안을 실험
+      (`_i13_immd_runner_trainonly_3stat.py`+`run_I13_S5_immd_trainonly_3models_3stat.py`).
+      IMMD는 MonoReg과 달리 정렬 대상(target domain)이 구조적으로 필요하므로, **매
+      epoch train case 중 하나를 라운드로빈으로 pseudo-target으로 두고 나머지
+      train case(pseudo-source)와 정렬**하는 방식으로 구현(held-out real test case는
+      최종 추론 시점에만 forward). condition_weights/immd_loss는 원본 그대로 재사용,
+      한 번의 forward pass로 MSE(전체 train batch)와 IMMD(pseudo-source/target 분리)
+      둘 다 계산해 효율 유지.
+      **결과(None → IMMD-testcase(S4) → IMMD-trainonly(S5))**: FeatLSTM 0.093037→
+      0.089049(-4.3%)→**0.087559±0.002382(-5.9%, train-only가 더 우세)**, FeatGRU
+      0.096631→0.090773(-6.1%)→**0.090657±0.001546(-6.2%, 사실상 동률)**, FeatTCN
+      0.102023→**0.112046(+9.8%, 악화)**→**0.101451±0.004153(-0.6%, POSITIVE로 반전)**.
+      **핵심 결론: train-only(leakage-clean) IMMD가 3개 모델 전부에서 test-case 버전과
+      동등하거나 더 우세** — transductive 노출이 순 이득의 원천이 아니었을 뿐 아니라,
+      **FeatTCN에서는 오히려 해로웠다**(S4의 +9.8% 악화가 train-only에서는 -0.6%
+      개선으로 완전히 반전). 해석: TCN처럼 파라미터가 적은 모델이 특정 held-out case
+      하나의 hidden state에 직접 정렬되도록 강제되면 과적합성 왜곡이 발생하는 반면,
+      매 epoch 다른 train case 쌍으로 정렬 목표가 바뀌는 train-only 설계는 더 일반화된
+      alignment 신호를 줘 오히려 안정적. **MonoReg(S5)와 종합**: 두 정규화 기법 모두
+      leakage-clean 버전이 원래(test-case 노출) 버전과 동등 이상 — transductive 설계가
+      제공한 것으로 보였던 이득은 실제로는 대부분(IMMD는 전부) 노출 자체가 아니라
+      기법 본연의 정규화 효과였다는 근거.
+      exec: experiments/executions/class_I/I13/S5/2026-07-08_191206_immd_trainonly_3models_3stat
+
   - id: monoreg-run-order
     notion_id: I14
     notion_url: https://app.notion.com/p/3903fe1c1eaf815b9473e350499b17c7
@@ -1120,7 +1512,9 @@ experiments:
       - scripts/run_I14_S3_monoreg_featgru_case1_included.py
       - scripts/_i14_monoreg_runner_3stat.py
       - scripts/run_I14_S4_monoreg_3models_3stat.py
-    best: "[정정 2026-07-01] 구 4-stat/C7R8 미반영 공식 수치=S3(honest) FeatGRU RMSE=0.085404. [현 공식 A5=3-stat+C7R8, S4, 2026-07-07] 3개 모델 전부 재실행(FeatTCN도 신규 포함, 사용자 지시로 제외 방침 번복) — FeatLSTM=0.086352±0.001982(신규, MonoReg-only 단독 첫 실행), FeatGRU=0.088233±0.001794(pre-A5 anchor 0.085404 대비 소폭 악화), FeatTCN=0.099789±0.004130(신규, MonoReg 첫 적용). I16 pool 재구성(S5)에서 IMMD+MonoReg(I15_S5)와 비교해 모델별 최종 채택 여부 결정."
+      - scripts/_i14_monoreg_runner_trainonly_3stat.py
+      - scripts/run_I14_S5_monoreg_trainonly_3models_3stat.py
+    best: "[정정 2026-07-01] 구 4-stat/C7R8 미반영 공식 수치=S3(honest) FeatGRU RMSE=0.085404. [현 공식 A5=3-stat+C7R8, S4, 2026-07-07] 3개 모델 전부 재실행(FeatTCN도 신규 포함, 사용자 지시로 제외 방침 번복) — FeatLSTM=0.086352±0.001982(신규, MonoReg-only 단독 첫 실행), FeatGRU=0.088233±0.001794(pre-A5 anchor 0.085404 대비 소폭 악화), FeatTCN=0.099789±0.004130(신규, MonoReg 첫 적용). I16 pool 재구성(S5)에서 IMMD+MonoReg(I15_S5)와 비교해 모델별 최종 채택 여부 결정. **[baseline 보정, 2026-07-08, dl-seq-hpo/I8_S5 참조] 올바른 None(아키텍처+noise 동일, aux loss만 없음, I8_S5)과 비교하면 MonoReg 단독의 진짜 효과는 -0.1~-1.3%p로 작다** — 기존 '-2.2~-8.7%'는 대부분 아키텍처/noise 차이였음."
     note: >
       I class(2026-07-01) — Kim et al.(2026, docs/papers/2026_Robust tool wear
       prediction...)의 PLPR(Pseudo-Label-based Pairwise Regularization)을 우리 LOCV
@@ -1181,7 +1575,27 @@ experiments:
       FeatTCN -0.008126, 전부 I15 우세)로 확인 — MonoReg 단독은 항상 IMMD+MonoReg
       결합에 밀린다는 결론이 3-stat 하에서도 재확인됨. I14는 논문에서 별도 서술하지
       않고 I15(Core)의 ablation 성분("MonoReg만 vs IMMD+MonoReg")으로만 흡수 서술.
-      더 이상 추가 실험 없음.
+
+      S5(2026-07-08, 사용자 지시, 트랙 폐기 이후 leakage 진단 목적 추가실험) — 사용자가
+      "MonoReg가 test 샘플도 loss 계산에 쓰냐"고 질문(S4의 mono_loss가 매 epoch held-out
+      case를 forward-pass해 그 case 자신의 예측값으로 ranking loss를 계산 — VB 라벨은
+      안 쓰지만 test feature는 학습 중 노출되는 transductive 설계, IMMD와 동일 패턴).
+      이에 "held-out case는 완전히 제외하고 나머지(train) case만으로 계산"하는 대안을
+      실험(`_i14_monoreg_runner_trainonly_3stat.py`+
+      `run_I14_S5_monoreg_trainonly_3models_3stat.py`) — mono_loss를 각 **train case
+      자신의** 예측 시퀀스에 적용(전체 학습 배치에서 케이스별로 슬라이스, mono_loss 함수
+      자체는 변경 없이 재사용), test case는 최종 추론(model.eval()) 시점에만 딱 한 번
+      forward. 나머지(하이퍼파라미터/noise_alpha/구조)는 S4와 완전 동일.
+      **결과(None → MonoReg-testcase(S4) → MonoReg-trainonly(S5))**: FeatLSTM 0.093037→
+      0.086352(-7.2%)→**0.086718±0.002077(-6.8%)**, FeatGRU 0.096631→0.088233(-8.7%)→
+      **0.088863±0.001844(-8.0%)**, FeatTCN 0.102023→0.099789(-2.2%)→**0.101110±0.005464
+      (-0.9%)**.
+      **결론**: train-only(완전 leakage-clean) 버전이 FeatLSTM/FeatGRU에선 test-case
+      버전과 사실상 동등(차이 0.4~0.7%p, seed 분산 이내) — **transductive 노출 자체가
+      실질적 이득의 원천이 아니었다**는 근거. FeatTCN만 test-case 버전(-2.2%)이 train-only
+      (-0.9%)보다 뚜렷이 우세 — TCN이 세 모델 중 유일하게 transductive 신호에서 추가
+      이득을 봤다는 뜻. exec:
+      experiments/executions/class_I/I14/S5/2026-07-08_190315_monoreg_trainonly_3models_3stat
 
   - id: immd-monoreg-combined
     notion_id: I15
@@ -1203,7 +1617,9 @@ experiments:
       - scripts/run_I15_S4_immd_monoreg_featgru_honest.py
       - scripts/_i15_immd_monoreg_runner_3stat.py
       - scripts/run_I15_S5_immd_monoreg_3models_3stat.py
-    best: "[정정 2026-07-01] 구 4-stat/C7R8 미반영 공식 수치=S3/S4(honest). FeatLSTM=0.084666, FeatGRU=0.085799. [현 공식 A5=3-stat+C7R8, S5, 2026-07-07] 3개 모델 전부(FeatTCN도 신규 포함, I14와 동일하게 제외 방침 번복) 재실행 — FeatLSTM=0.084566±0.001059(pre-A5 대비 근소 개선), FeatGRU=0.086302±0.002990(근소 악화), FeatTCN=0.091663±0.004211(신규, I8_S4 plain 0.102023 대비 -10.2% 큰 개선). 3개 모델 전부 I14_S4(MonoReg-only)보다 우세 — I16 pool 재구성(S5)에서 3개 모델 전부 이 IMMD+MonoReg 버전으로 채택."
+      - scripts/_i15_immd_monoreg_runner_trainonly_3stat.py
+      - scripts/run_I15_S6_immd_monoreg_trainonly_3models_3stat.py
+    best: "[정정 2026-07-01] 구 4-stat/C7R8 미반영 공식 수치=S3/S4(honest). FeatLSTM=0.084666, FeatGRU=0.085799. [현 공식 A5=3-stat+C7R8, S5, 2026-07-07] 3개 모델 전부(FeatTCN도 신규 포함, I14와 동일하게 제외 방침 번복) 재실행 — FeatLSTM=0.084566±0.001059(pre-A5 대비 근소 개선), FeatGRU=0.086302±0.002990(근소 악화), FeatTCN=0.091663±0.004211(신규, I8_S4 plain 0.102023 대비 -10.2% 큰 개선). 3개 모델 전부 I14_S4(MonoReg-only)보다 우세 — I16 pool 재구성(S5)에서 3개 모델 전부 이 IMMD+MonoReg 버전으로 채택. [leakage 진단, S6, 2026-07-08] 두 성분 모두 train-only로 교체한 결합판은 개별 train-only 성분보다도, test-case 버전(S5)보다도 열위(FeatLSTM/FeatGRU/FeatTCN 전부 test-case 대비 +4~11% 악화) — 결합 시에는 test-case 버전이 우수함을 확인, 공식 수치는 S5 유지. **[baseline 보정, 2026-07-08, dl-seq-hpo/I8_S5 참조] 올바른 None(I8_S5) 대비로도 Both(test-case)는 여전히 진짜 개선(-2.6~-9.4%) — 이 핵심 결론은 유지됨(다만 절대폭은 이전 프레이밍보다 작음). Both(train-only, S6)는 올바른 None보다도 FeatLSTM/FeatGRU에서 악화 — train-only 결합판의 열위가 한층 강화됨."
     note: >
       I class(2026-07-01) — I13(IMMD, feature-space cross-case alignment, NEGATIVE)과
       I14(run-order MonoReg, output-space, POSITIVE)를 동시 적용. I13 실패 원인(고정
@@ -1256,6 +1672,51 @@ experiments:
       전부 I14_S4(MonoReg-only)보다 우세해 I16 pool 재구성에서 전부 이 버전 채택.
       exec: experiments/executions/class_I/I15/S5/2026-07-07_122810_immd_monoreg_3models_3stat
 
+      **None/IMMD/MonoReg/Both 4-arm ablation 완성(2026-07-08, 사용자 지시)**: S5(Both)의
+      개별 성분 기여를 분해하기 위해 IMMD 단독을 현 A5(3-stat)+C7R8로 재실행
+      (`immd-cross-case-alignment`/I13_S4 참조, 그쪽에 전체 수치·표 있음). **요약**:
+      Both(이 S5)가 4-arm 전부에서 최선 — FeatLSTM 0.084566/FeatGRU 0.086302/
+      FeatTCN 0.091663(각 None 대비 -9.1%/-10.7%/-10.2%). MonoReg 단독(I14_S4)이
+      IMMD 단독(I13_S4)보다 항상 우세, IMMD 단독은 FeatLSTM/FeatGRU엔 POSITIVE(-4.3%/
+      -6.1%)이나 **FeatTCN엔 NEGATIVE(+9.8%)**. FeatTCN은 IMMD 단독이 해로운데도
+      Both에서 MonoReg 단독 대비 추가 -8.1%p 개선 — 두 정규화가 상호보완적 시너지를
+      낸다는 근거(개별 실패가 결합 실패를 함의하지 않음).
+
+      **Transductive leakage 진단(2026-07-08, 사용자 지시)**: I15(Both)는 IMMD 성분을
+      통해 held-out case를 학습 중 forward-pass하는 transductive 설계를 그대로 물려받음
+      (`immd-cross-case-alignment`/I13_S5, `monoreg-run-order`/I14_S5에서 각 성분을
+      개별적으로 leakage-clean train-only 버전과 비교 완료). **양쪽 성분 모두 단독으로는
+      train-only 버전이 test-case 버전과 동등 이상**(IMMD는 FeatTCN에서 오히려 반전
+      개선).
+
+      **S6(2026-07-08, 사용자 지시) — Both 자체의 train-only 재실행**: 두 성분을 모두
+      train-only로 교체한 결합 버전을 실제로 실행(`_i15_immd_monoreg_runner_trainonly_
+      3stat.py`+`run_I15_S6_immd_monoreg_trainonly_3models_3stat.py`) — mono_loss는
+      전체 train batch에 균일 적용(I14_S5와 동일), IMMD는 매 epoch train case 중 하나를
+      라운드로빈 pseudo-target으로 삼아 나머지와 정렬(I13_S5와 동일), 3-way DWA로 결합
+      (원래 I15의 DWA 그대로). **결과**: FeatLSTM 0.087927±0.002000 / FeatGRU
+      0.091711±0.002221 / FeatTCN 0.101709±0.005660.
+      **핵심 반전 발견 — 개별 성분과 달리 결합(Both)에서는 train-only가 뚜렷이 열위**:
+      Both-trainonly vs Both-testcase(S5): FeatLSTM +4.0%↓, FeatGRU +6.3%↓, FeatTCN
+      +11.0%↓ (전부 악화). None 대비는 여전히 개선(-5.5%/-5.1%/-0.3%)이나 3개 train-only
+      arm 중 최소.
+      **정확히 단조적인 순서(3개 모델 전부 예외 없이 동일)**: **MonoReg-trainonly만
+      단독 사용하는 것이 세 train-only arm 중 항상 최선**, IMMD-trainonly가 중간,
+      Both-trainonly(둘 다 결합)가 항상 최악 — FeatLSTM 0.086718 < 0.087559 < 0.087927,
+      FeatGRU 0.088863 < 0.090657 < 0.091711, FeatTCN 0.101110 < 0.101451 < 0.101709.
+      test-case 버전에서의 순서(Both가 항상 최선, IMMD 단독 추가가 항상 도움)와
+      **정반대**. **해석**: MonoReg-trainonly의 정규화 신호는 안정적(매 epoch 모든
+      train case에 동일하게 적용, 목표 고정)인 반면 IMMD-trainonly는 구조적으로
+      불안정(pseudo-target이 매 epoch 라운드로빈으로 바뀌어 정렬 목표 자체가 계속
+      이동) — 안정적 신호 위에 불안정한 신호를 얹으면(Both-trainonly) 3-way DWA가
+      균형 잡기 더 어려워져 오히려 손해라는 가설(미검증). "성분 단독"과 "성분 결합"에서
+      leakage의 역할이 다르다는 뜻이기도 함 — test-case 버전에서는 IMMD·MonoReg 둘 다
+      "같은 하나의 실제 held-out case"를 향해 일관되게 정렬/단조화하므로 결합이 항상
+      도움이 된다.
+      **결론**: I15의 공식 수치는 test-case 버전(S5, IMMD+MonoReg 원안)을 그대로 유지—
+      Both는 leakage-clean 대안보다 여전히 test-case 버전이 우수함이 실험으로 확인됨.
+      exec: experiments/executions/class_I/I15/S6/2026-07-08_192641_immd_monoreg_trainonly_3models_3stat
+
   - id: full-pool-gating
     notion_id: I16
     notion_url: https://app.notion.com/p/3903fe1c1eaf81d88828f28a32be4d84
@@ -1266,7 +1727,7 @@ experiments:
     core: true
     kind: ensemble
     leaderboard:
-      predictions: experiments/executions/class_I/I16/S5/2026-07-07_123852_full_pool_gating_3stat_v2/metrics/predictions.csv
+      predictions: experiments/executions/class_I/I16/S12/2026-07-10_100639_runpos_causal_fix/metrics/predictions.csv
       schema: long
       model: best
     scripts:
@@ -1278,6 +1739,15 @@ experiments:
       - scripts/run_I16_S4_full_pool_gating_3stat.py
       - scripts/_i16_pool_cache_3stat_v2.py
       - scripts/run_I16_S5_full_pool_gating_3stat_v2.py
+      - scripts/_i16_pool_cache_leakagefree_3stat.py
+      - scripts/run_I16_S7_full_pool_gating_leakagefree_13model.py
+      - scripts/run_I16_S8_group_uniform_ratio_prior.py
+      - scripts/run_I16_S9_nested_leaveoneout_prior.py
+      - scripts/_i16_sibling_conditioned.py
+      - scripts/run_I16_S9_T1_sibling_conditioned_prior.py
+      - scripts/run_I16_S9_T2_shrinkage_blend_prior.py
+      - scripts/run_I16_S10_stacking_direct_vb_regression.py
+      - scripts/run_I16_S12_runpos_causal_fix.py
     best: >
       [역사적 수치, 이제는 소급 비교 불가한 구 protocol] prior_E_sharper(τ=0.007)
       RMSE=0.080965±0.002223 (Δ_I11=−0.002094) — I11(0.083059) 갱신, 2026-07-01 당시
@@ -1299,7 +1769,52 @@ experiments:
       공식 best"를 (a) 폐기된 protocol의 역사적 기록(0.080965)으로 유지할지, 아니면
       (b) 현재 protocol 기준 최선(S5=0.083029, 사실상 I11과 동률)으로 갱신할지 결정
       필요 — B1 계열은 이미 (b) 방식으로 처리됨(B1_S12가 B1의 새 공식 리더보드
-      포인터가 됨)."
+      포인터가 됨).
+      **[leakage-free 13-모델 재구축, S7, 2026-07-08, 사용자 지시] 위 정책 질문은
+      사실상 해소됨** — 사용자가 "test-case(transductive) 버전은 안 되고 leakage-free
+      해야 한다"고 명시해, RS 3종을 I15_S5(test-case)가 아니라 I14_S5(MonoReg-only,
+      train-only)로, Repr* 계열(ReprGRU/ReprLSTM/WDCNN)도 CE 제외 정책에 따라 pool에서
+      제외 — **RMSE=0.085027±0.001290(τ=0.01)**. I11(0.083059) 대비 +2.4% 열위, 개별
+      최고 base 모델(FeatLSTM train-only 0.086718) 대비는 -2.0% 개선(게이팅 자체는
+      유효). ~~현재 공식 I16 수치는 이 S7~~ **→ 2026-07-09 사용자 결정으로 S9(nested,
+      leakage-free)에 자리를 내줌(아래 참조). S7은 A9(b) 위반 소지가 있는 historical
+      기록으로 강등.** S1(0.080965)·S5(0.083029)는 폐기된/leakage 있는 protocol의
+      역사적 기록으로만 보존.
+      **[Group-Uniform Ratio Prior ablation, S8, 2026-07-09] NEGATIVE, 전 구간.**
+      성능비례 prior 대신 RS/RI 그룹 정체성만으로 prior 구성(그룹 내 uniform, ratio_rs
+      스윕 0.9~0.1) — 최선(ratio_rs=0.8)도 0.087749로 S7(0.085027)에 못 미치고, 개별
+      최고 base 모델(FeatLSTM train-only 0.086718)보다도 열위. 성능비례 prior(S7)가
+      임의적 선택이 아니라는 근거를 추가 확보.
+      **[Nested(leave-one-case-out) prior, A9(b) leakage 감사, S9, 2026-07-09] S7의
+      prior가 fold 자기 자신의 held-out 기여(1/15 희석)를 포함한다는 점이 지적되어,
+      fold별 자기 제외 14-case 평균으로 재계산 — 결과는 전 τ에서 S7보다 뚜렷이 열위
+      (최선 τ=0.005→0.088765, S7 최선 대비 Δ+0.003738), **개별 최고 base 모델 단독
+      (0.086718)보다도 열위** — S7의 "앙상블이 단일 최고 모델보다 우세"라는 핵심
+      주장이 leakage-free 버전에서는 성립하지 않는다.
+      **[정책 확정, 2026-07-09, 사용자 결정] "S9가 공식이다."** 리더보드 포인터를
+      S9(0.088765±TBD, τ=0.005, prior_D_supersharp)로 교체 — S7(0.085027)은 A9(b)
+      위반 소지가 있는 historical 기록으로 강등. **이로써 I16의 판정이 POSITIVE에서
+      NEGATIVE로 뒤집힌다**: leakage-free 공식 수치(0.088765)는 I11(0.083059)보다
+      열위이고, 개별 최고 base 모델 단독(FeatLSTM train-only, 0.086718)보다도 열위 —
+      "16→13모델 full-pool 앙상블이 단일 최고 모델보다 낫다"는 I16의 핵심 주장 자체가
+      leakage-free 조건에서는 성립하지 않음이 확정됨. 동일한 self-contribution 누수를
+      구조적으로 공유하는 B5/I6/I11/I12/I22/I23의 감사 여부는 별도 지시 대기.
+      **하위 실험 영향(재검토 필요)**: I20_S2(PGA on I16 ensemble)/I23_S2(weight
+      flattening)는 S7 출력 기반으로 만들어졌다 — S9 기반으로 재실행할지는 별도 지시
+      필요.
+      **[A9(a) causal-leakage 감사+수정, S12, 2026-07-10]** S9(A9(b) 수정판)도 여전히
+      `runpos = i/(T_c-1)`(그 case의 진짜 최종 run 수 T_c로 정규화)를 게이팅 입력으로
+      썼다는 게 채팅 중 재감사에서 드러남 — held-out case에서 T_c는 가공 전 알 수 없는
+      미래 정보(A9(a) 위반). S9와 완전히 동일한 파이프라인(GatingNet·5-tau·λ_KL=1.0·
+      nested prior)에서 runpos만 raw(비정규화) run index `i`로 교체해 재실행 —
+      **RMSE=0.088743±0.001178(τ=0.005, best), S9(leaky, 0.088765) 대비 Δ=-0.000022로
+      사실상 동일**(GatingNet이 입력을 fold별로 자체 표준화하므로 스케일 변화 자체는
+      영향 없었음). **즉 이 특정 게이팅 아키텍처에서는 runpos가 기여도가 미미한
+      feature였고, 누수를 없애도 결론(I16 NEGATIVE, 개별 최고 base 모델보다 열위)은
+      그대로 유지된다.** 이제부터 I16의 리더보드 포인터는 A9(a)+(b) 모두 준수하는
+      S12로 교체(수치는 S9와 사실상 동일). 나머지 runpos 사용 스크립트(B5_S5/S6/S7/S8,
+      I6_S1/S2/S4, I11_S1, I12_S2/S3, I22_S1, I23_S1/S2)도 구조가 동일해 같은 방식
+      (raw run index로 교체)으로 고칠 수 있으나 아직 미착수 — 별도 지시 대기.
     note: >
       I class(2026-07-01, 사용자 요청) — CarryForward를 제외한 전 모델 계열(16개: FeatLSTM/
       FeatGRU/FeatTCN/ReprGRU/ReprLSTM/WDCNN/BNN/XGBoost/SVR/RandomForest/GPR/ElasticNet/
@@ -1404,6 +1919,387 @@ experiments:
       **이것이 현재 영구 확정된 A5(3-stat)+C7R8 protocol 하의 I16 정직한 공식 수치다.**
       리더보드 포인터는 S5로 갱신(S1은 폐기된 protocol의 역사적 기록으로 보존).
       exec: experiments/executions/class_I/I16/S5/2026-07-07_123852_full_pool_gating_3stat_v2
+
+      **I16 모델 Pool 재정의(2026-07-08, 사용자 지시)**: Repr* 계열(ReprGRU/ReprLSTM/
+      WDCNN, S5 pool 중 3종)을 앞으로 pool에서 제외 — 16-모델 pool은 13개(Feat*3 +
+      ML/DL-Tab 10)로 축소된다. 현재 공식 S5 결과(16-모델, 0.083029)는 역사적 pool
+      기준으로 유효하게 보존.
+
+      **S7(2026-07-08, 사용자 지시) — Repr* 제외 + leakage-free 13-모델 pool 실행**:
+      사용자가 "test-case는 안 돼, leakage-free해야 한다"고 명시 — RS 3종은 I15_S5
+      (IMMD+MonoReg, test-case, 개별로는 가장 낮은 RMSE)가 아니라 **I14_S5(MonoReg-only,
+      train-only)** 채택(leakage-free 4-arm 중 매 모델 최선/동률최선, ledger.yaml
+      dl-seq-hpo/I8_S5 참조). RI 10종은 I5_S2에서 각 모델의 실제 최저 RMSE arm을 CSV로
+      재검증해 선택(`_i16_pool_cache_leakagefree_3stat.py` — 구 v2 pool cache의
+      XGBoost/ElasticNet/Lasso 등 arm 선택이 실제 최저가 아니었던 버그도 같이 수정).
+      GatingNet 구조·prior 공식·tau 5-arm·λ_KL=1.0·5-seed는 S1 이후 불변, 코드도 그대로
+      재사용(`run_I16_S1_full_pool_gating.py`의 build_cache/run_locv/train_gate를
+      13-모델 pool로 몽키패치).
+      **결과**: prior_A_sharp(τ=0.01) 최선 **RMSE=0.085027±0.001290**(Δ_I11=+0.001968,
+      I11 대비 열위). 전체 스윕: τ=0.005→0.086380, τ=0.007→0.085890, **τ=0.01→0.085027
+      (최선)**, τ=0.02→0.088452, τ=0.05→0.095071 — sharp가 유리한 기존 패턴 유지.
+      **해석**: 개별 최고 base 모델(FeatLSTM train-only, 0.086718) 대비 앙상블은 여전히
+      -2.0% 개선(게이팅 자체는 유효) — 그러나 I11(0.083059)·구 I16_S5(test-case+Repr*
+      포함, 0.083029) 대비로는 +2.4% 열위. 이 gap이 "leakage-free + Repr* 제외"의 실질
+      비용으로 해석됨(RS 3종의 개별 RMSE가 test-case 버전보다 높아진 것과 Repr* 3종
+      제거로 pool 다양성이 줄어든 것 둘 다 기여 — 분해되지 않음, 후속 진단 후보).
+      **리더보드 포인터를 S7로 갱신**(S5는 test-case+Repr* 포함 역사적 기록으로 보존) —
+      leakage-free 요구사항이 확정 정책이므로 이 수치가 현재 공식 I16.
+      exec: experiments/executions/class_I/I16/S7/2026-07-08_201437_full_pool_gating_leakagefree_13model
+
+      **S8(2026-07-09, 사용자 지시) — Group-Uniform Ratio Prior ablation**: prior=
+      softmax(-RMSE/τ)(성능비례) 대신, RS(FeatLSTM/FeatGRU/FeatTCN) 그룹과 RI(나머지
+      10종) 그룹 정체성만으로 prior를 구성(그룹 내부 uniform, 그룹 간 비율 ratio_rs만
+      스윕 {0.9,0.8,...,0.1}, I16 τ-sweep/I23 alpha-sweep과 동일한 성격의 소규모 수동
+      그리드 — 자동탐색 아님, 전체 곡선을 그대로 보고해 cherry-pick 회피). A9(b)
+      준수 위해 RS 3종은 I14_S5(train-only)만 사용(S7과 동일 pool).
+
+      **결과(NEGATIVE, 전 구간)**: ratio_rs 0.9→0.1 전 구간에서 I16_S7(0.085027)·
+      I11(0.083059) 둘 다 못 미침. RMSE 곡선(ratio_rs, RMSE): 0.9→0.087917,
+      **0.8→0.087749(최선)**, 0.7→0.088307, 0.6→0.089494, 0.5→0.091483, 0.4→0.094160,
+      0.3→0.097475, 0.2→0.101262, 0.1→0.105296 — ratio_rs가 낮아질수록(RI 비중 커질수록)
+      거의 단조 악화. 최선 지점(0.8)도 I16_S7 대비 Δ+0.002722 열위일 뿐 아니라, **개별
+      최고 base 모델 단독(FeatLSTM train-only, 0.086718)보다도 열위** — 성능비례 prior가
+      개별 최고 모델 대비 -2.0% 개선을 내는 것과 달리, 그룹 정체성만으로는 최선의 비율을
+      골라도 단일 최고 모델조차 못 이긴다.
+
+      **해석**: "RS를 신뢰하고 RI를 보조로 쓴다"는 그룹 수준 직관은 방향은 맞지만
+      (ratio_rs가 높을수록 유리), 개별 모델 RMSE 정보를 버리는 대가가 크다 — 그룹 내
+      최악 모델(RI의 PLSR 0.131409)과 최선 모델(BNN 0.114202)을 동일 가중하는 것,
+      그리고 RS 내부에서도 FeatTCN(0.101110)이 FeatLSTM(0.086718)과 동일 가중을
+      받는 것이 정보 손실의 원천으로 추정(미분해). **결론**: 개별 모델 성능 인식이
+      앙상블 이득에 필수적 — I16_S7의 성능비례 prior 채택이 임의적 선택이 아니라는
+      근거를 추가로 확보. 논문에는 I16_S7에 대한 ablation으로 전체 sweep 곡선을
+      제시(cherry-pick 없이).
+      exec: experiments/executions/class_I/I16/S8/2026-07-09_100855_group_uniform_ratio_prior
+
+      **S9(2026-07-09, 사용자 지적+지시) — A9(b) leakage 감사: nested(leave-one-case-out)
+      prior**. S1~S8은 전부 prior_i=softmax(-RMSE_i/τ)의 RMSE_i를 **15-case 전체 집계
+      평균**(FAMILY_RMSE, 고정 벡터 1개)으로 계산해 모든 fold에 동일 재사용 — 그런데
+      이 RMSE_i 자체가 매 fold(tc) 자신의 held-out 오차를 1/15만큼 포함하므로, tc를
+      예측하는 fold도 자기 자신의 성능이 희석 반영된 prior로 KL 정규화를 받는다는
+      점이 지적됨(A9b 엄밀 적용 시 위반). S9는 fold별로 **자기 자신을 제외한 14-case
+      평균 RMSE**로 prior를 다시 계산(완전한 nested 구조, 재학습·base 모델 재실행
+      불필요 — I14_S5/I5_S2 predictions.csv에서 case별 RMSE 직접 재계산, 15-case
+      평균이 FAMILY_RMSE와 정확히 일치함을 sanity 확인). GatingNet 구조·τ 5-arm·
+      λ_KL=1.0·5-seed는 S7과 동일, prior 계산 방식만 교체.
+
+      **결과(전 tau에서 S7보다 뚜렷이 열위 — 1/15 희석 수준이 아님)**: τ=0.005→
+      0.088765(nested 최선, τ 최적점도 0.01→0.005로 더 sharp 쪽 이동), 0.007→0.089628,
+      0.01→0.089906, 0.02→0.091719, 0.05→0.096601. S7과 동일 τ 지점 비교 시 전부
+      Δ+0.0015~+0.0049 악화. **nested 최선(0.088765)조차 개별 최고 base 모델 단독
+      (FeatLSTM train-only, 0.086718)보다 열위** — S7이 주장한 "성능비례 prior
+      앙상블이 단일 최고 모델보다 -2.0% 우세"라는 핵심 근거가, self-contribution
+      누수를 제거하면 **성립하지 않는다**.
+
+      **원인 추정**: Case13처럼 전 모델이 유독 크게 틀리는 이상치 case(RI 계열
+      0.27~0.34로 폭증, RS도 0.12~0.28로 상승)가 있으면, 그 case를 자기 fold의
+      prior 계산에서 빼느냐 마느냐가 RS/RI 상대적 신뢰도를 비선형적으로 크게
+      바꾼다 — 단순 "1/15 평균 희석"으로 예상한 것보다 실질 영향이 컸다.
+
+      **미해결(정책 확인 대기, 2026-07-09)**: I16의 "공식" 리더보드 수치를 S7
+      (0.085027, A9b 위반 소지)로 유지할지, S9(0.088765, leakage-free)로 교체할지
+      사용자 확인 필요 — S9로 교체 시 I16(Core)의 "앙상블이 단일모델보다 우세"라는
+      핵심 주장 자체가 철회되므로 파급력이 크다. 동일한 self-contribution 누수는
+      B5/I6/I11/I12/I22/I23(모두 동일한 고정 FAMILY_RMSE 기반 prior를 재사용)에도
+      구조적으로 존재 — 감사 범위 확장 여부도 별도 지시 대기.
+      exec: experiments/executions/class_I/I16/S9/2026-07-09_102154_nested_leaveoneout_prior
+
+      **S9_T1/T2(2026-07-09, 사용자 지시) — Sibling-Conditioned(조건별) Prior**:
+      prior_i를 global 집계가 아니라 held-out case tc의 **sibling case(같은 DOC/feed/
+      material 조합의 짝 case) 단 하나**의 per-model RMSE로 계산하면 case-국소 성능
+      반전(I16_S2가 진단한 case13 등)에 더 잘 적응하지 않을까 하는 가설. NASA 15-case는
+      (DOC,feed,material) 조합마다 정확히 2개 replicate case를 갖지만 **Case15만
+      sibling(Case6)이 CASE_SCOPE 밖이라 pair가 없어 사용자 지시로 학습·테스트 양쪽에서
+      제외** — LOCV-15가 아니라 **LOCV-14**(7 sibling pair)로 축소. 15-case 역사적
+      수치와 scope가 달라 직접 비교 불가하므로 같은 14-case scope의 fair baseline을
+      함께 산출: B0a(개별 최고 base 모델 재집계)=0.090747(FeatLSTM), B0b(global-nested,
+      S9와 동일 방식이나 14-case scope) best=0.094069(τ=0.005).
+
+      **T1(순수 sibling-only prior, τ 5-arm 스윕) 결과**: best=0.094578(τ=0.01) —
+      B0a·B0b **둘 다보다 열위**. sibling 1개짜리 RMSE 추정치가 예상대로 노이즈가 커서
+      (예: Case13의 sibling인 Case7은 Case13만큼 어렵지 않은 case라 "조건"은 같아도
+      "난이도"는 다름 — sibling 신호가 난이도 전이를 포착 못함) 개선 효과가 없었다.
+
+      **T2(global-nested↔sibling-only shrinkage blend, α 5-arm 스윕, τ=0.01 고정)
+      결과**: best=0.094002(α=0.75) — T1·B0b_best 대비 근소하게 나으나(노이즈 수준
+      차이, Δ<0.0007) **B0a(개별 최고 모델) 대비는 여전히 Δ+0.003255 열위**. α=1.0
+      arm이 T1과 정확히 일치(0.094578)해 구현 sanity 확인됨.
+
+      **결론(NEGATIVE)**: 조건별(sibling) 정보를 prior에 주입하는 세 변형(sibling-only/
+      global-nested-14/shrinkage-blend) 전부 개별 최고 base 모델을 이기지 못함 — S9의
+      패턴(leakage-free 조건에서는 지금까지 시도한 어떤 prior 앙상블 변형도 단일 최고
+      모델을 이기지 못함)이 이 아이디어에서도 재확인됨. "조건은 같아도 case별 실제
+      난이도는 다르다"는 것이 근본 원인으로 추정 — sibling case가 조건 정보는 제공해도
+      difficulty 정보는 제공하지 못함(미검증 가설).
+      exec: experiments/executions/class_I/I16/S9_T1/2026-07-09_120603_sibling_conditioned_prior,
+      class_I/I16/S9_T2/2026-07-09_121051_shrinkage_blend_prior
+
+      **S10(2026-07-09, 사용자 지시) — Stacking(직접 VB 회귀) 구조 ablation**:
+      GatingNet이 가중치 w(softmax)를 출력해 base 예측과 결합(y_hat=Σw_i·pred_i)하는
+      대신, meta-learner(StackNet)가 **VB 값을 직접 회귀 출력**하도록 구조를 교체
+      (표준 stacking). 가중치 벡터가 없으므로 prior도 KL 정규화도 불필요 — S9에서
+      발견된 self-contribution 누수 메커니즘 자체가 원천적으로 사라짐. 입력
+      feature(13 base 예측+std+runpos+meta3, 18-dim)·pool(13-model, leakage-free)·
+      네트워크 크기(hidden=64)·5-seed는 S7/S9와 동일, MSE-only loss로 단일 arm만
+      학습(tau sweep 불필요).
+
+      **결과(NEGATIVE, 뚜렷)**: RMSE=0.101833±0.007454 — I16_S7(0.085027)·I16_S9
+      (0.088765)·개별 최고 base 모델(FeatLSTM train-only 0.086718) **전부보다 크게
+      열위**(Δ+0.013~+0.017), 분산도 5~6배 큼(±0.0075 vs S7/S9의 ±0.0013). **해석**:
+      "가중치의 볼록결합(convex combination)"이라는 제약 자체가 암묵적 정규화
+      역할을 한다 — 자유 회귀는 base 예측의 범위를 벗어난 값도 낼 수 있어 특히
+      Case13처럼 전 모델이 크게 틀리는 hard case에서 과적합/불안정이 커진 것으로
+      추정(case별 분해 미실시). **결론**: weight-and-combine 구조가 leakage
+      문제(S9)와 별개로 stacking 대비 실질적 이점을 가진다 — prior 유무와 무관하게
+      가중치 기반 결합 자체를 유지할 근거.
+      exec: experiments/executions/class_I/I16/S10/2026-07-09_104152_stacking_direct_vb_regression
+
+  - id: hmadg-meta-domain-generalization
+    notion_id: I25   # 2026-07-10 사용자 지시(Notion Experiment DB 전체 업데이트)로 페이지 생성 완료
+    notion_url: https://app.notion.com/p/3993fe1c1eaf81aea2fdd07d730d03ee
+    title: "H-MADG Meta-Learning Domain Generalization (FOMAML)"
+    thread: run-sequence
+    dataset: NASA
+    status: active
+    family_override: FeatLSTM
+    scripts:
+      - configs/techniques/mo2025_hmadg.yaml
+      - scripts/_i25_hmadg_runner.py
+      - scripts/run_I25_S1_hmadg_featlstm.py
+    best: "NEGATIVE(뚜렷). H-MADG FeatLSTM=0.109803±0.003120 — 올바른 None(I8_S5, 0.089260) 대비 +23.0%, I14_S5(MonoReg train-only, 0.086718) 대비 +26.6% 악화. seed별 0.1067~0.1145로 일관(노이즈 아님)."
+    note: >
+      I class(2026-07-09, 사용자 지시) — Mo et al. 2025(RCIM 91, 102846) "A meta-learning
+      method for smart manufacturing: Tool wear prediction using hybrid information under
+      various operating conditions"의 H-MADG를 RS base 모델(우선 FeatLSTM)의 학습 전략으로
+      이식. 논문 메커니즘: (1) held-out의 공정정보(DOC — 논문 Table 7 최적 split 기준)로
+      train case를 Ds(다른 DOC)/Dq(같은 DOC)로 분할, (2) Ds→Dq 방향 meta-prediction task를
+      반복 샘플링해 FOMAML(α=0.04/β=0.001, 100 epochs)로 "새 조건에 빨리 적응하는 초기
+      파라미터" 학습, (3) Dq 전체로 fine-tune(γ=0.001, 100 epochs) 후 held-out 예측.
+      hybrid information(시계열 feature+process info concat)은 우리 A6 meta feature와
+      동일해 이미 반영돼 있음 — 신규 구현은 메타러닝 학습 전략뿐.
+
+      **A9 준수 설계**: held-out의 신호/라벨은 어느 단계에서도 미사용. 분할에 쓰는
+      held-out의 DOC는 가공 전 알려진 설정값(A6과 동일 지위) — (a)/(b) 위반 아님.
+      IMMD(I13, test-case forward-pass)와 달리 처음부터 leakage-free한 DG 기법.
+
+      **논문과의 번역 차이(구현 결정)**: 논문은 run 1개=샘플 1개(run 내부 4096-point
+      신호가 LSTM 입력)라 run 단위 k-shot(30)이지만, 우리 FeatLSTM은 case 전체
+      run-sequence가 입력 1개 — meta-task 단위를 case로 재정의(k_support=4 Ds-case,
+      q_query=2 Dq-case, tasks/epoch=4). 아키텍처·noise_alpha(0.2)·y정규화·데이터
+      파이프라인(3-stat+C7R8)은 I8_S5 plain과 완전 동일(MODEL_PARAMS import) — diff가
+      곧 학습 전략의 순수 효과.
+
+      **결과(S1, 2026-07-09, NEGATIVE 뚜렷)**: RMSE=0.109803±0.003120(5-seed,
+      0.1067~0.1145로 일관). I8_S5 None(0.089260) 대비 +23.0%, I14_S5(0.086718) 대비
+      +26.6% 악화. **해석(가설)**: fine-tuning을 Dq-only(6~7 case)로 하면 최종 모델이
+      학습 데이터 절반만 보게 되는데, 이는 I21(material-conditioned, 동일 material만
+      학습→+34% 악화)과 정확히 같은 실패 모드 — "조건 유사 데이터만 쓰는 이득 <
+      데이터 절반 감소의 손해"가 이 데이터 규모(case 14개)에서 재재현된 것으로 추정.
+      메타학습 초기화가 이 손해를 상쇄하지 못함. 논문의 NASA 결과(15-fold CV
+      0.0795~0.0968)는 전처리·집계·유효 run 스코프가 달라 직접 비교 불가.
+
+      **미실행 진단 후보(T1)**: fine-tune 데이터를 Dq-only 대신 전체 14-case로 바꾸는
+      ablation — 실패 원인이 메타학습 자체인지 Dq-only fine-tune(데이터 축소)인지 분해
+      가능. 원 계획상 "S1이 유망할 때만" 조건부였어서 미착수 — 별도 지시 대기.
+      exec: experiments/executions/class_I/I25/S1/2026-07-09_130315_hmadg_featlstm
+
+  - id: case-order-curriculum-similarity
+    notion_id: I26   # 2026-07-09 사용자 승인으로 부여(I24=Sun2025 KA-TCN 후보, I25=hmadg 다음)
+    notion_url: https://app.notion.com/p/3993fe1c1eaf8151890fc3595d92565a
+    title: "Case-Order Curriculum by Process-Condition Similarity"
+    thread: run-sequence
+    dataset: NASA
+    status: active
+    scripts:
+      - scripts/run_I26_S1_case_order_curriculum.py
+    best: >
+      [S1, 2026-07-09] NEGATIVE for RS — 전부 Baseline보다 열위, 강도가 세질수록
+      더 나빠짐: FeatGRU mild +0.5%(최선의 curriculum도 손해)/FeatLSTM mild +4.7%/
+      FeatTCN mild +0.9%. RI 2종은 idiosyncratic하게 개선: FeatureMLP::
+      CaseCurriculum_default 0.114708(-6.3%), BNN::AntiCaseCurriculum 0.116168(-3.0%)
+      — 그러나 서로 반대 방향(전자는 순방향, 후자는 역방향)이라 일관된 패턴 아님.
+    note: >
+      I class(2026-07-09, 사용자 지시) — I5(노이즈 크기 curriculum)와 별개 축: 학습
+      case가 gradient에 기여하는 "순서/시점"에 curriculum을 적용. Held-out test case와
+      같은 공정조건(DOC/feed/material)의 sibling case를 학습 후반에, 덜 유사한 case일수록
+      더 이르게(항상) 반영되도록 loss weight를 epoch에 걸쳐 스케줄.
+
+      **유사도 척도**: DOC/feed가 각 2-level, material이 이진이라 3개 필드에 대한
+      Hamming distance(0=sibling exact match .. 3=전부 다름)를 그대로 사용. 15-case
+      scope 중 14개가 dist=0 sibling을 가짐(1-9/2-12/3-11/4-10/5-16/6-15/7-13/8-14),
+      case15만 sibling(case6)이 A2로 scope 제외돼 없음([[project_locv_sibling_condition_caveat]]과 정합).
+
+      **메커니즘**: fold마다 학습 case를 dist 버킷(0~3)으로 나누고, 버킷별 loss weight를
+      `start_frac(dist)`에서 1.0(마지막 epoch)까지 선형 ramp(dist=3은 항상 weight=1 —
+      "일반" 신호는 학습 내내 반영). 6-arm: Baseline(무curriculum, sanity anchor)/
+      CaseCurriculum_mild·default·strong(순방향, 지연 강도 3단계)/AntiCaseCurriculum
+      (역방향 대조군 — I5_S4에서 anti가 RS 모델에 이겼던 전례 재확인 목적)/
+      StagedHardExclusion(부드러운 ramp 대신 dist∈{0,1}을 앞 50% epoch 완전 제외하는
+      이산 버전). 노이즈 증강은 끔(I5와 단일변수 분리). 모델 범위: per-epoch 학습
+      5종만(FeatGRU/FeatLSTM/FeatTCN/FeatureMLP/BNN) — ML 8종은 epoch 축이 없어 제외
+      (I5_S4와 동일 사유). Baseline이 B1_S12/I5_S2::Baseline과 정확히 일치하는지가
+      sanity check.
+
+      **A9 준수 근거**: held-out case의 DOC/feed/material로 학습 절차(케이스 도입
+      순서)를 조정하지만, 이 값들은 가공 전 알려진 실험설계 파라미터(A6 meta feature와
+      동일 지위) — 측정된 신호나 VB 라벨이 아니다. `hmadg-meta-domain-generalization`
+      (I25)의 Ds/Dq 분할이 held-out DOC로 학습 데이터를 나눈 것과 동일 범주로, 이미
+      해당 항목에서 "A9 (a)/(b) 위반 아님"으로 판정됨 — IMMD(I13/I15_S5, held-out의
+      실제 signal-feature를 forward-pass로 사용)와는 다른 범주.
+
+      구현: `run_I5_S2_noise_aug_all_b1_3stat.py`에서 데이터 파이프라인/모델 클래스
+      재사용(노이즈 관련 함수는 미사용). 버그 노트: 첫 구현에서 padded 배치의
+      `(pred - y) ** 2`을 마스킹 *전에* 계산해 NaN-padding이 `0 * NaN = NaN`으로
+      그래디언트를 오염시키는 고전적 버그 발생 — `pred[mask] - y[mask]`처럼 마스킹을
+      먼저 적용하도록 수정 후 해결(smoke test에서 발견, 원본 I5_S2/S4 코드는 애초에
+      마스킹-후-연산 순서라 이 버그 없음).
+
+      **결과(S1, 2026-07-09)**: Baseline이 B1_S12/I5_S2::Baseline과 5개 모델 전부
+      정확히 일치(FeatGRU 0.096155/FeatLSTM 0.093037/FeatTCN 0.108755/FeatureMLP
+      0.122459/BNN 0.119790 — sanity 통과). **RS 3종(FeatGRU/FeatLSTM/FeatTCN)은
+      6개 arm 전부 Baseline보다 열위** — 가장 약한 curriculum(mild)이 그나마 손해가
+      제일 작지만(+0.5~+4.7%), strong으로 갈수록·역방향(Anti)일수록 계속 나빠짐
+      (FeatLSTM은 Anti에서 +28.2%까지 악화). 즉 "sibling을 마지막에 학습"은 물론
+      "먼저 학습"(Anti)도, 강도 문제가 아니라 **메커니즘 자체가 RS 모델에 해롭다**
+      — I5_S4(노이즈 curriculum, Anti가 RS에 신기록)와 정반대 결론. **RI 2종은
+      idiosyncratic한 개선**: FeatureMLP::CaseCurriculum_default −6.3%(순방향,
+      중간 강도가 최선), BNN::AntiCaseCurriculum −3.0%(역방향이 최선) — 서로 반대
+      방향이 각자 최선이라 I5_S3/S4처럼 RS/RI로 깔끔히 갈리는 패턴이 아니라 모델별
+      개별 반응. **해석(가설)**: I5의 노이즈 curriculum은 "입력에 추가되는 섭동의
+      크기"를 스케줄하는 정규화 메커니즘이라 최종 fine-tuning 안정성과 상호작용했지만,
+      이번 케이스는 "가중치가 붙는 학습 샘플 자체의 구성"을 epoch마다 바꾸는 것이라
+      사실상 매 구간 다른 (축소된) train set으로 학습하는 것과 같다 — RS 모델은 14개
+      case 전체의 run-to-run 패턴을 초반부터 안정적으로 봐야 하는데, 특정 case군을
+      뒤늦게(또는 일찍) 배제하면 그 구간 동안 유효 학습 데이터가 실질적으로 줄어
+      (예: strong arm epoch 0은 dist=3 그룹만 weight>0) 최적화가 불안정해지는 것으로
+      추정. **결론: 이 curriculum 아이디어는 핵심 가설(RS) 대상 모델에는 폐기 —
+      공식 파이프라인 변경 없음.** FeatureMLP/BNN의 개선은 표본(단일 실행, seed-std
+      0.003~0.007로 baseline std와 비슷한 수준) 대비 신뢰도 낮아 추가 검증 없이는
+      결론으로 채택하지 않음.
+      exec: experiments/executions/class_I/I26/S1/2026-07-09_160842_case_order_curriculum
+
+  - id: cic-drift-loss
+    notion_id: null   # 미등록 — Notion 페이지 생성은 사용자 승인 필요, 등록 전까지 ledger-only
+    title: "Cumulative Increment Consistency (CIC) Drift Loss"
+    thread: run-sequence
+    dataset: NASA
+    status: active
+    scripts:
+      - configs/techniques/cic_drift_loss.yaml
+      - scripts/_i28_cic_drift_runner_3stat.py
+      - scripts/run_I28_S1_cic_drift_loss_ablation.py
+    best: >
+      [S1, 2026-07-10, baseline 정정 후] **최초 보고(-7~9% 전 모델 개선)는 오류였음** —
+      None 기준값으로 쓴 0.093037/0.096631/0.102023이 I8_S5 스크립트 안에 그 이름 그대로
+      `MISUSED_NONE_SO_FAR`(다른 아키텍처 hidden_size=256·노이즈 없음)로 박제된 옛 오류
+      수치였고, I14_S5의 NONE_ARM도 같은 오류를 물려받아 그대로 복사했음(사용자가 발견).
+      **I8_S5 실제 실행 결과(HPO-best 아키텍처+noise_alpha 적용)를 올바른 None으로 seed별
+      페어 비교한 결과**: FeatLSTM만 delta_only에서 5/5 seed 전부 일관된 개선(평균
+      0.086826→0.084893, **-2.2%**) — 작지만 real. FeatGRU(0.089260→0.089517, 부호 혼재
+      +0.3%)·FeatTCN(0.101128→0.101477, 부호 혼재 +0.3%)은 **개선 아님**(잡음 수준).
+      drift_only/both도 FeatLSTM에서만 약한 개선(-1.2%/-0.8%, 방향 대체로 일관)이고 나머지
+      2모델은 마찬가지로 무효과. D_terminal 진단(-3.4%/-0.5%/+0.7%)과 이제 정합적 —
+      애초에 RMSE 개선폭 자체가 작으니 drift 감소폭도 작은 것이 자연스러움.
+    note: >
+      I class(2026-07-10, 사용자 제안 손실 구현+검증). 사용자가 "후반 run으로 갈수록
+      작은 변화량 오차가 같은 방향으로 누적되는 문제"에 대응하는 손실을 직접 유도해
+      제시(외부 논문 아님, 순수 자체 설계) — Cumulative Increment Consistency Loss
+      (L_CIC). MonoReg(I14, 라벨-프리 ranking hinge)와 달리 이 손실은 학습 case 자신의
+      실측 VB 라벨을 MSE와 동일하게 직접 사용하는 완전 지도학습 항이라 held-out test
+      case가 학습에 전혀 관여하지 않음(A9 자동 충족, MonoReg의 transductive/train-only
+      구분 이슈 자체가 발생하지 않음).
+
+      **손실 구성**: L = MSE + λ_Δ·Huber(Δŷ-Δy) + λ_drift·L_drift, L_drift는
+      e_t=ŷ_t-y_t의 초기 K-run 평균(anchor) 대비 이탈을 후반 run에 가중치
+      w_t=1+α·r_t^p(r_t=진행률)로 벌점화 — telescoping으로 "증분오차 누적합"과
+      수학적으로 동일한 닫힌 형태(반복 cumsum 불필요). 정규화((VB-ymu)/ysd) 공간에서
+      MSE/mono_loss와 동일 스케일로 계산. 4-arm(none 재사용/delta_only/drift_only/both),
+      고정 λ(DWA 아님) — huber_delta=0.1/K=2/α=2/p=2/λ_Δ=λ_drift=0.3는 사용자 권장
+      초기값 그대로 채택(그리드 탐색 전, 1차값). I8 HPO-best 아키텍처·noise_alpha·
+      3-stat+C7R8 파이프라인은 I14/I15/I25/I26과 동일(FeatLSTM/FeatGRU/FeatTCN).
+
+      **구현 검증**: 합성 시퀀스로 unit test — 같은 크기의 무작위 오차 vs 방향-일관
+      누적 편향 오차를 비교했을 때 drift_loss가 후자에 ~56배 큰 페널티를 부여함을
+      확인(delta_loss는 둘을 구분 못 함, 설계대로). gradient flow 정상 확인 후 실행.
+
+      **baseline 오류 정정 경위(2026-07-10)**: 최초 분석은 I14_S5의 `NONE_ARM` 상수
+      (0.093037/0.096631/0.102023)를 검증 없이 그대로 가져다 썼는데, 이는
+      `run_I8_S5_best_confirm_3stat.py` 안에 `MISUSED_NONE_SO_FAR`로 명명된 옛 오류
+      값(B1_S12 아키텍처=hidden_size 256, 노이즈 미적용)이었다 — 그 스크립트가 실제로
+      HPO-best 아키텍처+noise_alpha를 적용해 실행한 결과(0.086826/0.089260/0.101128,
+      `experiments/executions/class_I/I8/S5/2026-07-08_195459_best_confirm_3stat/`)와는
+      다른 수치. 사용자가 "완전 동일 세팅인데 None이 0.09보다 클 수 없다"는 점을 지적해
+      발견 — I5(NoiseAug 연구)의 개선폭(RS 평균 -7.3%p)과 비교했을 때 None=0.093037
+      자체가 noise_alpha 미적용 수치와 정확히 일치한다는 게 단서였음.
+
+      **정정된 해석**: 올바른 None 대비 seed별 페어 비교(같은 seed=같은 초기화·노이즈
+      draw) 결과, **FeatLSTM만 delta_only에서 5/5 seed 전부 같은 방향의 개선**(평균
+      -2.2%, 방향 일관성 있는 real 신호)이고, FeatGRU/FeatTCN은 seed별 부호가 섞여
+      평균 +0.3%(개선 아님, 잡음 수준)로 나타났다. drift_only/both도 FeatLSTM에서만
+      약하게 같은 방향(-1.2%/-0.8%)이고 나머지 2모델은 마찬가지로 무효과.
+      D_terminal(-3.4%/-0.5%/+0.7%)과 이제 정합적 —애초에 실제 RMSE 개선폭 자체가
+      작으니(8~9%가 아니라 최대 2%대) drift 감소폭도 작은 게 자연스럽다. **결론: CIC
+      드리프트 손실은 FeatLSTM 한정으로 작지만 방향이 일관된 개선을 보이나, 최초
+      보고했던 "전 모델 뚜렷한 개선"은 baseline 오류에 의한 과장이었고, "후반 drift
+      억제"라는 원래 설계 가설을 뒷받침하는 증거도 약하다.** nested-CV 미검증이라
+      [[project_locv_sibling_condition_caveat]]과 같은 일반화 경고 적용, 공식 파이프라인
+      변경 없음.
+      exec: experiments/executions/class_I/I28/S1/2026-07-10_161437_cic_drift_loss_ablation
+
+  - id: anticurriculum-deltaloss-pga-featlstm
+    notion_id: null   # 미등록 — Notion 페이지 생성은 사용자 승인 필요, 등록 전까지 ledger-only
+    title: "AntiCurriculum + Delta Loss + PGA Combined (FeatLSTM)"
+    thread: run-sequence
+    dataset: NASA
+    status: active
+    family_override: FeatLSTM
+    scripts:
+      - scripts/run_I30_S1_anticurriculum_deltaloss_pga_featlstm.py
+    best: >
+      [S1, 2026-07-10] FeatLSTM 4-기법 누적 결합: baseline(노이즈·delta 없음, B1_S12)
+      0.093037 → +NoiseAug(α=0.20 고정, I5_S2 Fixed_best) 0.087677(-5.8%) →
+      +AntiCurriculum_30to00(I5_S4, α 스케줄로 교체) 0.087004(-0.8%) → +Delta loss
+      (λ=0.25) 0.086831±0.001081(-0.2%) → **+PGA(전체 결합) 0.086210±0.001204(-0.7%)**.
+      **전체 -7.34%**(0.093037→0.086210). 단, 이 결과는 같은 세션 내 I28_S1(I8-HPO
+      아키텍처 hidden=64 + NoiseAug + Delta loss만, AntiCurriculum·PGA 없이 0.084893)
+      보다 열위 — 4개 기법을 더 쌓았어도 아키텍처 선택 하나(HPO-tuned vs 공식
+      hidden=256)의 효과를 못 넘음.
+    note: >
+      I class(2026-07-10, 사용자 요청) — FeatLSTM에 AntiCurriculum+NoiseAug+Delta
+      Loss+PGA를 전부 결합해보라는 요청. "AntiCurriculum"이 이 프로젝트에 이름이
+      비슷한 서로 반대 효과의 두 기법(I5_S4의 노이즈-강도 역스케줄 vs I26_S1의
+      case-순서 역커리큘럼, 후자는 FeatLSTM +28.2% 악화로 이미 폐기 확정)으로 존재해
+      사용자에게 확인 후 I5_S4 쪽으로 진행.
+
+      **아키텍처 선택**: AntiCurriculum(I5_S4)이 검증된 아키텍처(공식 B1,
+      `configs/models/featlstm.yaml`: hidden=256/layers=3/head_hidden=32/lr=0.001)를
+      그대로 사용 — 이 세션에서 CIC/delta-loss 실험(`cic-drift-loss`, I28)에 쓴 I8-HPO
+      아키텍처(hidden=64/layers=4)와는 다른 계보라 직접 비교 불가([[feedback_verify_none_baseline_constants]]
+      의 교훈을 적용해 이번엔 baseline/fixed_noise/anticurriculum 세 참조값을 전부
+      각자의 원래 실행(B1_S12/I5_S2/I5_S4)에서 그대로 가져옴, 재검증 없이 재사용하는
+      대신 그 실행들의 성격을 note에 명시).
+
+      **구현**: NoiseAug+AntiCurriculum은 I5_S4의 `make_schedule`/`sigma_for_alpha`/
+      `compute_base_std` 메커니즘을 그대로 재현(alpha: epoch0=0.30→마지막epoch=0.00
+      선형감쇠). Delta loss는 이 세션의 `_i28_cic_drift_runner_3stat.py`의 `huber()`를
+      재사용해 Huber(diff(ŷ)-diff(y)) 항 추가(λ=0.25 — 같은 시각 동시 진행 중이던 다른
+      세션의 I27/I19_S3 트랙에서도 FeatLSTM 최적값으로 수렴한 값이라 채택). PGA는
+      `run_I19_S1_physics_guided_adjustment.py`의 `fit_analytical_model`/`apply_pga`를
+      변경 없이 재사용(fold별 train-only 물리모델 fit, Case11만 실질 작용).
+
+      baseline/fixed_noise/anticurriculum 3개 참조값은 재실행하지 않고 각 원본 실행에서
+      로드 — 이번에 새로 학습한 건 "+Delta loss"와 "+PGA" 두 단계뿐(200 epoch·15-fold
+      LOCV·5-seed). 개별 단계 크기(-0.2%~-0.8%)는 seed-std(~0.001~0.0012) 대비 작아
+      개별 유의성은 약하나, 방향은 전부 일관되게 개선.
+
+      **동시성 노트(2026-07-10)**: 이 실험을 준비하던 중 같은 저장소에서 다른 세션이
+      실시간으로 delta-loss 계열(I27_S1/S3, I28_S1(progression_loss_3arms, 이 세션의
+      I28_S1(cic-drift-loss)과 슬롯 충돌), I28_S2, I29_S1)을 동시 진행 중임을 발견 —
+      번호 충돌을 피하려 이 실험은 I30으로 신규 배정. 두 세션 간 조율은 안 됨(사용자
+      확인 필요), 파일 충돌 방지를 위해 상대 세션의 스크립트/실행 디렉터리는 건드리지
+      않음.
+      exec: experiments/executions/class_I/I30/S1/2026-07-10_172112_anticurriculum_deltaloss_pga_featlstm
 
   - id: ensemble-composition-ablation
     notion_id: null   # 미등록 — Notion 페이지 생성은 사용자 승인 필요, 등록 전까지 ledger-only
@@ -1636,6 +2532,11 @@ experiments:
       단독이 아니라 "I19에서 발견한 후처리 보정을 I16(Core)의 확장으로 적용"하는
       한 절로 서술한다(I19는 독립 기법 발견, I20은 그 적용 결과).
 
+      **Repr* 계열 CE 제외 정책(2026-07-08)과의 관계**: I19 자체는 Repr* 무관(FeatLSTM
+      단일모델). I20은 I16 앙상블 출력에 적용되므로, I16 pool이 13-모델로 재정의되면
+      I20도 그 새 출력 기준으로 재실행이 필요하다 — 현재 I20 결과는 16-모델 pool
+      기준 값으로 유효.
+
   - id: pga-on-i16-ensemble
     notion_id: I20
     notion_url: https://app.notion.com/p/3903fe1c1eaf81f3b3bcc2f4a96afa0f
@@ -1647,7 +2548,8 @@ experiments:
     family_override: Ensemble
     scripts:
     - scripts/run_I20_S1_pga_on_i16_ensemble.py
-    best: "POSITIVE(소폭). I16 raw 0.080965→I16+PGA 0.080786(Δ-0.000179). Case11 단독 0.061624→0.058934(Δ-0.002690, 약 4.4% 개선)."
+    - scripts/run_I20_S2_pga_on_i16_s7_ensemble.py
+    best: "[역사적, 구 4-stat/16-모델] I16 raw 0.080965→I16+PGA 0.080786(Δ-0.000179), Case11 -4.4%. [S2, 2026-07-09, 현 공식 I16_S7 기준] POSITIVE 재확인: I16_S7 raw 0.085027→+PGA 0.084585(Δ-0.000442), Case11 단독 0.056793→0.050164(-11.7% 개선)."
     note: >
       2026-07-02 실행(계획은 2026-07-01). I19_S1의 PGA(Physics-Guided Adjustment)는
       I8_S4의 raw FeatLSTM 예측에만 적용했었음(Case11 단독 -7.3% 개선). 현재 전체
@@ -1664,6 +2566,23 @@ experiments:
       0.000965mm→0.000786mm로 소폭 축소했으나 돌파는 아직 미달.
 
       exec: experiments/executions/class_I/I20/S1/2026-07-02_090141_pga_on_i16_ensemble
+
+      **Repr* 계열 CE 제외 정책(2026-07-08)과의 관계**: 위 결과는 I16의 역사적(폐기된
+      4-stat) protocol 출력(0.080965) 기준. I16이 3-stat+C7R8(S5, 16-모델)로, 이어서
+      Repr* 제외 13-모델 pool로 재정의되면 I20도 각 단계마다 재실행이 필요 — 현재
+      수치는 어느 것도 아직 신규 pool 기준이 아니다(재실행은 별도 지시 필요).
+
+      **S2(2026-07-09, 사용자 지시) — I16_S7(leakage-free, 13-모델, Repr* 제외) 기준
+      재실행**: I16_S7 predictions.csv(model="prior_A_sharp", τ=0.01, 현 공식 I16
+      best arm)에 동일 메커니즘(t*=train 14-case 풀링 최대 가공시간) 그대로 재적용,
+      재학습 없음. 결과(POSITIVE): 전체 15-case RMSE 0.085027→0.084585(Δ-0.000442,
+      약 0.52% 개선, 4-stat/16-모델판보다 개선폭 소폭 큼). Case11 단독 0.056793→
+      0.050164(Δ-0.006630, 약 11.7% 개선) — I20_S1(4.4%)보다 큰 개선폭. 사전조건
+      확인 결과 여전히 Case11만 학습범위(t*=81, train14 기준) 밖으로 외삽(마지막
+      4-run, run20~23)하는 유일 case — 나머지 14-case는 이번 pool에서도 무영향.
+      **리더보드 포인터를 S2로 갱신**(S1은 구 4-stat/16-모델 역사적 기록으로 보존) —
+      leakage-free 13-모델 pool이 확정 정책이므로 이 수치가 현재 공식 I20.
+      exec: experiments/executions/class_I/I20/S2/2026-07-09_093211_pga_on_i16_s7_ensemble
 
   - id: material-conditioned-training
     notion_id: I21
@@ -1714,13 +2633,14 @@ experiments:
     status: active
     kind: ensemble
     leaderboard:
-      predictions: experiments/executions/class_I/I22/S1/2026-07-02_103907_seq_gating_full_pool/metrics/predictions.csv
+      predictions: experiments/executions/class_I/I22/S2/2026-07-10_105911_runpos_causal_fix/metrics/predictions.csv
       schema: long
       model: best
     family_override: Ensemble
     scripts:
     - scripts/run_I22_S1_seq_gating_full_pool.py
-    best: "NEGATIVE(경미). SeqGate_kl1.0=0.081766±0.002155 vs I16_S1 MLP gate(raw) 0.080965(Δ+0.000801, +1.0% 악화). λ_KL {0.3,0.5,1.0} 전부 유사(0.0818~0.0817), MLP보다 나은 arm 없음."
+    - scripts/run_I22_S2_runpos_causal_fix.py
+    best: "NEGATIVE(경미). SeqGate_kl1.0=0.081766±0.002155 vs I16_S1 MLP gate(raw) 0.080965(Δ+0.000801, +1.0% 악화). λ_KL {0.3,0.5,1.0} 전부 유사(0.0818~0.0817), MLP보다 나은 arm 없음. [S2, 2026-07-10, A9(a) 부분 수정] runpos를 raw run index로 교체 재실행 — SeqGate_kl1.0=0.081763(S1 leaky 대비 Δ-0.000003, 사실상 동일). 단 S1/S2 둘 다 I16_S1의 non-nested FAMILY_RMSE prior(A9(b) self-inclusion 이슈, I16_S9에서 이미 수정된 것과 동일 종류)를 그대로 쓰고 있어 완전한 leakage-free는 아님 — 이 부분은 별도 지시 대기(구 4-stat 16-model pool도 현재 3-stat 13-model 파이프라인으로 이관 필요)."
     note: >
       2026-07-02 실행. I6_S4(3-모델 pool: FeatLSTM/FeatGRU/GPR)에서 per-run MLP 게이트를
       causal GRU(단방향, run 이력 참조)로 바꿔봤으나 NULL이었음(0.084378 vs MLP 0.084386,
@@ -1761,13 +2681,15 @@ experiments:
     core: true
     kind: ensemble
     leaderboard:
-      predictions: experiments/executions/class_I/I23/S1/2026-07-02_110250_runpos_weight_flattening/metrics/predictions.csv
+      predictions: experiments/executions/class_I/I23/S3/2026-07-10_105946_runpos_causal_fix/metrics/predictions.csv
       schema: long
       model: best
     family_override: Ensemble
     scripts:
     - scripts/run_I23_S1_runpos_weight_flattening.py
-    best: "POSITIVE(소폭). alpha_max=0.1 최선: 0.080965(I16_S1 raw)→0.080857(Δ-0.000108). alpha_max>0.2부터 U자형 재악화. Case1 단독 -0.0063(약 3.6%)로 개선 재원, Case13 +0.0099로 상쇄, Case1 제외 지표는 오히려 소폭 악화(0.074196→0.074532)."
+    - scripts/run_I23_S2_runpos_weight_flattening_i16_s7.py
+    - scripts/run_I23_S3_runpos_causal_fix.py
+    best: "[역사적, 구 4-stat/16-모델/τ=0.007] POSITIVE(소폭). alpha_max=0.1 최선: 0.080965(I16_S1 raw)→0.080857(Δ-0.000108). alpha_max>0.2부터 U자형 재악화. Case1 단독 -0.0063(약 3.6%)로 개선 재원, Case13 +0.0099로 상쇄, Case1 제외 지표는 오히려 소폭 악화(0.074196→0.074532). [S2, 2026-07-09, 현 공식 I16_S7(13-모델, τ=0.01) 기준] NEGATIVE로 반전: alpha_max=0.0(raw)가 최선(0.085061), alpha 증가에 단조 악화(U자형 회복 없음, alpha=0.4에서 0.086870) — flatten 자체가 이 pool/prior 조합에서는 순손해. [S3, 2026-07-10, A9(a) 부분 수정] runpos를 두 용도(게이트 입력=raw index, flatten 구동=train-pool 평균 run수 기반 fold-safe 정규화)로 분리 재구현 재실행 — flatten_a0.0 최선 그대로 0.085197(S2 leaky 대비 Δ+0.000136, 사실상 동일), alpha 증가할수록 계속 악화되는 패턴도 그대로. NEGATIVE 결론 불변. I16_S7 기반 prior(A9(b) self-inclusion, I16_S9급 수정 미적용)는 그대로 남아 완전한 leakage-free는 아님 — 별도 지시 대기."
     note: >
       2026-07-02 실행. I22(causal GRU 게이트 주입)가 NEGATIVE로 끝난 뒤, 게이트 구조를
       바꾸는 대신 이미 학습된 I16_S1 MLP 게이트의 출력 가중치를 통계적으로 후처리하는
@@ -1802,6 +2724,29 @@ experiments:
 
       exec: experiments/executions/class_I/I23/S1/2026-07-02_110250_runpos_weight_flattening
 
+      **Repr* 계열 CE 제외 정책(2026-07-08)과의 관계**: 위 결과도 I16의 역사적(폐기된
+      4-stat) protocol 출력(0.080965) 기준 — I20과 동일하게, I16이 3-stat+C7R8/Repr*
+      제외 pool로 재정의될 때마다 I23도 재실행 필요(별도 지시 시).
+
+      **S2(2026-07-09, 사용자 지시) — I16_S7(leakage-free, 13-모델, Repr* 제외) 기준
+      재실행**: 게이트 구조·flatten 공식은 S1과 동일, ALL_MODELS/N_BASE만 13-모델
+      leakage-free pool로 교체하고 tau를 I16_S7 확정 sweet spot(0.01, prior_A_sharp)로
+      갱신(S1의 tau=0.007은 구 16-모델 pool 기준이라 미재사용). 게이트 1회 학습 후
+      alpha_max {0.0,0.1,0.2,0.3,0.4} 재학습 없이 평가.
+
+      결과(**NEGATIVE로 반전**): alpha_max=0.0(raw 재현, 0.085061±0.001274)이 최선 —
+      alpha_max 증가에 단조적으로 악화(0.1→0.085214, 0.2→0.085553, 0.3→0.086101,
+      0.4→0.086870), S1에서 관찰된 U자형 회복 패턴 자체가 사라짐. 원인 추정: 13-모델
+      pool의 tau=0.01 prior가 이미 S1(16-모델, tau=0.007)보다 sharp함
+      (FeatLSTM 0.413+FeatGRU 0.334+FeatTCN 0.098≈84.5%가 RS 3종에 집중) — 여기서
+      uniform-13 방향으로 조금이라도 당기면 이미 최적에 가까운 집중 가중치를 분산시켜
+      순손해만 발생. Pool이 16→13으로 줄어 diversity가 낮아진 것과 tau가 sharper해진
+      것 둘 다 기여하나 분해되지 않음(I16_S7 note와 동일한 미해결 이슈).
+
+      **리더보드 포인터를 S2로 갱신**(S1은 구 4-stat/16-모델/τ=0.007 역사적 기록으로
+      보존) — leakage-free 13-모델 pool이 확정 정책이므로 이 수치가 현재 공식 I23.
+      exec: experiments/executions/class_I/I23/S2/2026-07-09_093219_runpos_weight_flattening_i16_s7
+
   - id: hpo-kl-ensemble
     notion_id: I11
     notion_url: https://app.notion.com/p/38f3fe1c1eaf81d997a8d12715f60cb3
@@ -1811,12 +2756,13 @@ experiments:
     status: active
     kind: ensemble
     leaderboard:
-      predictions: experiments/executions/class_I/I11/S1/2026-06-30_161214_hpo_kl_ensemble/metrics/predictions.csv
+      predictions: experiments/executions/class_I/I11/S2/2026-07-10_105858_runpos_causal_fix/metrics/predictions.csv
       schema: long
       model: best
     scripts:
       - scripts/run_I11_S1_hpo_kl_ensemble.py
-    best: "S3_Both_I8/prior_A RMSE=0.083059±0.002506 (Δ_I6=−0.001327) — I6_S1(0.084386) 갱신. 전체 NEW BEST(2026-07-01 기준에도 유효 — I14/I15의 look-ahead 정정 이후 재확인)."
+      - scripts/run_I11_S2_runpos_causal_fix.py
+    best: "S3_Both_I8/prior_A RMSE=0.083059±0.002506 (Δ_I6=−0.001327) — I6_S1(0.084386) 갱신. 전체 NEW BEST(2026-07-01 기준에도 유효 — I14/I15의 look-ahead 정정 이후 재확인). [S2, 2026-07-10, A9(a) 수정] runpos를 raw run index로 교체 재실행 — S3_Both_I8/prior_A RMSE=0.083099±0.002556(S1 leaky 대비 Δ+0.000040, 사실상 동일). 리더보드 포인터는 S2로 교체."
     note: >
       I class(2026-06-30) — I6_S1의 3-모델 KL 앙상블 구조 유지하되 FeatLSTM·FeatGRU를
       I8 HPO-best로 교체. GPR(I5-a10)는 고정.
@@ -1920,7 +2866,7 @@ experiments:
 
   - id: cumulative-descriptor-ablation
     notion_id: E3
-    notion_url: null
+    notion_url: https://app.notion.com/p/3993fe1c1eaf81d2b2a4f6632209b5f7   # 2026-07-10 사용자 지시(Notion Experiment DB 전체 업데이트)로 페이지 생성 완료
     title: "Cumulative Descriptor Mechanism Ablation (Mo et al. 2023)"
     thread: run-sequence
     dataset: NASA
@@ -2104,129 +3050,6 @@ experiments:
       지연은 오히려 증가(cuDNN 비-지원)해 "계산 효율"이 단순히 파라미터 수로
       환산되지 않음을 보여준다 — Computational Efficiency Analysis라는 개칭된
       제목에 부합하는 핵심 사례.
-
-
-  - id: cic-drift-loss
-    notion_id: null   # 미등록 — Notion 페이지 생성은 사용자 승인 필요, 등록 전까지 ledger-only
-    title: "Cumulative Increment Consistency (CIC) Drift Loss"
-    thread: run-sequence
-    dataset: NASA
-    status: active
-    scripts:
-      - configs/techniques/cic_drift_loss.yaml
-      - scripts/_i28_cic_drift_runner_3stat.py
-      - scripts/run_I28_S1_cic_drift_loss_ablation.py
-    best: >
-      [S1, 2026-07-10, baseline 정정 후] **최초 보고(-7~9% 전 모델 개선)는 오류였음** —
-      None 기준값으로 쓴 0.093037/0.096631/0.102023이 I8_S5 스크립트 안에 그 이름 그대로
-      `MISUSED_NONE_SO_FAR`(다른 아키텍처 hidden_size=256·노이즈 없음)로 박제된 옛 오류
-      수치였고, I14_S5의 NONE_ARM도 같은 오류를 물려받아 그대로 복사했음(사용자가 발견).
-      **I8_S5 실제 실행 결과(HPO-best 아키텍처+noise_alpha 적용)를 올바른 None으로 seed별
-      페어 비교한 결과**: FeatLSTM만 delta_only에서 5/5 seed 전부 일관된 개선(평균
-      0.086826→0.084893, **-2.2%**) — 작지만 real. FeatGRU(0.089260→0.089517, 부호 혼재
-      +0.3%)·FeatTCN(0.101128→0.101477, 부호 혼재 +0.3%)은 **개선 아님**(잡음 수준).
-      drift_only/both도 FeatLSTM에서만 약한 개선(-1.2%/-0.8%, 방향 대체로 일관)이고 나머지
-      2모델은 마찬가지로 무효과. D_terminal 진단(-3.4%/-0.5%/+0.7%)과 이제 정합적 —
-      애초에 RMSE 개선폭 자체가 작으니 drift 감소폭도 작은 것이 자연스러움.
-    note: >
-      I class(2026-07-10, 사용자 제안 손실 구현+검증). 사용자가 "후반 run으로 갈수록
-      작은 변화량 오차가 같은 방향으로 누적되는 문제"에 대응하는 손실을 직접 유도해
-      제시(외부 논문 아님, 순수 자체 설계) — Cumulative Increment Consistency Loss
-      (L_CIC). MonoReg(I14, 라벨-프리 ranking hinge)와 달리 이 손실은 학습 case 자신의
-      실측 VB 라벨을 MSE와 동일하게 직접 사용하는 완전 지도학습 항이라 held-out test
-      case가 학습에 전혀 관여하지 않음(A9 자동 충족, MonoReg의 transductive/train-only
-      구분 이슈 자체가 발생하지 않음).
-
-      **손실 구성**: L = MSE + λ_Δ·Huber(Δŷ-Δy) + λ_drift·L_drift, L_drift는
-      e_t=ŷ_t-y_t의 초기 K-run 평균(anchor) 대비 이탈을 후반 run에 가중치
-      w_t=1+α·r_t^p(r_t=진행률)로 벌점화 — telescoping으로 "증분오차 누적합"과
-      수학적으로 동일한 닫힌 형태(반복 cumsum 불필요). 정규화((VB-ymu)/ysd) 공간에서
-      MSE/mono_loss와 동일 스케일로 계산. 4-arm(none 재사용/delta_only/drift_only/both),
-      고정 λ(DWA 아님) — huber_delta=0.1/K=2/α=2/p=2/λ_Δ=λ_drift=0.3는 사용자 권장
-      초기값 그대로 채택(그리드 탐색 전, 1차값). I8 HPO-best 아키텍처·noise_alpha·
-      3-stat+C7R8 파이프라인은 I14/I15/I25/I26과 동일(FeatLSTM/FeatGRU/FeatTCN).
-
-      **구현 검증**: 합성 시퀀스로 unit test — 같은 크기의 무작위 오차 vs 방향-일관
-      누적 편향 오차를 비교했을 때 drift_loss가 후자에 ~56배 큰 페널티를 부여함을
-      확인(delta_loss는 둘을 구분 못 함, 설계대로). gradient flow 정상 확인 후 실행.
-
-      **baseline 오류 정정 경위(2026-07-10)**: 최초 분석은 I14_S5의 `NONE_ARM` 상수
-      (0.093037/0.096631/0.102023)를 검증 없이 그대로 가져다 썼는데, 이는
-      `run_I8_S5_best_confirm_3stat.py` 안에 `MISUSED_NONE_SO_FAR`로 명명된 옛 오류
-      값(B1_S12 아키텍처=hidden_size 256, 노이즈 미적용)이었다 — 그 스크립트가 실제로
-      HPO-best 아키텍처+noise_alpha를 적용해 실행한 결과(0.086826/0.089260/0.101128,
-      `experiments/executions/class_I/I8/S5/2026-07-08_195459_best_confirm_3stat/`)와는
-      다른 수치. 사용자가 "완전 동일 세팅인데 None이 0.09보다 클 수 없다"는 점을 지적해
-      발견 — I5(NoiseAug 연구)의 개선폭(RS 평균 -7.3%p)과 비교했을 때 None=0.093037
-      자체가 noise_alpha 미적용 수치와 정확히 일치한다는 게 단서였음.
-
-      **정정된 해석**: 올바른 None 대비 seed별 페어 비교(같은 seed=같은 초기화·노이즈
-      draw) 결과, **FeatLSTM만 delta_only에서 5/5 seed 전부 같은 방향의 개선**(평균
-      -2.2%, 방향 일관성 있는 real 신호)이고, FeatGRU/FeatTCN은 seed별 부호가 섞여
-      평균 +0.3%(개선 아님, 잡음 수준)로 나타났다. drift_only/both도 FeatLSTM에서만
-      약하게 같은 방향(-1.2%/-0.8%)이고 나머지 2모델은 마찬가지로 무효과.
-      D_terminal(-3.4%/-0.5%/+0.7%)과 이제 정합적 —애초에 실제 RMSE 개선폭 자체가
-      작으니(8~9%가 아니라 최대 2%대) drift 감소폭도 작은 게 자연스럽다. **결론: CIC
-      드리프트 손실은 FeatLSTM 한정으로 작지만 방향이 일관된 개선을 보이나, 최초
-      보고했던 "전 모델 뚜렷한 개선"은 baseline 오류에 의한 과장이었고, "후반 drift
-      억제"라는 원래 설계 가설을 뒷받침하는 증거도 약하다.** nested-CV 미검증이라
-      [[project_locv_sibling_condition_caveat]]과 같은 일반화 경고 적용, 공식 파이프라인
-      변경 없음.
-      exec: experiments/executions/class_I/I28/S1/2026-07-10_161437_cic_drift_loss_ablation
-
-  - id: anticurriculum-deltaloss-pga-featlstm
-    notion_id: null   # 미등록 — Notion 페이지 생성은 사용자 승인 필요, 등록 전까지 ledger-only
-    title: "AntiCurriculum + Delta Loss + PGA Combined (FeatLSTM)"
-    thread: run-sequence
-    dataset: NASA
-    status: active
-    family_override: FeatLSTM
-    scripts:
-      - scripts/run_I30_S1_anticurriculum_deltaloss_pga_featlstm.py
-    best: >
-      [S1, 2026-07-10] FeatLSTM 4-기법 누적 결합: baseline(노이즈·delta 없음, B1_S12)
-      0.093037 → +NoiseAug(α=0.20 고정, I5_S2 Fixed_best) 0.087677(-5.8%) →
-      +AntiCurriculum_30to00(I5_S4, α 스케줄로 교체) 0.087004(-0.8%) → +Delta loss
-      (λ=0.25) 0.086831±0.001081(-0.2%) → **+PGA(전체 결합) 0.086210±0.001204(-0.7%)**.
-      **전체 -7.34%**(0.093037→0.086210). 단, 이 결과는 같은 세션 내 I28_S1(I8-HPO
-      아키텍처 hidden=64 + NoiseAug + Delta loss만, AntiCurriculum·PGA 없이 0.084893)
-      보다 열위 — 4개 기법을 더 쌓았어도 아키텍처 선택 하나(HPO-tuned vs 공식
-      hidden=256)의 효과를 못 넘음.
-    note: >
-      I class(2026-07-10, 사용자 요청) — FeatLSTM에 AntiCurriculum+NoiseAug+Delta
-      Loss+PGA를 전부 결합해보라는 요청. "AntiCurriculum"이 이 프로젝트에 이름이
-      비슷한 서로 반대 효과의 두 기법(I5_S4의 노이즈-강도 역스케줄 vs I26_S1의
-      case-순서 역커리큘럼, 후자는 FeatLSTM +28.2% 악화로 이미 폐기 확정)으로 존재해
-      사용자에게 확인 후 I5_S4 쪽으로 진행.
-
-      **아키텍처 선택**: AntiCurriculum(I5_S4)이 검증된 아키텍처(공식 B1,
-      `configs/models/featlstm.yaml`: hidden=256/layers=3/head_hidden=32/lr=0.001)를
-      그대로 사용 — 이 세션에서 CIC/delta-loss 실험(`cic-drift-loss`, I28)에 쓴 I8-HPO
-      아키텍처(hidden=64/layers=4)와는 다른 계보라 직접 비교 불가([[feedback_verify_none_baseline_constants]]
-      의 교훈을 적용해 이번엔 baseline/fixed_noise/anticurriculum 세 참조값을 전부
-      각자의 원래 실행(B1_S12/I5_S2/I5_S4)에서 그대로 가져옴, 재검증 없이 재사용하는
-      대신 그 실행들의 성격을 note에 명시).
-
-      **구현**: NoiseAug+AntiCurriculum은 I5_S4의 `make_schedule`/`sigma_for_alpha`/
-      `compute_base_std` 메커니즘을 그대로 재현(alpha: epoch0=0.30→마지막epoch=0.00
-      선형감쇠). Delta loss는 이 세션의 `_i28_cic_drift_runner_3stat.py`의 `huber()`를
-      재사용해 Huber(diff(ŷ)-diff(y)) 항 추가(λ=0.25 — 같은 시각 동시 진행 중이던 다른
-      세션의 I27/I19_S3 트랙에서도 FeatLSTM 최적값으로 수렴한 값이라 채택). PGA는
-      `run_I19_S1_physics_guided_adjustment.py`의 `fit_analytical_model`/`apply_pga`를
-      변경 없이 재사용(fold별 train-only 물리모델 fit, Case11만 실질 작용).
-
-      baseline/fixed_noise/anticurriculum 3개 참조값은 재실행하지 않고 각 원본 실행에서
-      로드 — 이번에 새로 학습한 건 "+Delta loss"와 "+PGA" 두 단계뿐(200 epoch·15-fold
-      LOCV·5-seed). 개별 단계 크기(-0.2%~-0.8%)는 seed-std(~0.001~0.0012) 대비 작아
-      개별 유의성은 약하나, 방향은 전부 일관되게 개선.
-
-      **동시성 노트(2026-07-10)**: 이 실험을 준비하던 중 같은 저장소에서 다른 세션이
-      실시간으로 delta-loss 계열(I27_S1/S3, I28_S1(progression_loss_3arms, 이 세션의
-      I28_S1(cic-drift-loss)과 슬롯 충돌), I28_S2, I29_S1)을 동시 진행 중임을 발견 —
-      번호 충돌을 피하려 이 실험은 I30으로 신규 배정. 두 세션 간 조율은 안 됨(사용자
-      확인 필요), 파일 충돌 방지를 위해 상대 세션의 스크립트/실행 디렉터리는 건드리지
-      않음.
-      exec: experiments/executions/class_I/I30/S1/2026-07-10_172112_anticurriculum_deltaloss_pga_featlstm
 
 # ============================================================================
 # B. Notion 폐기(휴지통) / 미등록 — 결과 보존 버킷. notion_id=null.

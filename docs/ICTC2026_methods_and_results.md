@@ -56,6 +56,32 @@ VB(공구 flank wear) 예측을 위해 지금까지 시도한 접근과 그 결�
 > 지배적"이라는 EDA 관찰만으로 센서를 줄이면 안 된다는 반증도 같이 나왔다. 상세:
 > `experiments/ledger.yaml` id=feature-component-ablation §S7~S10, id=full-pool-gating §S3.
 
+## 0a. 연구 기여 (Contributions, 3방향) — 2026-07-08 확정
+
+논문 기여를 아래 세 방향으로 구조화한다(CE=Core Experiment, `docs/notation.md` §F). 각 CE가
+정확히 어느 방향에 속하는지는 `experiments/ledger.yaml`(core: true 11항목)이 단일 출처.
+
+1. **데이터 전처리 및 증강**
+   a) 선형 내삽/외삽 보간 기반 라벨 증강 — `non_observed_runs` 보간(A2 기본 정책) +
+      Case7 Run8 외삽(C7R8, A2 영구 확정) 도입 자체가 시퀀스 모델에서만 뚜렷한 개선을
+      낳음(B1_S6/S7, [[project_dataset_gap_audit]]). **B1_S14(2026-07-08)**가 내삽/외삽을
+      독립 토글해 4-arm ablation으로 정식 분해: 내삽만으로 RS(FeatLSTM/FeatGRU/FeatTCN)
+      평균 −9.5%, RI(10종) 평균 ±0.7%p(노이즈 수준) — I4/I5(noise-aug)와 동일한 RS>RI
+      패턴이 독립된 증강 메커니즘에서 재현됨. 별도 CE 스레드가 아니라 **B1 내부
+      sub-experiment**로 존재.
+   b) Feature vector sequence 가우시안 노이즈 증강 — **I4+I5**(병합 서술).
+2. **Run-level Sequential Approach** — run 개별 신호→회귀가 아니라 과거 run feature
+   vector까지 활용하는 관점 전환(개별 모델 제안이 아님). 핵심 비교/근거: **B1**(Sequential
+   vs Independent), **B4**(순서 활용 ablation), **I1**(Delta 효과), **E4**(pretext
+   pretraining, feature selection 완화). **I15**(IMMD+MonoReg)는 이 방향의 성능 개선
+   기법(정규화)으로 위치 — 단독 기여가 아니라 (2)의 보조.
+3. **Run-level Sequential and Independent Ensemble Approach** — Sequential approach의
+   누적오차 문제 완화를 위한 앙상블. **I16**(full-pool gating), **I19+I20**(PGA 후처리,
+   I16 확장으로만 언급), **I23**(run-position weight flattening).
+
+> I16이 이 방향의 헤드라인 실험이므로, 아직 미확정인 "공식 best" 정책(역사적 0.080965 vs
+> 현재-protocol 0.083029) 은 (3)절 집필 전 확정 필요 — `project_core_experiments` 메모리 참조.
+
 ---
 
 ## 1. 연구 방향 전환
@@ -81,6 +107,15 @@ VB(공구 flank wear) 예측을 위해 지금까지 시도한 접근과 그 결�
 | **B4_S2** Shuffle ablation 확장(2026-07-03) | Feat/Repr 6모델(FeatGRU/LSTM/TCN, ReprGRU/LSTM/TCN)로 확장, ReprTCN 신규 구현 | 6개 전부 shuffled>ordered(+13.1%~+42.6%) | ✅ 가설이 representation 축까지 일반화 |
 
 - **스크립트**: `run_B1_S7_all16_official_baseline.py`, `run_B1_S12_all16_3stat_official_baseline.py`, `run_B1_S8_physics_symbolic_regression.py`, `run_B2_S1_shuffled_ablation.py`(B4_S1), `run_B4_S2_shuffled_ablation_repr.py`.
+
+> ⚠️ **B1 모델 Pool 재정의(2026-07-08, 사용자 확정)**: Repr* 계열(`ReprGRU`/`ReprLSTM`/
+> `ReprTCN`/`WDCNN` — raw-signal 학습 representation, A5 미준수 예외군, §13.1 참조)을
+> **E4를 제외한 모든 CE**의 공식 비교/앙상블 pool에서 앞으로 제외한다 — Feat* 계열의
+> 성능을 독립적으로 평가하기 위함. 위 S7/S12 표와 B4_S2(Repr축 포함 6모델)는 **역사적
+> 결과로 보존**하며 소급 변경하지 않는다. 영향 범위: B1(신규 pool로 재실행 시부터 적용),
+> B4(Repr축 추가 확장 중단, 기존 S2는 유효), I16(pool 16→13, 재실행 대기), I19/I20/I23
+> (I16 pool 변경에 연쇄). E4는 Repr* 자체가 연구 주제이므로 예외. 상세: `experiments/
+> ledger.yaml` 헤더 정책 주석, memory `project_core_experiments`.
 
 ---
 
@@ -169,6 +204,27 @@ VB(공구 flank wear) 예측을 위해 지금까지 시도한 접근과 그 결�
 
 ---
 
+## 9b. 하드웨어 성능 분석 (E7, NASA)
+
+S1은 clean official 3-stat Delta+Meta 15-dim feature 입력을 쓰는 16개 feature-based 모델을 대상으로, LOCV-15 held-out case의 순수 predict 구간만 100회 반복 측정해 case run 수로 나눈 `ms/run`을 기록했다. 모델 크기는 sklearn pickle(+scaler) 또는 torch checkpoint(+normalizer) 직렬화 크기다.
+
+| 모델 | 계열 | 추론 시간 (ms/run) | 모델 크기 |
+|---|---:|---:|---:|
+| Ridge | RI-Linear | **0.00137** | **1.17 KB** |
+| GradientBoosting | RI-Tree | 0.00902 | 372 KB |
+| FeatTCN | RS-DLSeq | 0.0687 | 267 KB |
+| FeatLSTM | RS-DLSeq | 0.1078 | 5.24 MB |
+| FeatGRU | RS-DLSeq | 0.1083 | 3.94 MB |
+| RandomForest | RI-Tree | 2.10 | 2.36 MB |
+| ExtraTrees | RI-Tree | 3.59 | 9.67 MB |
+
+- **시사점**: feature 기반 모델끼리는 선형 모델이 압도적으로 가볍고 빠르다. sequence DL 중에는 FeatTCN이 FeatGRU/FeatLSTM보다 훨씬 작고 빠르며, tree ensemble은 정확도 baseline으로는 유용해도 하드웨어 비용이 크다.
+- **입력 메모리**: 15-dim feature vector는 60B/run이고, nominal raw signal(9000 timestep × 4 sensor × float32)은 144KB/run으로 feature 입력보다 2400배 크다.
+- **범위 제한**: S1은 raw-signal/Repr*/Signal*/I16 full ensemble의 실제 forward timing은 포함하지 않은 1차 feature-model 분석이다.
+- **스크립트/산출물**: `scripts/run_E7_S1_hardware_performance_analysis.py`, `experiments/executions/class_E/E7/S1/2026-07-09_171121_hardware_performance_feature_models/metrics/hardware_summary.csv`.
+
+---
+
 ## 10. 폐기/배제된 접근 (메인 비교 제외)
 
 | 접근 | 수치 | 배제 사유 |
@@ -226,6 +282,7 @@ VB(공구 flank wear) 예측을 위해 지금까지 시도한 접근과 그 결�
 | A6 | Meta feature | `{DOC, feed, material}` |
 | A7 | 입력 길이 | Full |
 | A8 | 지표·시드 | RMSE primary, 확률모델 5-seed / 결정론 1-seed, mean±std |
+| A9 | 인과·leakage-free 제약 | (a) Test 시 시점 t의 VB 예측에 t+1 이상(미래) 데이터 사용 금지, (b) 학습 시 held-out case의 데이터·라벨 전면 사용 금지 — 전 클래스 고정, 탐색 대상 아님 (2026-07-09 신설) |
 
 ### 13.1a A5(feature 통계량) 선택 근거 — 물리적/통계적 해석 (2026-07-07 확정)
 
@@ -258,6 +315,37 @@ I1_S7/S8에서 absmax **하나만** 남겨도 sequence 모델(FeatLSTM/FeatGRU/F
 가장 직접적으로 반영하고, rms/std가 오히려 노이즈를 더해 sequence 모델의 학습을 방해할
 가능성 — 미검증). 이 관찰은 **논문 본문 결과가 아니라 Future Work/Limitations 각주**로만
 남기고, 공식 A5는 3-stat(rms/std/absmax)으로 확정한다.
+
+### 13.1b A9 — 인과·leakage-free 제약 (2026-07-09 신설)
+
+두 가지 규칙으로 구성된다.
+
+**(a) Test-time causality**: 시점 t의 VB를 예측할 때, 그 case의 t+1 이상(미래) 시점
+데이터는 직접적으로도 간접적으로도 사용할 수 없다. 예를 들어 해당 test case의 **총 run
+개수**로부터 역산한 run-position 정규화(`runpos = i/(T_c-1)`, i=현재 run 순번, T_c=그
+case의 전체 run 수)는 "이 공구가 앞으로 몇 run 더 버틸지"를 미리 알아야만 계산 가능한
+값이므로 위반이다 — 실제 배포 환경에서는 공구가 언제 교체될지(=VB가 임계값에 도달할지)가
+바로 예측 대상이지 사전에 알 수 있는 정보가 아니다.
+
+**(b) Train-time leakage-free**: 학습(fold의 train 단계)에서 held-out(test) case의
+데이터(입력 신호/feature)와 라벨(VB)을 어떤 형태로도 사용할 수 없다 — 라벨뿐 아니라
+**입력 데이터도 전면 금지**. IMMD의 test-case(transductive) 버전처럼 라벨 없이 test
+case의 입력 feature 분포에만 forward-pass로 접근해 domain alignment를 하는 것도
+"test 데이터 사용"에 해당해 위반이다.
+
+**감사 필요 대상(2026-07-09 확인, 착수 전)**:
+- **(a) 위반 후보**: `runpos`가 게이팅 네트워크 입력 feature로 쓰인 스크립트 전체 —
+  B5_S2/S5/S6/S7/S8, I6_S1/S2/S4, I11_S1, I12_S2/S3, **I16(전 sub, S1~S7, Core
+  Experiment)**, I22_S1, **I23(전 sub, S1~S2, Core Experiment)**.
+- **(b) 위반 후보**: **I15_S5(IMMD+MonoReg, test-case, 현재 leaderboard·Core 포인터)**와
+  I13(IMMD 단독, 전 sub) — held-out case의 입력을 학습 중 forward-pass로 사용. leakage-free
+  대체(I14_S5 MonoReg-only train-only, I16_S7이 이미 채택 / I15_S6 Both train-only)는
+  규칙 준수하나, I15_S6은 ledger 기록상 test-case 버전보다 성능이 열위 — "IMMD+MonoReg
+  결합이 단독보다 우세"라는 I15의 핵심 주장이 leakage-free 버전에서도 유지되는지 재검토가
+  필요하다.
+
+참고로 I19/I20(PGA)은 물리 시간(`process_info.time`)과 train-only로 산출한 t*만 사용해
+(a)·(b) 모두 위반하지 않는다. 위반 여부 확정·재실행은 아직 미착수 — 별도 지시 대기.
 
 ### 13.2 자유 변수 (B) — 모델별 허용
 아키텍처·하이퍼파라미터, 학습 설정(epoch/lr/optimizer), 입력 형태(sequence vs per-run, 단 같은 feature set 파생), 시드 수(모델 특성상).

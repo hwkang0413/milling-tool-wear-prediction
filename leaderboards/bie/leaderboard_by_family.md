@@ -4,16 +4,16 @@
 - 같은 `model_family` 내에서 RMSE 오름차순. Ensemble 항목은 family=`Ensemble`로 별도 묶음.
 - 자동 생성 — 수정 금지(생성기: `scripts/gen_leaderboard.py`).
 
-## Ensemble  (best=0.080857)
+## Ensemble  (best=0.081763)
 
 | Exp | Variant | RMSE | R² | MAE | seeds |
 |---|---|---|---|---|---|
-| I23: Run-Position Dependent Weight Flattening | `flatten_a0.1` | 0.080857 ± 0.0022 | +0.775 | 0.066865 | 5 |
-| I22: Sequence GatingNet (causal GRU) on I16 Full-Pool | `SeqGate_kl1.0` | 0.081766 ± 0.0022 | +0.766 | 0.067671 | 5 |
-| I16: Full-Pool Prior-KL GatingNet Ensemble (16 models, CarryForward 제외) | `prior_D_supersharp` | 0.083029 ± 0.0016 | +0.755 | 0.068983 | 5 |
-| I11: HPO-best + GatingNet KL Ensemble (I8 base 교체) | `S3_Both_I8/prior_A` | 0.083059 ± 0.0025 | +0.745 | 0.068254 | 5 |
-| I6: KL Ensemble: Noise-Aug FeatLSTM + FeatGRU + GPR | `prior_A` | 0.084386 ± 0.0008 | +0.713 | 0.069036 | 5 |
-| B5: ID-SWE — Inverse-Disagreement Sequence-Weighted Ensemble | `kl_1.0` | 0.088358 ± 0.0000 | +0.663 | 0.072295 | 1 |
+| I22: Sequence GatingNet (causal GRU) on I16 Full-Pool | `SeqGate_kl1.0` | 0.081763 ± 0.0021 | +0.766 | 0.067671 | 5 |
+| I11: HPO-best + GatingNet KL Ensemble (I8 base 교체) | `S3_Both_I8/prior_A` | 0.083099 ± 0.0026 | +0.744 | 0.068262 | 5 |
+| I6: KL Ensemble: Noise-Aug FeatLSTM + FeatGRU + GPR | `prior_A` | 0.084417 ± 0.0008 | +0.713 | 0.069057 | 5 |
+| I23: Run-Position Dependent Weight Flattening | `flatten_a0.0` | 0.085197 ± 0.0011 | +0.738 | 0.070271 | 5 |
+| B5: ID-SWE — Inverse-Disagreement Sequence-Weighted Ensemble | `kl_0.01` | 0.087902 ± 0.0000 | +0.676 | 0.072310 | 1 |
+| I16: Full-Pool Prior-KL GatingNet Ensemble (16 models, CarryForward 제외) | `prior_D_supersharp` | 0.088743 ± 0.0012 | +0.679 | 0.072532 | 5 |
 
 ## FeatLSTM  (best=0.084566)
 

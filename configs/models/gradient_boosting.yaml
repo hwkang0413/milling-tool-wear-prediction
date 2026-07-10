@@ -1,0 +1,12 @@
+# GradientBoosting — sklearn-native boosted-tree baseline, XGBoost comparison point.
+name: GradientBoosting
+model_type: ML
+family: run-independent-tree
+library: sklearn.ensemble.GradientBoostingRegressor
+hyperparameters:
+  n_estimators: 300
+  learning_rate: 0.03
+  max_depth: 3
+  min_samples_leaf: 1
+  subsample: 1.0
+seeds: [0]

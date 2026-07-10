@@ -157,7 +157,7 @@ Segment-aware 입력 선택과 Run-sequence Modeling을 독립적인 두 기여 
 > 인용. 상세: `experiments/ledger.yaml` id=feature-component-ablation §S7~S10,
 > id=full-pool-gating §S3, id=ensemble-composition-ablation.
 
-> 단, E5_S1(Delta feature)에서 PHM2010 sequence 모델이 RF를 역전 (FeatLSTM delta 20.23 / FeatGRU raw+delta 20.39µm) — 본 repo 실험 라인 참조.
+> 단, PHM2010 E6 Delta-feature 실험(legacy script/run prefix `E5_S1`)에서 sequence 모델이 RF를 역전 (FeatLSTM delta 20.23 / FeatGRU raw+delta 20.39µm) — 본 repo 실험 라인 참조.
 
 ### NASA 앙상블 라인 (B5 / B6)
 
@@ -241,13 +241,13 @@ Segment-aware 입력 선택과 Run-sequence Modeling을 독립적인 두 기여 
 ## 6. 본 repo 실험과의 연결
 
 Notion 실험 DB의 PHM2010 라인은 본 repo에서 재현 가능:
-- `scripts/run_B1_S1_phm2010_feature_baseline.py` — 9-model LOCV-3 baseline. **주의**: 파일명의 "B1"은 옛 번호(스크립트 작성 시점). 2026-06-22 Notion 재배치로 현재는 **[E7] PHM2010 Feature-GRU LOCV 실행**에 해당 — 새 Notion [B1]은 NASA "Model x (Entry-Steady)"로 의미가 다름.
-- `scripts/run_B1_S2_phm2010_flute_augment.py` — flute-label 증강(궤적 2→6). 위와 동일하게 파일명 번호는 옛 [B1](현 [E7]) 기준.
-- `scripts/run_E5_S1_phm2010_delta_feature.py` — [E5] Delta feature 비대칭 해소(sequence가 RF 역전).
+- `scripts/run_B1_S1_phm2010_feature_baseline.py` — 9-model LOCV-3 baseline. **주의**: 파일명의 "B1"은 옛 번호(스크립트 작성 시점). 2026-06-22 Notion 재배치로 현재는 **[E5] PHM2010 Feature-GRU LOCV baseline**에 해당 — 새 Notion [B1]은 NASA "Model x (Entry-Steady)"로 의미가 다름.
+- `scripts/run_B1_S2_phm2010_flute_augment.py` — flute-label 증강(궤적 2→6). 위와 동일하게 파일명 번호는 옛 [B1](현 [E5]) 기준.
+- `scripts/run_E5_S1_phm2010_delta_feature.py` — [E6] Delta feature 비대칭 해소(sequence가 RF 역전). 파일명 `E5_S1`은 생성 당시 번호를 보존한 legacy script name이다.
 ### Notion 실험 ID ↔ repo 스크립트 매핑 (활성 Run-sequence Modeling DB)
 
 > ⚠️ **이 표(2026-06-17 rename 기준)는 구 상태로 superseded됨.** 라이브 Notion은
-> 그 뒤로 재편되었다(예: 옛 [B2] Shuffled→현 **B4**, 옛 PHM2010 [B1]→현 ledger **E5**).
+> 그 뒤로 재편되었다(예: 옛 [B2] Shuffled→현 **B4**, 옛 PHM2010 [B1]→현 ledger **E5/E6**).
 > 최신·정확한 매핑은 **`experiments/ledger.yaml` / `experiments/EXPERIMENTS.md`(§7)** 를 사용하라.
 
 스크립트 접두사는 Notion의 B/I/E Class·번호와 1:1 정합. (구 H17~H22 → B/I/E rename 완료, 2026-06-17)
@@ -264,7 +264,7 @@ Notion 실험 DB의 PHM2010 라인은 본 repo에서 재현 가능:
 | [E2] | NASA | Hidden State 분석 | (코드 미존재) |
 | [E3] | NASA | Case 1 Non-Monotone VB | 분석: `run_H7_S1_case1_case12_difficulty_analysis.py` |
 | [E4] | NASA | Case 12 Delta Baseline 편이 | 분석: `run_H7_S1_…` (공유) |
-| [E5] | PHM2010 | Delta-feature 비대칭 해소 | `run_E5_S1_phm2010_delta_feature.py` |
+| [E6] | PHM2010 | Delta-feature 비대칭 해소 | `run_E5_S1_phm2010_delta_feature.py` |
 
 > H1~H16은 구 "segment-aware" 시대 스크립트로 Notion **Archive**(Scenario/Task DB)에 대응 → rename 대상 아님, 현 이름 유지.
 
@@ -311,6 +311,7 @@ NASA 라인(B/I/E·H 시리즈)은 `datasets/nasa/raw_signal.csv`(gitignored)가
 - **B7** 고정 센서(AC+vT+vS+aS) 개별 모델 평가 (NASA, active) — 차후 등록 대상.
 - **I5** 표현학습 PoC (FiLM + Rank-N-Contrast) (NASA, active) — Idea 페이지 소재.
 - **E5** PHM2010 Feature-GRU LOCV baseline / **E6** PHM2010 Delta-feature 비대칭 해소 (PHM2010, active).
+- **E7** Hardware Performance Analysis — 추론 시간·모델 크기·입력 메모리 footprint 비교 (NASA, active). S1 완료: feature-based 16모델 기준 Ridge 0.00137ms/run·1.17KB, FeatTCN 0.0687ms/run·267KB, FeatGRU 0.108ms/run·3.94MB, FeatLSTM 0.108ms/run·5.24MB; 15-dim feature 입력은 nominal raw 9000×4 float32 대비 2400× 작음.
 - **I3/I4** Entry_Steady (discarded — `idx_start` 오염, 인용·재사용 금지).
 - **prefix-fixed**(H12~H16) / **cai2020** (discarded — §3 "배제된 접근" 참조).
 - **li2026_LSTM notebook** (review-only — 저자 구현 의도와 논문 불일치로 실험 편입 보류, `docs/li2026_lstm_transfer_note.md` 참조).

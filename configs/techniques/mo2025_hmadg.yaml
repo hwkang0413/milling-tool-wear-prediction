@@ -1,0 +1,32 @@
+# H-MADG — Hybrid information Model-Agnostic Domain Generalization (Mo et al. 2025, RCIM).
+# 출처 논문: docs/papers/2025_A meta-learning method for smart manufacturing... .pdf
+# 적용 실험: I25 (RS 3종 base 모델의 학습 전략 교체 — 앙상블 prior 아님).
+#
+# 원리: held-out case의 공정정보(DOC/feed/material — 사전에 알려진 설정값, A9 위반 아님)로
+# 학습 case들을 Ds(덜 유사)/Dq(더 유사)로 분할하고, Ds→Dq 방향의 meta-prediction task를
+# 반복 샘플링해 FOMAML로 "새 조건에 빨리 적응하는 초기 파라미터"를 학습한 뒤 Dq로 fine-tune.
+# 논문의 hybrid information(시계열 feature + process info concat)은 우리 A6 meta feature와
+# 동일 — 이 config는 메타러닝 부분만 규정한다.
+name: mo2025_hmadg
+paper: "Mo et al. 2025, Robotics and Computer-Integrated Manufacturing 91, 102846"
+split:
+  criterion: DOC        # 논문 Table 7: Doc-split이 3개 대표 case 전부에서 최선 (Fr/material 대비)
+meta_learning:
+  algorithm: FOMAML     # 논문 Eq.(5)-(7): 1차 근사 (2차 미분 생략)
+  inner_lr: 0.04        # 논문 Table 3 최적값 (alpha)
+  outer_lr: 0.001       # 논문 Table 3 최적값 (beta)
+  outer_optimizer: Adam # 논문: Adam(beta1=0.9, beta2=0.9)
+  meta_epochs: 100      # 논문 Table 3
+  tasks_per_epoch: 4    # case-단위 task 재정의(아래 주석) — 논문의 task-level batch에 대응
+  k_support_cases: 4    # task당 Ds에서 샘플할 case 수 (논문의 k-shot 30 samples는 run 단위라
+                        # 직접 이식 불가 — 우리 RS 모델은 case 전체 시퀀스가 입력 1개이므로
+                        # task 단위를 case로 재정의, 2026-07-09 구현 결정)
+  q_query_cases: 2      # task당 Dq에서 샘플할 case 수
+  inner_steps: 1        # 논문 표기와 동일(1-step 분석, 다중 step은 확장)
+fine_tuning:
+  lr: 0.001             # 논문 Table 3 (gamma)
+  epochs: 100           # 논문 미명시(future work로 남김) — 기본값, 추후 ablation 후보
+  data: Dq_only         # 논문 3.4절: Dq 전체로 fine-tune (대안: 전체 14-case, T-ablation 후보)
+notes: >
+  noise augmentation(HPO noise_alpha)과 y-정규화(ymu/ysd)는 I8_S5 plain 러너와 동일하게
+  전체 14-case train 기준으로 계산해 적용 — 비교 대상(I8_S5 None)과 noise 처리 동일 유지.
