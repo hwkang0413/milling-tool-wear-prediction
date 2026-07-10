@@ -2248,7 +2248,8 @@ experiments:
       exec: experiments/executions/class_I/I28/S1/2026-07-10_161437_cic_drift_loss_ablation
 
   - id: anticurriculum-deltaloss-pga-featlstm
-    notion_id: null   # 미등록 — Notion 페이지 생성은 사용자 승인 필요, 등록 전까지 ledger-only
+    notion_id: I30
+    notion_url: https://app.notion.com/p/3993fe1c1eaf8146a048fecfba3b3cdc   # 2026-07-10 사용자 승인 후 페이지 생성
     title: "AntiCurriculum + (Delta Loss | MonoReg) + PGA Combined (RS 3모델)"
     thread: run-sequence
     dataset: NASA

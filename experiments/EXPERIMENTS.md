@@ -57,6 +57,7 @@ id=고정 슬러그. 표시 제목은 생성기가 `notion_id: title`로 합성.
 | `I23: Run-Position Dependent Weight Flattening` | `runpos-weight-flattening` | [I23](https://app.notion.com/p/3913fe1c1eaf8104a6bcf15c18698961) |
 | `I25: H-MADG Meta-Learning Domain Generalization (FOMAML)` | `hmadg-meta-domain-generalization` | [I25](https://app.notion.com/p/3993fe1c1eaf81aea2fdd07d730d03ee) |
 | `I26: Case-Order Curriculum by Process-Condition Similarity` | `case-order-curriculum-similarity` | [I26](https://app.notion.com/p/3993fe1c1eaf8151890fc3595d92565a) |
+| `I30: AntiCurriculum + (Delta Loss | MonoReg) + PGA Combined (RS 3모델)` | `anticurriculum-deltaloss-pga-featlstm` | [I30](https://app.notion.com/p/3993fe1c1eaf8146a048fecfba3b3cdc) |
 | `I4: Feature Noise Augmentation — FeatLSTM (σ=α·std)` | `feature-noise-aug-lstm` | [I4](https://app.notion.com/p/38b3fe1c1eaf81448759f678141e748f) |
 | `I5: Feature Noise Augmentation — All B1 Statistical Models` | `feature-noise-aug-all-b1` | [I5](https://app.notion.com/p/38b3fe1c1eaf819ba93bfa35130570b1) |
 | `I6: KL Ensemble: Noise-Aug FeatLSTM + FeatGRU + GPR` | `noise-aug-kl-ensemble` | [I6](https://app.notion.com/p/38b3fe1c1eaf81bc9688c0e813855b21) |
@@ -72,7 +73,7 @@ id=고정 슬러그. 표시 제목은 생성기가 `notion_id: title`로 합성.
 
 | id | title | dataset | status | notion | aliases(구 id) | best | scripts |
 |---|---|---|---|---|---|---|---|
-| `anticurriculum-deltaloss-pga-featlstm` | AntiCurriculum + (Delta Loss | MonoReg) + PGA Combined (RS 3모델) | NASA | 🟢 active | — | — | [S1, FeatLSTM] baseline(B1_S12) 0.093037 → +NoiseAug(I5_S2 Fixed_best) 0.087677(-5.8%) → +AntiCurriculum_30to00 0.087004(-0.8%) → +Delta loss(λ=0.25) 0.086831±0.001081(-0.2%) → +PGA(전체 결합) **0.086210±0.001204**(-0.7%, 전체 -7.34%). 공식 corrected baseline(0.086826, I8_S5 true source 검증값) 대비로도 소폭 개선(-0.71%)이나 현 리더보드 top-15 진입선(0.117770)은 물론 기존 FeatLSTM 최고 기록(I15 0.084566)에는 못 미침 — **리더보드 갱신 아님**. [S2, FeatGRU/FeatTCN] AntiCurriculum(I5_S4)+MonoReg(train-only, DWA)+PGA 결합: FeatGRU baseline 0.096631 → combined 0.086805±0.001742(기존 AntiCurriculum_alone 0.086669과 사실상 동일, 근소 열위) → +PGA 0.086840(Δ+0.000035, 무의미). FeatTCN baseline 0.108679 → combined 0.101132±0.004008(기존 Fixed_best_NoiseAug 0.100630 대비 근소 열위) → +PGA 0.101410(Δ+0.000277, 소폭 악화). **S2도 리더보드 갱신 아님** — 3개 RS 모델 모두 "4기법 결합"이 이미 알려진 개별 최고 기법(단일 NoiseAug 또는 AntiCurriculum 단독)을 유의미하게 넘어서지 못함.
+| `anticurriculum-deltaloss-pga-featlstm` | AntiCurriculum + (Delta Loss | MonoReg) + PGA Combined (RS 3모델) | NASA | 🟢 active | [I30](https://app.notion.com/p/3993fe1c1eaf8146a048fecfba3b3cdc) | — | [S1, FeatLSTM] baseline(B1_S12) 0.093037 → +NoiseAug(I5_S2 Fixed_best) 0.087677(-5.8%) → +AntiCurriculum_30to00 0.087004(-0.8%) → +Delta loss(λ=0.25) 0.086831±0.001081(-0.2%) → +PGA(전체 결합) **0.086210±0.001204**(-0.7%, 전체 -7.34%). 공식 corrected baseline(0.086826, I8_S5 true source 검증값) 대비로도 소폭 개선(-0.71%)이나 현 리더보드 top-15 진입선(0.117770)은 물론 기존 FeatLSTM 최고 기록(I15 0.084566)에는 못 미침 — **리더보드 갱신 아님**. [S2, FeatGRU/FeatTCN] AntiCurriculum(I5_S4)+MonoReg(train-only, DWA)+PGA 결합: FeatGRU baseline 0.096631 → combined 0.086805±0.001742(기존 AntiCurriculum_alone 0.086669과 사실상 동일, 근소 열위) → +PGA 0.086840(Δ+0.000035, 무의미). FeatTCN baseline 0.108679 → combined 0.101132±0.004008(기존 Fixed_best_NoiseAug 0.100630 대비 근소 열위) → +PGA 0.101410(Δ+0.000277, 소폭 악화). **S2도 리더보드 갱신 아님** — 3개 RS 모델 모두 "4기법 결합"이 이미 알려진 개별 최고 기법(단일 NoiseAug 또는 AntiCurriculum 단독)을 유의미하게 넘어서지 못함.
  | `run_I30_S1_anticurriculum_deltaloss_pga_featlstm.py`<br>`run_I30_S2_anticurriculum_monoreg_pga_featgru_feattcn.py` |
 | `asymmetric-loss-highwear` | Asymmetric Loss for High-Wear Underprediction | NASA | 🟢 active | [I7](https://app.notion.com/p/38b3fe1c1eaf819abdccf84ea045fe1c) | — | S1(2026-06-26): NEGATIVE 결과. 비대칭 손실(과소예측 e<0에 β배)은 고마모 bias는 교정하나 전체 RMSE 악화. β=1.0(MSE)=0.088379 최선. β↑일수록 VB≥0.45 signed −0.025→−0.003(편향 0 수렴) & 고마모케이스(4/5/8/9) RMSE 0.098→0.091 개선, 그러나 전체 RMSE 0.0884→0.1017 단조 악화 + VB≥0.45 |e|는 오히려 0.087→0.096 증가. 편향 제거가 분산 감소로 이어지지 않음. exec: I7/S1/2026-06-26_153314_asymmetric_loss.
  | `run_I7_S1_asymmetric_loss.py` |
@@ -497,8 +498,8 @@ S4(2026-07-01, 사용자 지시로 중단) — nested LOCV로 재설계: outer 1
 
 | id | notion | status | script |
 |---|---|---|---|
-| `anticurriculum-deltaloss-pga-featlstm` | — | active | `scripts/run_I30_S1_anticurriculum_deltaloss_pga_featlstm.py` |
-| `anticurriculum-deltaloss-pga-featlstm` | — | active | `scripts/run_I30_S2_anticurriculum_monoreg_pga_featgru_feattcn.py` |
+| `anticurriculum-deltaloss-pga-featlstm` | I30 | active | `scripts/run_I30_S1_anticurriculum_deltaloss_pga_featlstm.py` |
+| `anticurriculum-deltaloss-pga-featlstm` | I30 | active | `scripts/run_I30_S2_anticurriculum_monoreg_pga_featgru_feattcn.py` |
 | `asymmetric-loss-highwear` | I7 | active | `scripts/run_I7_S1_asymmetric_loss.py` |
 | `case-order-curriculum-similarity` | I26 | active | `scripts/run_I26_S1_case_order_curriculum.py` |
 | `case8-underprediction-rca` | E2 | active | `scripts/run_E2_S1_feature_ood.py` |
