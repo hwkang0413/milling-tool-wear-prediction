@@ -3231,6 +3231,73 @@ experiments:
       causal proxy로 대체, 범위 밖 모듈(Mo2023 raw windowing, Sun2025 screening/
       BI-CVAE)은 명시적으로 생략.
 
+  - id: hpo-sensitivity-grid-sweep
+    notion_id: E8
+    notion_url: https://app.notion.com/p/3993fe1c1eaf8151aae2dbdb436c72ca
+    title: "HPO Sensitivity Grid Sweep (RS vs RI, not cherry-picked)"
+    thread: run-sequence
+    dataset: NASA
+    status: active
+    scripts:
+      - scripts/_e8_hpo_sweep.py
+      - scripts/run_E8_S1_hpo_sensitivity_sweep.py
+    best: >
+      886/958 조합 완료(사용자 지시로 SignalLSTM 완료 시점 중단, Repr*/WDCNN·Papers
+      미실행). RS 3종(FeatGRU/FeatLSTM/FeatTCN) grid median 0.097~0.113 —
+      완료된 RI 최상위 모델들의 grid **min**(ExtraTrees 0.114, XGBoost 0.110,
+      SVR 0.111)과 비슷하거나 낮음. 공식 튜닝 baseline은 대체로 grid 상위권(min
+      근처)에 위치해 cherry-pick된 이상치가 아님을 확인.
+    note: >
+      E8(2026-07-10, 사용자 지시) — "RS가 유리한 HPO를 찾아서 좋아 보이는 게
+      아니냐"는 반론을 차단하기 위해, 모델별 ≤3 하이퍼파라미터 × 축당 ≤5값의
+      제한된 grid를 공식 config 값 중심으로 구성해 LOCV-15(seed=0, I8 탐색-단계
+      관례)로 전수 평가. **핵심 설계**: best-of-grid 하나가 아니라 grid 전체의
+      RMSE 분포(min/median/max)를 1차 산출물로 삼음 — "RS가 grid 전 구간에서
+      RI보다 낮다"를 보이는 것이 목적이므로 단일 튜닝포인트 비교는 취지와 모순.
+
+      순서: ML(Deterministic, 6모델/185조합) → ML(Stochastic, 5모델/530조합) →
+      DL(Feature-based, 5모델/135조합, FeatGRU/LSTM/TCN 재탐색 포함) →
+      DL(Signal-based, 8모델/72조합) → Papers 4종(36조합). 재개 가능하도록
+      combo 단위 checkpoint.txt + `--resume <dir>` 구현, smoke test로 전체 스킵/
+      부분 재개 둘 다 검증 완료.
+
+      **중간 발견 및 수정(2026-07-10)**: 초안에서 papers 단계의 benchmark2026·
+      Mo2023을 E7의 구(舊) fixed-split(4케이스) 프로토콜로 설계했으나, E7이
+      같은 날 "LOCV-15 전면 통일"로 이미 결론을 바꾼 것을 확인 — E8 자신의
+      취지(작은 표본의 fixed-split은 노이즈에 취약해 cherry-pick 논란의 소지)와도
+      모순되므로 두 모델 다 LOCV-15로 재설계(코드 수정 시점에 papers 단계는 아직
+      실행 전이라 손실 없이 반영, `run_locv15_benchmark2026`/`run_locv15_mo2023`
+      추가, `_e8_hpo_sweep.py`).
+
+      **결과(886/958, ML(Det)+ML(Stoch)+DL(Feature-based)+DL(Signal-independent)
+      완료)**:
+      | 모델 | grid min | median | max | 공식 baseline |
+      |---|---|---|---|---|
+      | FeatLSTM(RS) | 0.0893 | 0.0971 | 0.1069 | 0.0930 |
+      | FeatGRU(RS) | 0.0963 | 0.1030 | 0.1085 | 0.0966 |
+      | FeatTCN(RS) | 0.1029 | 0.1129 | 0.1257 | 0.1087 |
+      | ExtraTrees(RI) | 0.1143 | 0.1164 | 0.1219 | - |
+      | XGBoost(RI) | 0.1103 | 0.1187 | 0.1479 | 0.1160 |
+      | GradientBoosting(RI) | 0.1117 | 0.1223 | 0.1705 | - |
+      | RandomForest(RI) | 0.1210 | 0.1248 | 0.1410 | 0.1220 |
+      | SVR(RI) | 0.1107 | 0.1303 | 0.2178 | 0.1173 |
+      | GPR(RI) | 0.1079 | 0.1735 | 0.2131 | 0.1229 |
+      | SignalMLP/CNN/GRU/LSTM(RI, raw신호·시퀀스無) | 0.169~0.259 median대 |||
+
+      **결론(중간, 재개 여지 있음)**: (1) RS 3종의 grid median이 완료된 RI
+      최상위권 grid min과 비슷하거나 낮음 — RS는 grid 전체가 우수한 쪽에 분포,
+      "운 좋은 한 점"이 아님. (2) RI 중 grid min이 0.11 근방까지 내려가는
+      모델(GPR/XGBoost/SVR)도 있으나 median은 훨씬 나쁨(GPR median 0.173,
+      편차가 극단적) — 특정 튜닝포인트에만 의존하는 패턴으로 RS와 대조.
+      (3) Signal-based RI(원신호 직접 입력, run 간 시퀀스 없음)는 하이퍼파라미터와
+      무관하게 확실히 열위(median 0.17~0.26대) — representation 문제가 아니라
+      run-sequence 구조 자체의 효과로 재확인. (4) 공식 튜닝 baseline은 거의
+      전부 grid 상위권(min 근처)에 위치, cherry-pick된 이상치 아님.
+
+      **미완료(사용자 지시로 중단, 2026-07-10)**: Repr*/WDCNN(raw-signal 기반
+      RS 계열, 36조합), Papers 4종(36조합) — 재개 시 `--resume` 사용.
+      exec: experiments/executions/class_E/E8/S1/2026-07-10_185333_hpo_sensitivity_sweep
+
 # ============================================================================
 # B. Notion 폐기(휴지통) / 미등록 — 결과 보존 버킷. notion_id=null.
 # ============================================================================
