@@ -36,7 +36,7 @@ from run_I5_S2_noise_aug_all_b1_3stat import (  # noqa: E402
     obs_mask, raw_to_delta_meta,
 )
 from _fixed_split_protocol import FIXED_SPLIT_TEST_CASES, fixed_split_train_cases  # noqa: E402
-from _i8_hpo_runner import DeltaMetaRNNParam  # noqa: E402
+from _i8_hpo_runner import DeltaMetaRNNParam, FeatTCNParam  # noqa: E402
 from _artifacts import collect, save_predictions, plot_case_trajectories, locv_metrics_from_predictions  # noqa: E402
 
 SEEDS = [0, 1, 2, 3, 4]
@@ -44,12 +44,14 @@ EPOCHS = 200
 GRAD_CLIP = 1.0
 
 MODEL_PARAMS = {
-    "FeatLSTM": dict(hidden_size=64, num_layers=4, dropout=0.19817977374853749,
+    "FeatLSTM": dict(kind="rnn", hidden_size=64, num_layers=4, dropout=0.19817977374853749,
                      head_hidden=128, lr=0.003310704753633179, weight_decay=0.0005849744274292497),
-    "FeatGRU": dict(hidden_size=128, num_layers=2, dropout=0.10250332782519057,
+    "FeatGRU": dict(kind="rnn", hidden_size=128, num_layers=2, dropout=0.10250332782519057,
                     head_hidden=32, lr=0.0010802651928861684, weight_decay=1.584086778692536e-05),
+    "FeatTCN": dict(kind="tcn", n_layers=5, channels=32, kernel_size=7, dropout=0.07249571668026032,
+                    lr=0.0009913742383539253, weight_decay=6.335982905058639e-05),
 }
-REF_LOCV15 = {"FeatLSTM": 0.086826, "FeatGRU": 0.089260}  # I8_S5, our own LOCV-15 (14-case train/fold)
+REF_LOCV15 = {"FeatLSTM": 0.086826, "FeatGRU": 0.089260, "FeatTCN": 0.101128}  # I8_S5, our own LOCV-15
 
 
 def fit_predict(model_name: str, train_cases: dict, test_case: dict, p: dict, device, seed, epochs):
@@ -60,23 +62,30 @@ def fit_predict(model_name: str, train_cases: dict, test_case: dict, p: dict, de
     all_vb = np.concatenate([train_cases[c]["vb"] for c in train_ids])
     ymu, ysd = float(all_vb.mean()), max(float(all_vb.std()), 1e-8)
 
-    model = DeltaMetaRNNParam(INPUT_DIM, model_name, p["hidden_size"], p["num_layers"],
-                              p["dropout"], p["head_hidden"]).to(device)
+    if p["kind"] == "rnn":
+        model = DeltaMetaRNNParam(INPUT_DIM, model_name, p["hidden_size"], p["num_layers"],
+                                  p["dropout"], p["head_hidden"]).to(device)
+    else:
+        model = FeatTCNParam(INPUT_DIM, p["n_layers"], p["channels"], p["kernel_size"], p["dropout"]).to(device)
     opt = torch.optim.Adam(model.parameters(), lr=p["lr"], weight_decay=p["weight_decay"])
     sch = torch.optim.lr_scheduler.CosineAnnealingLR(opt, T_max=epochs)
 
     seqs = [raw_to_delta_meta(train_cases[c]["raw"], train_cases[c]["meta"]) for c in train_ids]
     tensors = [torch.tensor(s, dtype=torch.float32) for s in seqs]
     lengths = torch.tensor([len(s) for s in seqs])
-    x = nn.utils.rnn.pad_sequence(tensors, batch_first=True).to(device)
     tgts = [torch.tensor((train_cases[c]["vb"] - ymu) / ysd, dtype=torch.float32) for c in train_ids]
     y = nn.utils.rnn.pad_sequence(tgts, batch_first=True, padding_value=float("nan")).to(device)
     mask = ~torch.isnan(y)
 
+    if p["kind"] == "rnn":
+        x = nn.utils.rnn.pad_sequence(tensors, batch_first=True).to(device)
+    else:
+        x = nn.utils.rnn.pad_sequence(tensors, batch_first=True).transpose(1, 2).to(device)
+
     model.train()
     for _epoch in range(epochs):
         opt.zero_grad()
-        pred = model(x, lengths)
+        pred = model(x, lengths) if p["kind"] == "rnn" else model(x)
         loss = ((pred[mask] - y[mask]) ** 2).mean()
         loss.backward()
         nn.utils.clip_grad_norm_(model.parameters(), GRAD_CLIP)
@@ -84,10 +93,15 @@ def fit_predict(model_name: str, train_cases: dict, test_case: dict, p: dict, de
 
     model.eval()
     test_seq = raw_to_delta_meta(test_case["raw"], test_case["meta"])
-    xt = torch.tensor(test_seq, dtype=torch.float32).unsqueeze(0).to(device)
-    lt = torch.tensor([test_case["n_runs"]])
-    with torch.no_grad():
-        pred = model(xt, lt).squeeze(0).cpu().numpy() * ysd + ymu
+    if p["kind"] == "rnn":
+        xt = torch.tensor(test_seq, dtype=torch.float32).unsqueeze(0).to(device)
+        lt = torch.tensor([test_case["n_runs"]])
+        with torch.no_grad():
+            pred = model(xt, lt).squeeze(0).cpu().numpy() * ysd + ymu
+    else:
+        xt = torch.tensor(test_seq, dtype=torch.float32).unsqueeze(0).transpose(1, 2).to(device)
+        with torch.no_grad():
+            pred = model(xt).squeeze(0).cpu().numpy() * ysd + ymu
     return np.clip(pred, 0.0, None)
 
 

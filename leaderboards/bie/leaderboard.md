@@ -12,21 +12,24 @@
 | 3 | I | I6: KL Ensemble: Noise-Aug FeatLSTM + FeatGRU + GPR | **Ensemble** | `prior_A` | 0.084417 ± 0.0008 | +0.713 | 0.069057 | 5 |
 | 4 | I | I15: IMMD + MonoReg 결합 (3-way DWA, FeatLSTM/FeatGRU/FeatTCN) | FeatLSTM | `Baseline` | 0.084566 ± 0.0011 | +0.732 | 0.070676 | 5 |
 | 5 | I | I23: Run-Position Dependent Weight Flattening | **Ensemble** | `flatten_a0.0` | 0.085197 ± 0.0011 | +0.738 | 0.070271 | 5 |
-| 6 | I | I5: Feature Noise Augmentation — All B1 Statistical Models | FeatLSTM | `NoiseAug_a20` | 0.087677 ± 0.0015 | +0.629 | 0.073668 | 5 |
-| 7 | B | B5: ID-SWE — Inverse-Disagreement Sequence-Weighted Ensemble | **Ensemble** | `kl_0.01` | 0.087902 ± 0.0000 | +0.676 | 0.072310 | 1 |
-| 8 | I | I16: Full-Pool Prior-KL GatingNet Ensemble (16 models, CarryForward 제외) | **Ensemble** | `prior_D_supersharp` | 0.088743 ± 0.0012 | +0.679 | 0.072532 | 5 |
-| 9 | B | B1: Comparison: Feature-based Model | FeatLSTM | `Baseline` | 0.093037 ± 0.0015 | +0.530 | 0.078090 | 5 |
-| 10 | B | B4: Shuffled-Sequence Ablation — Run-sequence model이 순서를 쓰는가 | FeatLSTM | `ordered` | 0.093037 ± 0.0015 | +0.530 | 0.078090 | 5 |
-| 11 | I | I1: Ablation: Feature component | FeatLSTM | `Delta+Meta` | 0.093037 ± 0.0015 | +0.530 | 0.078090 | 5 |
-| 12 | B | B2: Ablation: Segment | FeatLSTM | `Full` | 0.095934 ± 0.0014 | +0.496 | 0.080759 | 5 |
-| 13 | E | E4: Learned Representation: CNN Encoder x Cell x Pretrain Grid | ReprGRU | `pretrained` | 0.099082 ± 0.0076 | +0.621 | 0.079028 | 5 |
-| 14 | E | E1: Sequence Length Sensitivity — 이전 N run 이력 의존성 | FeatGRU | `N=all` | 0.103496 ± 0.0021 | +0.469 | 0.087392 | 5 |
-| 15 | I | I21: Material-Conditioned Training | FeatLSTM | `FeatLSTM` | 0.117770 ± 0.0010 | +0.462 | 0.101302 | 5 |
+| 6 | I | I14: Run-order Monotonicity-Consistency Regularization (PLPR 변형, FeatLSTM/FeatGRU/FeatTCN) | FeatLSTM | `Baseline` | 0.086352 ± 0.0020 | +0.623 | 0.071310 | 5 |
+| 7 | I | I5: Feature Noise Augmentation — All B1 Statistical Models | FeatLSTM | `NoiseAug_a20` | 0.087677 ± 0.0015 | +0.629 | 0.073668 | 5 |
+| 8 | B | B5: ID-SWE — Inverse-Disagreement Sequence-Weighted Ensemble | **Ensemble** | `kl_0.01` | 0.087902 ± 0.0000 | +0.676 | 0.072310 | 1 |
+| 9 | I | I16: Full-Pool Prior-KL GatingNet Ensemble (16 models, CarryForward 제외) | **Ensemble** | `prior_D_supersharp` | 0.088743 ± 0.0012 | +0.679 | 0.072532 | 5 |
+| 10 | B | B1: Comparison: Feature-based Model | FeatLSTM | `Baseline` | 0.093037 ± 0.0015 | +0.530 | 0.078090 | 5 |
+| 11 | B | B4: Shuffled-Sequence Ablation — Run-sequence model이 순서를 쓰는가 | FeatLSTM | `ordered` | 0.093037 ± 0.0015 | +0.530 | 0.078090 | 5 |
+| 12 | I | I1: Ablation: Feature component | FeatLSTM | `Delta+Meta` | 0.093037 ± 0.0015 | +0.530 | 0.078090 | 5 |
+| 13 | B | B2: Ablation: Segment | FeatLSTM | `Full` | 0.095934 ± 0.0014 | +0.496 | 0.080759 | 5 |
+| 14 | I | I2: Delta Representation Ablation | FeatLSTM | `baseline` | 0.095934 ± 0.0014 | +0.496 | 0.080759 | 5 |
+| 15 | E | E4: Learned Representation: CNN Encoder x Cell x Pretrain Grid | ReprGRU | `pretrained` | 0.099082 ± 0.0076 | +0.621 | 0.079028 | 5 |
+| 16 | E | E1: Sequence Length Sensitivity — 이전 N run 이력 의존성 | FeatGRU | `N=all` | 0.103496 ± 0.0021 | +0.469 | 0.087392 | 5 |
+| 17 | I | I21: Material-Conditioned Training | FeatLSTM | `FeatLSTM` | 0.117770 ± 0.0010 | +0.462 | 0.101302 | 5 |
 
 ## Excluded (non-policy / 구 정책 — 비교 제외)
 
 | Exp | Status | Reason |
 |---|---|---|
+| I17: FeatLSTM Feature Pool 확장 + 상관계수 중복 식별 | discarded |  |
 | B7: 고정 센서(AC+vT+vS+aS) 개별 모델 평가 | superseded | Notion 폐기. 4센서(A3 준수)지만 ε-RMSE loss 미준수. 직전 잠정 best의 근거였음.
  |
 | B5-old: Sensor Subset Search per Model | superseded | Notion 폐기. 고정 센서 정책 채택으로 own-best subset 탐색 폐지. |

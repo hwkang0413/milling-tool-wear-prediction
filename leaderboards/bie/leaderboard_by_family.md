@@ -20,11 +20,13 @@
 | Exp | Variant | RMSE | R² | MAE | seeds |
 |---|---|---|---|---|---|
 | I15: IMMD + MonoReg 결합 (3-way DWA, FeatLSTM/FeatGRU/FeatTCN) | `Baseline` | 0.084566 ± 0.0011 | +0.732 | 0.070676 | 5 |
+| I14: Run-order Monotonicity-Consistency Regularization (PLPR 변형, FeatLSTM/FeatGRU/FeatTCN) | `Baseline` | 0.086352 ± 0.0020 | +0.623 | 0.071310 | 5 |
 | I5: Feature Noise Augmentation — All B1 Statistical Models | `NoiseAug_a20` | 0.087677 ± 0.0015 | +0.629 | 0.073668 | 5 |
 | B1: Comparison: Feature-based Model | `Baseline` | 0.093037 ± 0.0015 | +0.530 | 0.078090 | 5 |
 | B4: Shuffled-Sequence Ablation — Run-sequence model이 순서를 쓰는가 | `ordered` | 0.093037 ± 0.0015 | +0.530 | 0.078090 | 5 |
 | I1: Ablation: Feature component | `Delta+Meta` | 0.093037 ± 0.0015 | +0.530 | 0.078090 | 5 |
 | B2: Ablation: Segment | `Full` | 0.095934 ± 0.0014 | +0.496 | 0.080759 | 5 |
+| I2: Delta Representation Ablation | `baseline` | 0.095934 ± 0.0014 | +0.496 | 0.080759 | 5 |
 | I21: Material-Conditioned Training | `FeatLSTM` | 0.117770 ± 0.0010 | +0.462 | 0.101302 | 5 |
 
 ## ReprGRU  (best=0.099082)

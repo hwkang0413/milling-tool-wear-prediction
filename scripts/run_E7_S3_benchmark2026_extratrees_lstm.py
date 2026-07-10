@@ -155,13 +155,17 @@ def main() -> None:
     import argparse
     ap = argparse.ArgumentParser()
     ap.add_argument("--smoke", action="store_true")
+    ap.add_argument("--fixed_split", action="store_true",
+                    help="Use the paper's own fixed train(11)/test({11,12,15,16}) split instead of LOCV-15 (default)")
     args = ap.parse_args()
     seeds = [0] if args.smoke else SEEDS
     epochs = 3 if args.smoke else EPOCHS
+    protocol = "fixed_split" if args.fixed_split else "locv15"
 
     ts = datetime.now().strftime("%Y-%m-%d_%H%M%S")
     _suffix = "_smoke" if args.smoke else ""
-    out_dir = ROOT / "experiments/executions/class_E/E7/S3" / f"{ts}_benchmark2026_extratrees_lstm{_suffix}"
+    _proto_tag = "_fixed_split" if args.fixed_split else ""
+    out_dir = ROOT / "experiments/executions/class_E/E7/S3" / f"{ts}_benchmark2026_extratrees_lstm{_proto_tag}{_suffix}"
     for sub in ("metrics", "figures", "logs"):
         (out_dir / sub).mkdir(parents=True, exist_ok=True)
     log_lines = []
@@ -171,8 +175,8 @@ def main() -> None:
         print(line, flush=True)
         log_lines.append(line)
 
-    log("=== E7_S3: benchmark2026 ExtraTrees-LSTM, fixed-split protocol (paper's own) ===")
-    log(f"test_cases(fixed)={FIXED_SPLIT_TEST_CASES} mi_top_k={MI_TOP_K} seeds={seeds} epochs={epochs}")
+    log("=== E7_S3: benchmark2026 ExtraTrees-LSTM ===")
+    log(f"protocol={protocol} mi_top_k={MI_TOP_K} seeds={seeds} epochs={epochs}")
 
     signal_df = pd.read_csv(ROOT / "datasets/nasa/raw_signal.csv", usecols=["case", "run"] + SENSORS)
     process_df = pd.read_csv(ROOT / "datasets/nasa/process_info.csv")
@@ -182,31 +186,50 @@ def main() -> None:
     all_cases = build_raw_cases(signal_df, proc_clean)
     log(f"Clean cases: {len(all_cases)} (C7R8 included)")
 
-    train_ids = fixed_split_train_cases(CASE_SCOPE)
-    train_cases = {c: all_cases[c] for c in train_ids if c in all_cases}
-    test_cases = {c: all_cases[c] for c in FIXED_SPLIT_TEST_CASES if c in all_cases}
-    log(f"train_cases={sorted(train_cases)} ({len(train_cases)})  test_cases={sorted(test_cases)}")
-
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     log(f"Device: {device}")
 
     pred_rows = []
     seed_rmses = []
     t0 = time_mod.time()
-    for seed in seeds:
-        with warnings.catch_warnings():
-            warnings.simplefilter("ignore")
-            preds = fit_predict_fold(train_cases, test_cases, device, seed, epochs)
-        case_rmses = []
-        for tc, pred in preds.items():
-            runs = all_cases[tc]["runs"]
-            collect(pred_rows, "ExtraTrees_LSTM", seed, tc, runs, all_cases[tc]["vb"], pred, NON_OBSERVED_RUNS)
-            omask = obs_mask(tc, runs)
-            if omask.sum():
-                case_rmses.append(float(np.sqrt(mean_squared_error(all_cases[tc]["vb"][omask], pred[omask]))))
-        seed_rmse = float(np.mean(case_rmses))
-        seed_rmses.append(seed_rmse)
-        log(f"  seed={seed}  macro-RMSE(4 test cases)={seed_rmse:.6f}")
+    if args.fixed_split:
+        train_ids = fixed_split_train_cases(CASE_SCOPE)
+        train_cases = {c: all_cases[c] for c in train_ids if c in all_cases}
+        test_cases_fixed = {c: all_cases[c] for c in FIXED_SPLIT_TEST_CASES if c in all_cases}
+        log(f"train_cases={sorted(train_cases)} ({len(train_cases)})  test_cases={sorted(test_cases_fixed)}")
+        for seed in seeds:
+            with warnings.catch_warnings():
+                warnings.simplefilter("ignore")
+                preds = fit_predict_fold(train_cases, test_cases_fixed, device, seed, epochs)
+            case_rmses = []
+            for tc, pred in preds.items():
+                runs = all_cases[tc]["runs"]
+                collect(pred_rows, "ExtraTrees_LSTM", seed, tc, runs, all_cases[tc]["vb"], pred, NON_OBSERVED_RUNS)
+                omask = obs_mask(tc, runs)
+                if omask.sum():
+                    case_rmses.append(float(np.sqrt(mean_squared_error(all_cases[tc]["vb"][omask], pred[omask]))))
+            seed_rmse = float(np.mean(case_rmses))
+            seed_rmses.append(seed_rmse)
+            log(f"  seed={seed}  macro-RMSE(4 test cases)={seed_rmse:.6f}")
+    else:
+        for seed in seeds:
+            fold_rmses = []
+            for tc in CASE_SCOPE:
+                if tc not in all_cases:
+                    continue
+                train_cases = {c: all_cases[c] for c in CASE_SCOPE if c != tc and c in all_cases}
+                with warnings.catch_warnings():
+                    warnings.simplefilter("ignore")
+                    preds = fit_predict_fold(train_cases, {tc: all_cases[tc]}, device, seed, epochs)
+                pred = preds[tc]
+                runs = all_cases[tc]["runs"]
+                collect(pred_rows, "ExtraTrees_LSTM", seed, tc, runs, all_cases[tc]["vb"], pred, NON_OBSERVED_RUNS)
+                omask = obs_mask(tc, runs)
+                if omask.sum():
+                    fold_rmses.append(float(np.sqrt(mean_squared_error(all_cases[tc]["vb"][omask], pred[omask]))))
+            seed_rmse = float(np.mean(fold_rmses))
+            seed_rmses.append(seed_rmse)
+            log(f"  seed={seed}  RMSE(15-fold LOCV)={seed_rmse:.6f}")
 
     mu, sd = float(np.mean(seed_rmses)), float(np.std(seed_rmses))
 
@@ -216,13 +239,13 @@ def main() -> None:
     metrics.to_csv(out_dir / "metrics" / "locv_metrics.csv", index=False)
 
     log("\n=== SUMMARY ===")
-    log(f"  Our ExtraTrees-LSTM (fixed-split, 4-sensor 15-dim+MI-k10, {len(seeds)}-seed) = {mu:.6f}±{sd:.6f}")
+    log(f"  Our ExtraTrees-LSTM ({protocol}, 4-sensor 15-dim+MI-k10, {len(seeds)}-seed) = {mu:.6f}±{sd:.6f}")
     log(f"  Paper's own reported value (fixed-split, 15-seed)                          = {REF_RMSE:.6f}")
     log(f"  Delta: {(mu-REF_RMSE)/REF_RMSE*100:+.2f}%")
 
     summary = {
         "experiment": "E7_S3_benchmark2026_extratrees_lstm",
-        "protocol": "fixed_split", "test_cases": FIXED_SPLIT_TEST_CASES,
+        "protocol": protocol, "test_cases": FIXED_SPLIT_TEST_CASES if args.fixed_split else CASE_SCOPE,
         "mi_top_k": MI_TOP_K, "seeds": seeds, "epochs": epochs,
         "our_result": {"mean": mu, "std": sd, "seed_rmses": seed_rmses},
         "paper_reference_rmse": REF_RMSE,

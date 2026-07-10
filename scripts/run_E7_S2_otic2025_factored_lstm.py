@@ -42,6 +42,7 @@ from run_I5_S2_noise_aug_all_b1_3stat import (  # noqa: E402
 )
 from _otic2025_factored_lstm import DeltaMetaFactoredLSTM, count_params  # noqa: E402
 from _configs import load_technique_config  # noqa: E402
+from _fixed_split_protocol import FIXED_SPLIT_TEST_CASES, fixed_split_train_cases  # noqa: E402
 from _artifacts import (  # noqa: E402
     collect, save_predictions, plot_case_trajectories, locv_metrics_from_predictions, inference_timer,
 )
@@ -128,13 +129,17 @@ def main() -> None:
     import argparse
     ap = argparse.ArgumentParser()
     ap.add_argument("--smoke", action="store_true")
+    ap.add_argument("--fixed_split", action="store_true",
+                    help="Use the papers' fixed train(11)/test({11,12,15,16}) split instead of LOCV-15")
     args = ap.parse_args()
     seeds = [0] if args.smoke else SEEDS
     epochs = 3 if args.smoke else EPOCHS
+    protocol = "fixed_split" if args.fixed_split else "locv15"
 
     ts = datetime.now().strftime("%Y-%m-%d_%H%M%S")
     _suffix = "_smoke" if args.smoke else ""
-    out_dir = ROOT / "experiments/executions/class_E/E7/S2" / f"{ts}_otic2025_factored_lstm{_suffix}"
+    _proto_tag = "_fixed_split" if args.fixed_split else ""
+    out_dir = ROOT / "experiments/executions/class_E/E7/S2" / f"{ts}_otic2025_factored_lstm{_proto_tag}{_suffix}"
     for sub in ("metrics", "figures", "logs"):
         (out_dir / sub).mkdir(parents=True, exist_ok=True)
     log_lines = []
@@ -145,7 +150,7 @@ def main() -> None:
         log_lines.append(line)
 
     log("=== E7_S2: Otic 2025 Factored-LSTM vs standard 1-layer LSTM (accuracy + efficiency) ===")
-    log(f"rank={RANK} hidden={HIDDEN_SIZE} seeds={seeds} epochs={epochs}")
+    log(f"protocol={protocol} rank={RANK} hidden={HIDDEN_SIZE} seeds={seeds} epochs={epochs}")
 
     signal_df = pd.read_csv(ROOT / "datasets/nasa/raw_signal.csv", usecols=["case", "run"] + SENSORS)
     process_df = pd.read_csv(ROOT / "datasets/nasa/process_info.csv")
@@ -166,17 +171,21 @@ def main() -> None:
     for arm in ["standard_1layer", "factored_1layer"]:
         t0 = time_mod.time()
         seed_rmses = []
+        test_cases_this_run = FIXED_SPLIT_TEST_CASES if args.fixed_split else CASE_SCOPE
         for seed in seeds:
             fold_rmses = []
-            for tc in CASE_SCOPE:
+            for tc in test_cases_this_run:
                 if tc not in all_cases:
                     continue
-                train = {c: all_cases[c] for c in CASE_SCOPE if c != tc and c in all_cases}
+                if args.fixed_split:
+                    train = {c: all_cases[c] for c in fixed_split_train_cases(CASE_SCOPE) if c in all_cases}
+                else:
+                    train = {c: all_cases[c] for c in CASE_SCOPE if c != tc and c in all_cases}
                 with warnings.catch_warnings():
                     warnings.simplefilter("ignore")
                     pred, model, infer_ms_per_call = fit_predict(arm, train, all_cases[tc], device, seed, epochs)
                     infer_ms[arm].append(infer_ms_per_call)
-                if seed == seeds[0] and tc == CASE_SCOPE[0]:
+                if seed == seeds[0] and tc == test_cases_this_run[0]:
                     param_counts[arm] = count_params(model)
                 runs = all_cases[tc]["runs"]
                 collect(pred_rows, arm, seed, tc, runs, all_cases[tc]["vb"], pred, NON_OBSERVED_RUNS)
@@ -209,6 +218,7 @@ def main() -> None:
 
     summary = {
         "experiment": "E7_S2_otic2025_factored_lstm",
+        "protocol": protocol,
         "rank": RANK, "hidden_size": HIDDEN_SIZE, "seeds": seeds, "epochs": epochs,
         "reference_official_3layer": REF_OFFICIAL_3LAYER,
         "results": results, "param_counts": param_counts,

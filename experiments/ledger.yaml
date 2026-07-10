@@ -2249,22 +2249,28 @@ experiments:
 
   - id: anticurriculum-deltaloss-pga-featlstm
     notion_id: null   # 미등록 — Notion 페이지 생성은 사용자 승인 필요, 등록 전까지 ledger-only
-    title: "AntiCurriculum + Delta Loss + PGA Combined (FeatLSTM)"
+    title: "AntiCurriculum + (Delta Loss | MonoReg) + PGA Combined (RS 3모델)"
     thread: run-sequence
     dataset: NASA
     status: active
     family_override: FeatLSTM
     scripts:
       - scripts/run_I30_S1_anticurriculum_deltaloss_pga_featlstm.py
+      - scripts/run_I30_S2_anticurriculum_monoreg_pga_featgru_feattcn.py
     best: >
-      [S1, 2026-07-10] FeatLSTM 4-기법 누적 결합: baseline(노이즈·delta 없음, B1_S12)
-      0.093037 → +NoiseAug(α=0.20 고정, I5_S2 Fixed_best) 0.087677(-5.8%) →
-      +AntiCurriculum_30to00(I5_S4, α 스케줄로 교체) 0.087004(-0.8%) → +Delta loss
-      (λ=0.25) 0.086831±0.001081(-0.2%) → **+PGA(전체 결합) 0.086210±0.001204(-0.7%)**.
-      **전체 -7.34%**(0.093037→0.086210). 단, 이 결과는 같은 세션 내 I28_S1(I8-HPO
-      아키텍처 hidden=64 + NoiseAug + Delta loss만, AntiCurriculum·PGA 없이 0.084893)
-      보다 열위 — 4개 기법을 더 쌓았어도 아키텍처 선택 하나(HPO-tuned vs 공식
-      hidden=256)의 효과를 못 넘음.
+      [S1, FeatLSTM] baseline(B1_S12) 0.093037 → +NoiseAug(I5_S2 Fixed_best)
+      0.087677(-5.8%) → +AntiCurriculum_30to00 0.087004(-0.8%) → +Delta loss(λ=0.25)
+      0.086831±0.001081(-0.2%) → +PGA(전체 결합) **0.086210±0.001204**(-0.7%,
+      전체 -7.34%). 공식 corrected baseline(0.086826, I8_S5 true source 검증값)
+      대비로도 소폭 개선(-0.71%)이나 현 리더보드 top-15 진입선(0.117770)은 물론
+      기존 FeatLSTM 최고 기록(I15 0.084566)에는 못 미침 — **리더보드 갱신 아님**.
+      [S2, FeatGRU/FeatTCN] AntiCurriculum(I5_S4)+MonoReg(train-only, DWA)+PGA 결합:
+      FeatGRU baseline 0.096631 → combined 0.086805±0.001742(기존 AntiCurriculum_alone
+      0.086669과 사실상 동일, 근소 열위) → +PGA 0.086840(Δ+0.000035, 무의미).
+      FeatTCN baseline 0.108679 → combined 0.101132±0.004008(기존 Fixed_best_NoiseAug
+      0.100630 대비 근소 열위) → +PGA 0.101410(Δ+0.000277, 소폭 악화). **S2도 리더보드
+      갱신 아님** — 3개 RS 모델 모두 "4기법 결합"이 이미 알려진 개별 최고 기법(단일
+      NoiseAug 또는 AntiCurriculum 단독)을 유의미하게 넘어서지 못함.
     note: >
       I class(2026-07-10, 사용자 요청) — FeatLSTM에 AntiCurriculum+NoiseAug+Delta
       Loss+PGA를 전부 결합해보라는 요청. "AntiCurriculum"이 이 프로젝트에 이름이
@@ -2300,6 +2306,38 @@ experiments:
       확인 필요), 파일 충돌 방지를 위해 상대 세션의 스크립트/실행 디렉터리는 건드리지
       않음.
       exec: experiments/executions/class_I/I30/S1/2026-07-10_172112_anticurriculum_deltaloss_pga_featlstm
+
+      **S2(2026-07-10, 사용자 지시 — "모든 모델에 지금까지 발견한 가능한 모든 Positive
+      Approach를 다 적용" Phase A) FeatGRU/FeatTCN 동일 조합**: S1은 FeatLSTM 전용
+      (MonoReg 대신 Delta loss 사용). FeatGRU/FeatTCN에는 Delta loss가 무효과로
+      확인된 바 있어([[project_delta_loss_significance]] 부재 시 본문 참조 — I28_S1에서
+      FeatGRU/FeatTCN 개선 없음 확인) 대신 이미 두 모델에 POSITIVE로 확인된 MonoReg
+      (train-only, DWA 결합, I14 계열)를 사용. 조합: AntiCurriculum_30to00(I5_S4)
+      + MonoReg_trainonly(I14) + PGA(I19_S1, post-hoc). FeatGRU/FeatTCN에는 Delta
+      loss가 무효과였다는 사실은 I28_S1에서 확인.
+
+      **버그 및 수정**: 최초 실행 결과(FeatGRU+PGA=0.248118, FeatTCN+PGA=0.231732,
+      기존 대비 ~3배 악화)가 명백히 비현실적이어서 조사 → PGA 결과를 merge할 때
+      join key에서 `case`가 누락(`on=["seed","run"]`만 사용, run 번호가 15개 case에
+      걸쳐 반복되므로 엉뚱한 case끼리 결합되는 cross-case corruption 발생). `on=["seed",
+      "case","run"]`로 수정 후 재학습 없이 이미 저장된 predictions.csv로부터 재계산.
+
+      **수정 후 결과**: FeatGRU baseline(노이즈없음) 0.096631 → Fixed_best_NoiseAug
+      0.087690 → AntiCurriculum_alone 0.086669 → MonoReg_trainonly_alone 0.088863 →
+      combined(AntiCurriculum+MonoReg) **0.086805±0.001742** → +PGA 0.086840±0.001851
+      (Δ+0.000035, 무의미 수준). FeatTCN baseline 0.108679 → Fixed_best_NoiseAug
+      0.100630 → AntiCurriculum_alone 0.100746 → MonoReg_trainonly_alone 0.101110 →
+      combined **0.101132±0.004008** → +PGA 0.101410±0.006515(Δ+0.000277, 소폭 악화).
+
+      **해석**: 두 모델 모두 4기법 결합이 이미 알려진 단일 최고 기법(FeatGRU는
+      AntiCurriculum 단독 0.086669, FeatTCN은 NoiseAug 고정 0.100630)을 근소하게도
+      넘지 못함 — S1의 FeatLSTM 결과("결합이 아키텍처 선택 하나를 못 넘음")와 같은
+      결론의 재확인: 이 세 RS 모델 모두에서 여러 정책-준수 기법을 누적 결합해도
+      한계 효용이 거의 0에 수렴, PGA는 Case11 1개 case에만 작용해 15-case 평균에는
+      기여가 미미(FeatTCN은 오히려 소폭 역효과 — "raw 예측이 이미 true에 가까우면
+      PGA가 과대보정"하는 패턴, I19_S5의 FeatTCN(+24.34%, Case11 단독)·4-model
+      zoom plot에서 이미 시각적으로 확인된 것과 동일 메커니즘).
+      exec: experiments/executions/class_I/I30/S2/2026-07-10_212330_anticurriculum_monoreg_pga_featgru_feattcn
 
   - id: ensemble-composition-ablation
     notion_id: null   # 미등록 — Notion 페이지 생성은 사용자 승인 필요, 등록 전까지 ledger-only
@@ -2477,7 +2515,11 @@ experiments:
     scripts:
       - scripts/run_I19_S1_physics_guided_adjustment.py
       - scripts/run_I19_S2_pga_sibling_support_set.py
-    best: "[S1=POSITIVE(공식), S2=NEGATIVE(ablation)] S1(14-case 풀링 t*): 전체 0.087941→0.087646(Δ-0.000295), Case11 단독 0.060753→0.056320(-7.3%). S2(논문처럼 sibling 1개로 t* 분리): 전체 0.087941→0.121522(Δ+0.033580, 38% 악화) — t*가 좁은 sibling(예: case13의 t*=21 vs 실제 45, 2배 이상 외삽) 때문에 거듭제곱 모델 오차가 폭발(case13 Δ+0.2477, case14 Δ+0.1931). 결론: S1(풀링, 보수적 t*)을 공식 채택 유지."
+      - scripts/run_I19_S5_pga_case11_all_e7_models.py
+      - scripts/plot_i19_s5_case11_pga_trajectory.py
+      - scripts/plot_i19_s5_case11_zoom_4model.py
+      - scripts/run_I19_S6_pga_case11_ri_models.py
+    best: "[S1=POSITIVE(공식), S2=NEGATIVE(ablation), S5=POSITIVE(11모델 확장), S6=POSITIVE(RI 12모델 확장)] S1(14-case 풀링 t*): 전체 0.087941→0.087646(Δ-0.000295), Case11 단독 0.060753→0.056320(-7.3%). S2(논문처럼 sibling 1개로 t* 분리): 전체 0.087941→0.121522(Δ+0.033580, 38% 악화). S5(E7의 LOCV-15 모델 11종에 Case11만 후처리, 재학습 없음): 10/11 개선(평균 -9.12%), Mo2023_RNN/KA-TCN이 최대(-20%대), FeatTCN만 유일하게 악화(+24.34%). S6(나머지 RI 12모델, 재학습 없음): 12/12 전부 개선(Case11 단독 평균 -18.7%, 전체 15-case macro는 모델별 -0.7~-1.4%) — RS/RI 구분 없이 PGA가 일반화됨을 재확인. 단, S5/S6 모두 개선폭이 작아(전체 RMSE 기준 1% 내외) 리더보드 top-15 순위에는 영향 없음(어떤 모델도 기존 순위를 갱신하지 못함). 결론: S1(풀링, 보수적 t*)을 공식 채택 유지."
     note: >
       I class(2026-07-01, 사용자 요청) — 고마모 구간 과소예측 문제(I7/I13/I18 전부
       NEGATIVE)에 대한 네 번째 각도: 학습을 바꾸는 대신 추론 시점 후처리. Kim et al.(2026,
@@ -2536,6 +2578,64 @@ experiments:
       단일모델). I20은 I16 앙상블 출력에 적용되므로, I16 pool이 13-모델로 재정의되면
       I20도 그 새 출력 기준으로 재실행이 필요하다 — 현재 I20 결과는 16-모델 pool
       기준 값으로 유효.
+
+      **S5(2026-07-10, 사용자 지시) — Case11 전용 PGA를 E7 모델 11종 전체로 확장**:
+      S1(FeatLSTM)·S3(FeatLSTM/FeatGRU delta-loss, 다른 세션)에 이어, E7(Computational
+      Efficiency Analysis)에서 이미 확보한 LOCV-15 예측값 11개 모델(우리 FeatLSTM/
+      FeatGRU/FeatTCN, Otic2025 Factored_1layer, benchmark2026 ExtraTrees-LSTM,
+      Mo2023 RNN/GRU/LSTM/CNN/S_DNN, Sun2025 KA-TCN)에 재학습 없이 PGA만 후처리
+      적용(`run_I19_S5_pga_case11_all_e7_models.py`, S1과 동일하게 train 14-case만으로
+      분석모델 fit, leakage-safe). t*=81, Case11 관측 최대시간=105, 초과 run=4개,
+      R²=0.853.
+
+      **결과**: 11개 중 **10개 모델에서 Case11 개선**(평균 Δ=-9.12%) — Mo2023_RNN
+      -20.43%, KA-TCN -20.66%, Mo2023_LSTM -15.41%, Mo2023_GRU -14.29%, Mo2023_S_DNN
+      -11.56%, ExtraTrees-LSTM -10.57%, FeatGRU -10.69%, Mo2023_CNN -9.75%,
+      Factored_1layer -8.81%, FeatLSTM -2.49%(가장 작음). **FeatTCN만 유일하게 악화
+      (+24.34%)**. 흥미롭게도 개선폭이 가장 큰 쪽은 우리 공식 모델이 아니라 외부
+      재구현 모델(Mo2023/KA-TCN, -10~-20%대) — 이 모델들의 raw 예측이 Case11 외삽
+      구간에서 원래 더 크게 과소예측했기 때문에 물리모델 보정의 개선 여지가 컸던
+      것으로 추정.
+
+      **검증**: raw/PGA-corrected trajectory(11개 모델 소형 다중패널,
+      `plot_i19_s5_case11_pga_trajectory.py`)로 재확인 — run19까지 raw==PGA 완전
+      동일(설계대로), run20~23(외삽구간)에서만 갈라짐. 초기 검토 중 다중패널에서
+      "PGA가 초반부터 raw와 다르다"는 오독이 있었으나 FeatLSTM 단독 재플롯으로
+      데이터 정합성 재확인(raw/PGA 완전 일치, 오독이었음 확정).
+
+      **결론**: PGA의 Case11 개선 효과는 아키텍처에 걸쳐 대체로 일반화됨(FeatTCN
+      1개 예외) — I19의 공식 결과(S1, FeatLSTM 단일모델)는 변경하지 않으나, 이
+      효과가 모델-특이적이지 않다는 근거가 추가됨.
+      exec: experiments/executions/class_I/I19/S5/2026-07-10_210337_pga_case11_all_e7_models
+
+      **S6(2026-07-10, 사용자 지시 — "모든 모델에 지금까지 발견한 가능한 모든
+      Positive Approach를 다 적용" Phase B+C) 나머지 RI 12모델로 확장**: S5가 커버한
+      11모델(RS 3개 + 외부논문 8개)에 이어, 이 프로젝트의 classical/DL-Tab RI 모델
+      12종(Ridge/PLSR/SVR/GPR/FeatureMLP/BNN/RandomForest/ExtraTrees/GradientBoosting/
+      ElasticNet/Lasso/KNN)에도 재학습 없이 동일 PGA(S1과 동일 fit, t*=81) 후처리만
+      적용. 각 모델은 I5_S2/I5_S5에서 이미 확정된 자신의 최고 arm(NoiseAug POSITIVE
+      모델은 그 최적 α, NEGATIVE 모델은 Baseline)의 저장된 predictions.csv를 재사용.
+
+      **결과**: **12/12 전부 개선** — Case11 단독 기준 ElasticNet -24.14%, Lasso
+      -23.66%, SVR -22.09%, GradientBoosting -21.75%, RandomForest -20.88%, ExtraTrees
+      -20.34%, GPR -18.83%, Ridge -17.96%, PLSR -16.25%, BNN -16.07%, FeatureMLP
+      -15.62%, KNN -12.70%(최소). 평균 -19.19%. 전체 15-case macro-RMSE로 환산하면
+      모델별 -0.7%~-1.4%(Case11이 15개 중 1개라 희석) — 예: GradientBoosting
+      0.113375→0.111755, ExtraTrees 0.113901→0.112376, SVR 0.115642→0.114508.
+
+      **리더보드 영향 없음**: 12개 모델 전부 PGA로 자기 자신의 개인 기록은 갱신했으나,
+      이 개선폭(전체 RMSE 기준 1% 내외)으로는 top-15 리더보드 순위에 어떤 변화도
+      없음 — I5 실험 자체가 이미 FeatLSTM 행 하나만 리더보드에 노출하는 구조이고
+      (`leaderboard:` 블록 미변경), 이 RI 개별 모델들의 절대 RMSE 수준(0.11~0.13대)은
+      리더보드 최하위(#15, 0.117770)와 비슷하거나 그보다 높아 신규 순위 진입에는
+      못 미침.
+
+      **결론**: PGA의 Case11 개선 효과는 RS(S5의 FeatLSTM/FeatGRU/FeatTCN)와 RI(S6의
+      12모델) 구분 없이 아키텍처 전반에 걸쳐 일반화됨(유일한 예외는 여전히 FeatTCN,
+      S5) — 다만 이 효과의 절대 크기는 항상 작아(Case11이 15-case 중 1개뿐) 리더보드
+      순위를 갱신하는 수준은 아님. Phase A(I30_S2, RS 결합 실험)도 동일하게 리더보드
+      비갱신으로 결론.
+      exec: experiments/executions/class_I/I19/S6/2026-07-10_212139_pga_case11_ri_models
 
   - id: pga-on-i16-ensemble
     notion_id: I20
@@ -2905,7 +3005,7 @@ experiments:
 
   - id: hardware-performance-analysis
     notion_id: E7
-    notion_url: null   # 미등록 — Notion 페이지 생성은 사용자 승인 필요, 등록 전까지 ledger-only
+    notion_url: https://app.notion.com/p/3983fe1c1eaf80ae9d7dca8de394140f   # 2026-07-10 S2~S6 내용 반영 완료
     title: "Computational Efficiency Analysis"   # 2026-07-10 사용자 지시로 개칭(구: "Hardware Performance Analysis — Inference Time & Memory Footprint"), id/slug은 이력 보존을 위해 유지
     thread: run-sequence
     dataset: NASA
@@ -3050,6 +3150,85 @@ experiments:
       지연은 오히려 증가(cuDNN 비-지원)해 "계산 효율"이 단순히 파라미터 수로
       환산되지 않음을 보여준다 — Computational Efficiency Analysis라는 개칭된
       제목에 부합하는 핵심 사례.
+
+      **S2b/S5b/S6(FeatTCN 추가) — Fixed-split 전면 확장(2026-07-10, 사용자 지시)**:
+      원래 Otic2025/Sun2025는 LOCV-15로만, benchmark2026/Mo2023은 Fixed-split으로만
+      평가돼 4편이 서로 다른 프로토콜로 흩어져 있었음 — 사용자가 "누락된 2편도
+      Fixed-split 적용"을 지시해 `run_E7_S2_otic2025_factored_lstm.py`/
+      `run_E7_S5_sun2025_katcn_knowledge.py`에 `--fixed_split` 플래그 추가, S6에
+      FeatTCN(I8-HPO) 대조군도 보강해 4편 전부 두 프로토콜로 평가 완료.
+
+      **핵심 반전 발견**: Fixed-split(test=4케이스뿐)에서는 LOCV-15와 결과가
+      뒤집히는 사례가 2건 나옴 — (1) Otic2025 factored_1layer: LOCV-15 +4.70%
+      열위 → Fixed-split **-4.62% 우위**. (2) Sun2025 KA-TCN+knowledge: LOCV-15
+      +12.95% 열위 → Fixed-split **-24.2% 우위**(0.096744±0.013379 vs plain
+      FeatTCN-fixed-split 0.127614±0.003098) — **우리 최고 모델 FeatGRU-fixed-split
+      (0.105704)보다도 낮음**, 4편 중 유일하게 fixed-split에서 우리 모델을 이기는
+      사례. 단 seed 분산이 큼(0.086~0.114 범위) — test 케이스 4개뿐이라 표본이
+      작아 이런 반전이 노이즈일 가능성 배제 못 함(caveat).
+      benchmark2026·Mo2023은 애초에 두 프로토콜 다 평가한 적 없어(논문 자체가
+      Fixed-split만 보고) 이번 확장에서도 Fixed-split만 유효 — 이 둘은 S6 대조
+      기준으로 여전히 열위 유지.
+      **결론 수정**: "4편 전부 우리 모델보다 열위"라는 이전 결론은 LOCV-15
+      프로토콜 한정으로만 유효 — Fixed-split 프로토콜에서는 최소 2편(Otic2025
+      factored, Sun2025 KA-TCN)이 반전되어 우리 모델과 비등하거나 우위. **프로토콜
+      선택 자체가 어떤 논문이 "이기는지"를 좌우할 만큼 결과에 큰 영향을 준다**는
+      것이 이번 확장의 핵심 교훈.
+      exec: class_E/E7/S2/2026-07-10_183957_otic2025_factored_lstm_fixed_split,
+      class_E/E7/S5/2026-07-10_184103_sun2025_katcn_knowledge_fixed_split,
+      class_E/E7/S6/2026-07-10_184210_ours_under_fixed_split
+
+      **LOCV-15 전면 통일(2026-07-10, 사용자 지시 "Fixed split 말고 LOCV로 통일해")**:
+      benchmark2026(E7_S3)·Mo2023(E7_S4)은 원래 Fixed-split만 구현돼 있었음 —
+      `--fixed_split` 플래그를 추가해 기본값을 LOCV-15로 바꾸고(E7_S4는 outer
+      LOCV-15 fold마다 5-fold stacking을 새로 도는 nested 구조라 계산량 15배,
+      1287.9s 소요) 4편 전부 LOCV-15로 재평가 완료.
+
+      **최종 순위(LOCV-15 통일, RMSE 오름차순)**: FeatLSTM(I8-HPO, 우리) 0.086826 <
+      FeatGRU(I8-HPO, 우리) 0.089260 < standard_1layer(Otic control) 0.096490 <
+      factored_1layer(Otic2025) 0.101023 < FeatTCN(I8-HPO, 우리) 0.101128 < plain
+      FeatTCN(B1_S12) 0.108679 < CNN_alone(Mo2023) 0.122015 < KA-TCN+knowledge
+      (Sun2025) 0.122758 < GRU_alone(Mo2023) 0.124789 < RNN_alone(Mo2023) 0.125443
+      < S_DNN_stacked(Mo2023) 0.133561 < LSTM_alone(Mo2023) 0.134101 <
+      ExtraTrees-LSTM(benchmark2026) 0.143294.
+
+      **결론 확정**: 우리 공식 모델 3종(FeatLSTM/FeatGRU/FeatTCN)이 13개 항목 중
+      1·2·5위 독점 — 외부 논문 4편의 어떤 재구현도 이들보다 낮은 RMSE를 못 냄.
+      Fixed-split(4케이스뿐)에서 관찰됐던 반전(Otic2025 factored -4.6%, Sun2025
+      KA-TCN -24.2%)은 **LOCV-15로 통일하자 재현되지 않음** — 표본이 작은
+      Fixed-split의 분산이 원인으로 추정(Sun2025 KA-TCN의 fixed-split seed 범위가
+      0.086~0.114로 넓었음). LOCV-15(15케이스 전체 순환)가 더 신뢰할 수 있는
+      일반화 추정치이므로 **"4편 전부 우리 공식 모델보다 열위"가 이 프로젝트의
+      최종·확정 결론**. Fixed-split 수치는 프로토콜 민감도를 보여주는 참고 자료로만
+      보존.
+      exec: class_E/E7/S3/2026-07-10_184806_benchmark2026_extratrees_lstm(locv15),
+      class_E/E7/S4/2026-07-10_184947_mo2023_sdnn_stacking(locv15)
+
+      **Cumulative Descriptor를 Mo2023 S-DNN 고유 아키텍처에 적용(2026-07-10, 사용자
+      지시)**: `--cumdesc` 플래그 추가(milling_experiment_framework의 CumulativeDescriptor,
+      input_representation="cumulative", E3_S1과 동일 클래스/옵션). 15-dim Delta+Meta
+      입력에 적용 후 LOCV-15로 재실행.
+
+      **결과(NEGATIVE, 5개 arm 전부 악화)**: S_DNN_stacked 0.133561→0.179869(+34.7%),
+      RNN_alone 0.125443→0.157394(+25.5%), GRU_alone 0.124789→0.169297(+35.7%),
+      LSTM_alone 0.134101→0.184896(+37.9%), CNN_alone 0.122015→0.215011(**+76.2%,
+      최대 악화**). cumulative descriptor 메커니즘의 **4번째 독립 실패 확인**
+      (E3_S1→B1_S8→I27_S1→이번 Mo2023 S-DNN **논문 고유 아키텍처 내에서도** 실패) —
+      이번엔 다른 모델에 이식한 게 아니라 이 기법을 원래 제안한 논문 자신의 아키텍처
+      (4-base 스태킹) 안에서 테스트한 것이라 "이식 문제"라는 반론도 배제됨. 결론:
+      cumulative descriptor는 이 프로젝트/데이터셋 성격상 어떤 형태로 적용해도 도움이
+      안 된다는 근거가 한층 강화됨.
+      exec: class_E/E7/S4/2026-07-10_200501_mo2023_sdnn_stacking_cumdesc
+
+      **누락 파라미터 보완 근거 상세 문서화(2026-07-10, 사용자 지시)**: 4편 각각에서
+      논문에 없던 하이퍼파라미터(optimizer/lr/epoch/batch/rank/채널 수 등)를 어떤
+      값으로 채웠고 왜 그렇게 했는지 파라미터 단위 표로 전부 정리 —
+      `docs/e7_paper_reimplementation_gap_filling.md` 참조. 공통 원칙: 논문에 값이
+      있으면 그 값 우선 채택(Mo2023 lr/epochs 등), 없으면 프로젝트 표준값(MSE/Adam/
+      200epoch)으로 대체, 아키텍처 차원 미기재분은 이 프로젝트 대응 공식 모델(FeatTCN/
+      FeatLSTM) 값 재사용, 라벨 누출 위험 있는 구성요소(Sun2025 wear-state code)는
+      causal proxy로 대체, 범위 밖 모듈(Mo2023 raw windowing, Sun2025 screening/
+      BI-CVAE)은 명시적으로 생략.
 
 # ============================================================================
 # B. Notion 폐기(휴지통) / 미등록 — 결과 보존 버킷. notion_id=null.
