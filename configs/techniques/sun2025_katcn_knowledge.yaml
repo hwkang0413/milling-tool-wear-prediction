@@ -1,0 +1,35 @@
+# KA-TCN + Knowledge Embedding — Sun et al. (2025), "Tool digital twin based on
+# knowledge embedding for precision CNC machine tools: Wear prediction for
+# collaborative multi-tool", J. Manuf. Systems 80.
+# 출처: docs/papers/2025_Tool digital twin based on knowledge embedding...pdf
+# 적용 실험: E7 (Computational Efficiency Analysis).
+name: sun2025_katcn_knowledge
+model_type: DL
+source_paper: "Sun et al. (2025), J. Manuf. Systems 80, 157-175"
+mechanism: >
+  (1) TCN 백본의 최종 출력층을 KAN(Kolmogorov-Arnold Network) 레이어로 교체 —
+  Phi(x) = sum_l gamma_l * B_l(x) (논문 Eq.8, B-spline basis expansion, 학습 가능한
+  gamma). (2) "knowledge embedding": 공정변수(DOC/feed)에서 유도한 process code와
+  누적 가공시간에서 유도한 wear-state code(둘 다 [0,1] 정규화)를 센서 feature에
+  concat.
+deviations_from_paper:
+  - "원 논문 4-모듈 파이프라인(screening/BI-CVAE imputation/wear-state classification
+     stacked-ensemble/KA-TCN) 중 screening(우리 데이터는 이미 정제됨)과 BI-CVAE 결측보정
+     (우리는 A9/observed-VB-only 정책으로 다른 방식 사용 중)은 생략 — KA-TCN + knowledge
+     embedding 예측 모듈만 구현."
+  - "wear-state code는 원 논문처럼 별도 학습된 분류기(stacked ensemble) 출력이 아니라,
+     A9 인과 제약 준수를 위해 '해당 run까지의 누적 가공시간'을 train-only min-max로
+     정규화한 값으로 대체(참 VB를 쓰지 않는 causal proxy) — 논문의 wear-state 개념(마모
+     진행 정도)을 근사하되 라벨 누출 없이 구현."
+  - "KAN B-spline 차수는 논문 미명시 값(grid size/order) 대신 order-1(선형 hat basis,
+     grid_size=8)로 단순화 — 고차 De Boor 재귀 구현 대신 실용적 근사."
+  - "TCN 채널/레이어 수는 우리 프로젝트 FeatTCN 아키텍처(3-layer, channels=64,
+     kernel=3)를 그대로 재사용 — 논문 자체 채널 수 미기재."
+hyperparameters:
+  tcn_channels: 64
+  tcn_layers: 3
+  tcn_kernel: 3
+  kan_grid_size: 8
+  kan_order: 1
+  lr: 0.0005    # 논문 Table 3 학습률
+reference_result: "논문은 NASA 데이터로 wear prediction을 직접 수행하지 않음(imputation 실험에만 사용) — 재현 목표 수치 없음, 우리 project 표준 LOCV-15 프로토콜로 자체 평가."

@@ -674,7 +674,7 @@ experiments:
     title: "Delta Representation Ablation"
     thread: run-sequence
     dataset: NASA
-    status: abandoned
+    status: active
     leaderboard:
       predictions: experiments/executions/class_I/I2/S1/2026-06-23_171620_delta_representation_ablation/metrics/predictions.csv
       schema: long
@@ -896,7 +896,7 @@ experiments:
   - id: kl-equal-ablation
     notion_id: I6
     notion_url: https://app.notion.com/p/38b3fe1c1eaf81bc9688c0e813855b21
-    title: "I6_S2: KL Ablation — λ=0 vs λ=1.0 + Equal-weight vs Learned Gating"
+    title: "KL Ablation — λ=0 vs λ=1.0 + Equal-weight vs Learned Gating"
     thread: run-sequence
     dataset: NASA
     status: active
@@ -916,7 +916,7 @@ experiments:
     title: "Noise-Aug OFF Ensemble — B1 base 모델로 동일 I6 GatingNet"
     thread: run-sequence
     dataset: NASA
-    status: candidate
+    status: planned
     scripts: []
     note: >
       [B] I6 GatingNet 구조 그대로, base 예측을 I5(noise-aug) 대신 B1(비-noise-aug)으로 교체.
@@ -928,7 +928,7 @@ experiments:
   - id: sequence-gating-net
     notion_id: I6
     notion_url: https://app.notion.com/p/38b3fe1c1eaf81bc9688c0e813855b21
-    title: "I6_S4: Sequence GatingNet — per-run MLP → run-sequence GRU gating"
+    title: "Sequence GatingNet — per-run MLP → run-sequence GRU gating"
     thread: run-sequence
     dataset: NASA
     status: active
@@ -948,7 +948,7 @@ experiments:
   - id: asymmetric-loss-highwear
     notion_id: I7
     notion_url: https://app.notion.com/p/38b3fe1c1eaf819abdccf84ea045fe1c
-    title: "I7: Asymmetric Loss for High-Wear Underprediction"
+    title: "Asymmetric Loss for High-Wear Underprediction"
     thread: run-sequence
     dataset: NASA
     status: active
@@ -1108,7 +1108,7 @@ experiments:
     title: "Run-order Monotonicity-Consistency Regularization (PLPR 변형, FeatLSTM/FeatGRU/FeatTCN)"
     thread: run-sequence
     dataset: NASA
-    status: abandoned
+    status: active
     leaderboard:
       predictions: experiments/executions/class_I/I14/S4/2026-07-07_122127_monoreg_3models_3stat/metrics/predictions.csv
       schema: long
@@ -1407,6 +1407,7 @@ experiments:
 
   - id: ensemble-composition-ablation
     notion_id: null   # 미등록 — Notion 페이지 생성은 사용자 승인 필요, 등록 전까지 ledger-only
+    title: "Ensemble Composition Ablation — Sequence vs Run-Independent Pool"
     thread: run-sequence
     dataset: NASA
     status: active
@@ -1462,7 +1463,7 @@ experiments:
     title: "FeatLSTM Feature Pool 확장 + 상관계수 중복 식별"
     thread: run-sequence
     dataset: NASA
-    status: abandoned
+    status: discarded
     family_override: FeatLSTM
     scripts:
       - scripts/run_I17_S1_feature_pool_correlation.py
@@ -1955,6 +1956,277 @@ experiments:
       정식 편입하는 건 보류. 재검토가 필요하다면 비음수로 변환한 피처(예: rms/absmax만,
       부호있는 mean 제외)로 재시도하거나 원 논문처럼 AE hit 기반 피처를 새로 추출하는 방안이
       후보. exec: experiments/executions/class_E/E3/S1/2026-07-03_143124_cumulative_descriptor_ablation
+
+  - id: hardware-performance-analysis
+    notion_id: E7
+    notion_url: null   # 미등록 — Notion 페이지 생성은 사용자 승인 필요, 등록 전까지 ledger-only
+    title: "Computational Efficiency Analysis"   # 2026-07-10 사용자 지시로 개칭(구: "Hardware Performance Analysis — Inference Time & Memory Footprint"), id/slug은 이력 보존을 위해 유지
+    thread: run-sequence
+    dataset: NASA
+    status: active
+    scripts:
+      - scripts/run_E7_S1_hardware_performance_analysis.py
+      - scripts/_otic2025_factored_lstm.py
+      - scripts/run_E7_S2_otic2025_factored_lstm.py
+      - scripts/_fixed_split_protocol.py
+      - scripts/run_E7_S3_benchmark2026_extratrees_lstm.py
+      - scripts/_mo2023_sdnn_base_nets.py
+      - scripts/run_E7_S4_mo2023_sdnn_stacking.py
+      - scripts/_sun2025_katcn.py
+      - scripts/run_E7_S5_sun2025_katcn_knowledge.py
+      - scripts/run_E7_S6_ours_under_fixed_split.py
+    best: >
+      [S1, 2026-07-09] Feature-based 16모델 hardware 분석 완료. ms/run 최저는 Ridge 0.00137, Lasso 0.00146, ElasticNet 0.00148; DL-seq는 FeatTCN 0.0687, FeatLSTM 0.1078, FeatGRU 0.1083. 모델 크기는 Ridge 1.17KB, FeatTCN 267KB, FeatGRU 3.94MB, FeatLSTM 5.24MB, ExtraTrees 9.67MB. 15-dim feature 입력은 60B/run, nominal raw 9000x4 float32 대비 2400x 작음.
+      [S2~S6, 2026-07-10] 외부논문 4편 재구현 비교 — **어느 것도 우리 공식 모델을 넘지 못함**.
+      Otic2025 Factored-LSTM(rank=32): 파라미터 -71.0%(288K→83K)이나 RMSE +4.70% 악화,
+      **추론은 오히려 2배 느림**(cuDNN 미지원 수제 루프 때문 — 파라미터 수≠속도).
+      benchmark2026 ExtraTrees-LSTM: 논문 고정분할서 0.153236(논문 자체 수치 0.0968 대비
+      +58.3%). Mo2023 S-DNN stacking: LSTM_alone 0.144541(논문 0.0643 대비 +124.8%).
+      Sun2025 KA-TCN+knowledge: 0.122758 vs plain FeatTCN 0.108679(+12.95%). **S6
+      대조실험으로 확인**: 같은 고정분할에서도 우리 기본 FeatLSTM(0.117962)/FeatGRU
+      (0.105704)가 두 논문 재구현보다 우수 — 격차가 프로토콜 난이도가 아니라 실질적
+      방법 차이.
+    note: >
+      E7(2026-07-09, 사용자 지시; PHM2010 후속 E5/E6 우선 보존) — 지금까지는 RMSE만 비교했으나, 실용적 배포
+      관점에서 **추론 시간**과 **메모리 사용량**(Feature vector sequence 메모리 포함)을
+      모델 계열 간 비교하는 실험을 계획.
+
+      **동기**: RS(Run-level Sequential, 케이스 전체 run-history를 한 번에 forward)와
+      RI(Run-independent, 단일 row) 사이에는 구조적으로 입력 크기·추론 비용이 다르고,
+      hand-crafted Feat*(15-dim 압축 통계)와 raw-signal 기반 Repr*/Signal*(9000-timestep
+      원신호) 사이에는 메모리 풋프린트가 수십~수백 배 차이 날 수 있음 — RMSE만으로는
+      안 보이는 이 비용 차이를 정량화해 논문에 "성능 대비 비용" 논의 근거로 삼는다.
+
+      **측정 항목(계획)**:
+      1. **추론 시간**(ms/run) — `scripts/_artifacts.py`의 `inference_timer` 컨텍스트
+         매니저 재사용, LOCV-15 test case의 순수 predict() 구간만 측정 후 케이스 run 수로
+         나눠 "run당 평균"으로 정규화(케이스마다 run 수가 달라 총합 비교는 불공정).
+      2. **모델 크기** — DL은 파라미터 개수×dtype 크기(state_dict 직렬화 KB), sklearn
+         계열(Ridge/SVR/RandomForest/XGBoost/Lasso/ElasticNet/PLSR/GPR)은 pickle 직렬화
+         크기(KB).
+      3. **Feature vector sequence 메모리** — 모델 계열별 입력 표현 1 케이스당 메모리
+         풋프린트(bytes): RI(단일 row, 15-dim float32 ≈60B) vs RS(케이스 전체
+         run-sequence, T runs×15-dim float32 ≈T×60B, T=케이스별 run 수) vs
+         Repr*/Signal*(raw 4-센서 신호, 9000-timestep×4채널×4B(float32)≈144KB/run,
+         SignalGRU/Signal*의 downsample 적용 시 비례 축소, 예: 1/2 downsample→72KB).
+      4. **(선택) 추론 시 peak memory** — GPU 모델은 `torch.cuda.max_memory_allocated()`,
+         CPU 모델(sklearn)은 `tracemalloc` 또는 `resource.getrusage().ru_maxrss`.
+
+      **모델 스코프(계획)**: 프로젝트 전반의 대표 계열 — RS(FeatLSTM/FeatGRU/FeatTCN),
+      RI ML 대표(XGBoost/SVR/Ridge), RI DL-Tab(FeatureMLP/BNN), Repr*(ReprGRU, raw-signal
+      학습 표현 대표 — Repr* 계열은 CE pool에서는 제외됐으나 이 하드웨어 비교에는
+      "raw-signal 기반 표현학습"의 비용 사례로 포함 가치 있음), Signal*(SignalMLP/CNN/GRU,
+      raw-signal 직접 입력 대표), I16 앙상블(13개 base 모델 forward + GatingNet 오버헤드
+      전체).
+
+      **산출물(계획)**: 모델별 {inference_time_ms_per_run, model_size_kb,
+      feature_memory_bytes_per_case} 표 1개 + RS-vs-RI, hand-crafted-vs-raw-signal 그룹별
+      비교 막대그래프. RMSE 표와 나란히 배치해 "정확도 대비 비용" 트레이드오프를 논문에
+      기술.
+
+      **현재 상태(S1, 2026-07-09)**: 1차 실행 완료. 스코프는 clean official
+      3-stat Delta+Meta 15-dim feature 입력을 쓰는 대표 feature-based 모델 16종
+      (RI ML: Ridge/RF/XGBoost/SVR/Lasso/ElasticNet/PLSR/GPR/ExtraTrees/
+      GradientBoosting/KNN, RI DL-Tab: FeatureMLP/BNN, RS DL-Seq:
+      FeatGRU/FeatLSTM/FeatTCN)이다. 추론 시간은 LOCV-15의 held-out case
+      predict 구간만 100회 반복해 case run 수로 나눈 ms/run이며, 모델 크기는
+      sklearn pickle(+scaler) 또는 torch checkpoint(+normalizer) 직렬화 크기.
+      exec: experiments/executions/class_E/E7/S1/2026-07-09_171121_hardware_performance_feature_models
+
+      S1 결과상 feature 기반 모델끼리는 선형 모델이 압도적으로 가볍고 빠르며
+      (Ridge 0.00137ms/run, 1.17KB), sequence DL 중에는 FeatTCN이 가장 작고 빠름
+      (0.0687ms/run, 267KB). FeatGRU/FeatLSTM은 비슷한 지연(≈0.108ms/run)이지만
+      checkpoint 크기는 FeatLSTM(5.24MB)이 FeatGRU(3.94MB)보다 큼. Tree ensemble은
+      정확도 baseline으로는 유용해도 하드웨어 비용은 큼(RandomForest 2.10ms/run,
+      ExtraTrees 3.59ms/run 및 9.67MB). S1은 raw-signal/Repr*/Signal*/I16 전체
+      ensemble의 실제 forward timing은 아직 포함하지 않았고, nominal raw 입력
+      메모리(9000×4×float32=144KB/run)가 feature 15-dim(60B/run)보다 2400배 큼을
+      비교 기준으로 기록했다.
+
+      **S2~S6(2026-07-10, 사용자 지시) — 외부 논문 4편 방법 재구현 + 정확도/효율 비교**:
+      제목을 "Computational Efficiency Analysis"로 개칭하고, 다음 4개 논문의 핵심
+      기법을 재구현해 우리 프로젝트 모델과 비교했다. 4편 전부 세부 학습설정(loss/
+      optimizer/epoch/rank 등) 미기재가 많아 우리 project 표준(MSE/Adam/200epoch/
+      3-stat+C7R8)으로 보완했고, 각 스크립트/config에 편차(deviations)를 명시했다.
+
+      1. **Otic et al.(2025) Factored-LSTM** (`configs/techniques/otic2025_factored_lstm.yaml`,
+         `scripts/_otic2025_factored_lstm.py`, `run_E7_S2_...py`) — 게이트 행렬 통합+
+         저랭크(r=32) 인수분해 셀. 우리 LOCV-15로 단일변수 비교(hidden=256, 1-layer,
+         노이즈 없음): standard_1layer 0.096490±0.002299(288K params) vs factored_1layer
+         0.101023±0.001276(83K params, **-71.0% 파라미터**, RMSE **+4.70% 악화**).
+         **추론 지연은 오히려 factored가 2배 느림**(0.96ms→1.91ms) — cuDNN 융합 커널을
+         쓰는 nn.LSTM과 달리 수제 Python 타임스텝 루프라 파라미터가 적어도 wall-clock은
+         안 빨라짐(파라미터 수≠실제 속도의 좋은 사례). 논문 자체는 정량 RMSE를 전혀
+         보고하지 않음(정성적 "거의 동일" 주장만).
+         exec: class_E/E7/S2/2026-07-10_174910_otic2025_factored_lstm
+
+      2. **"A Reproducible Benchmark..."(AAIML 2026) ExtraTrees-LSTM**
+         (`configs/techniques/benchmark2026_extratrees_lstm.yaml`, `run_E7_S3_...py`) —
+         MI feature 선택(k=10)+ExtraTrees 결측VB보정(train만)+LSTM. 논문 고정분할
+         (train=11케이스/test={11,12,15,16})로 평가: 0.153236±0.006998 — 논문 자체 수치
+         0.0968 대비 **+58.3% 열위**(논문은 6센서/51-of-72-feature, 우리는 프로젝트
+         고정 4센서 15-dim+MI-k10 근사라 feature 표현 차이가 주 원인으로 추정).
+         exec: class_E/E7/S3/2026-07-10_174609_benchmark2026_extratrees_lstm
+
+      3. **Mo et al.(2023) S-DNN 스태킹** (`configs/techniques/mo2023_sdnn_stacking.yaml`,
+         `scripts/_mo2023_sdnn_base_nets.py`, `run_E7_S4_...py`) — RNN/GRU/LSTM/CNN
+         4-base + 5-fold stacking + Ridge-Adaboost 메타모델(cumulative descriptor는
+         E3_S1에서 이미 NEGATIVE 확인되어 제외, 순수 스태킹 구조만 검증). 같은 고정분할:
+         LSTM_alone 0.144541±0.015437(논문 0.0643 대비 **+124.8% 열위**), S_DNN_stacked
+         0.131660±0.004700(4개 base 중 3개보다 우수, GRU_alone 0.120422가 최우수 단일).
+         스태킹 자체는 우리 재구현 내에서 효과가 있었으나(개별 base 평균보다 안정),
+         논문의 절대 수치에는 크게 못 미침.
+         exec: class_E/E7/S4/2026-07-10_174925_mo2023_sdnn_stacking
+
+      4. **Sun et al.(2025) KA-TCN + Knowledge Embedding**
+         (`configs/techniques/sun2025_katcn_knowledge.yaml`, `scripts/_sun2025_katcn.py`,
+         `run_E7_S5_...py`) — TCN 백본+KAN(B-spline, order-1 근사) 출력층+공정코드/
+         가공시간기반 마모상태코드(A9 준수, VB 미사용) concat. 논문 자체가 NASA로 마모
+         예측을 수행한 적이 없어(imputation 실험에만 사용) 우리 LOCV-15로 자체 평가:
+         0.122758±0.003613 — 동일 파이프라인의 plain FeatTCN(B1_S12, 노이즈 없음,
+         0.108679) 대비 **+12.95% 열위**.
+         exec: class_E/E7/S5/2026-07-10_175120_sun2025_katcn_knowledge
+
+      5. **대조실험(S6)**: benchmark2026/cumdesc2023가 쓰는 고정분할(11케이스 학습)이
+         우리 LOCV-15(14케이스 학습)보다 원천적으로 어려운 프로토콜인지 분리하기 위해,
+         우리 공식 FeatLSTM/FeatGRU(I8-HPO, 노이즈 없음)를 같은 고정분할로 재평가:
+         FeatLSTM 0.117962±0.004247(LOCV-15 0.086826 대비 protocol-gap **+35.9%**),
+         FeatGRU 0.105704±0.006046(LOCV-15 0.089260 대비 **+18.4%**). **핵심 발견: 이
+         protocol 격차를 감안해도 우리 기본 모델(0.118/0.106)이 두 논문 재구현
+         (benchmark2026 0.153, cumdesc2023 LSTM 0.145)보다 여전히 우수** — 격차가
+         단순 프로토콜 난이도가 아니라 feature 표현·학습설정의 실질적 차이에서 온다는
+         근거.
+         exec: class_E/E7/S6/2026-07-10_175514_ours_under_fixed_split
+
+      **종합**: 4편의 외부 논문 중 어느 것도(재구현 기준) 이 프로젝트의 기존 공식
+      모델을 넘어서지 못함. 가장 실용적으로 유의미한 발견은 Factored-LSTM의
+      파라미터-정확도 trade-off(-71% 파라미터/+4.7% RMSE)이지만, 구현상 추론
+      지연은 오히려 증가(cuDNN 비-지원)해 "계산 효율"이 단순히 파라미터 수로
+      환산되지 않음을 보여준다 — Computational Efficiency Analysis라는 개칭된
+      제목에 부합하는 핵심 사례.
+
+
+  - id: cic-drift-loss
+    notion_id: null   # 미등록 — Notion 페이지 생성은 사용자 승인 필요, 등록 전까지 ledger-only
+    title: "Cumulative Increment Consistency (CIC) Drift Loss"
+    thread: run-sequence
+    dataset: NASA
+    status: active
+    scripts:
+      - configs/techniques/cic_drift_loss.yaml
+      - scripts/_i28_cic_drift_runner_3stat.py
+      - scripts/run_I28_S1_cic_drift_loss_ablation.py
+    best: >
+      [S1, 2026-07-10, baseline 정정 후] **최초 보고(-7~9% 전 모델 개선)는 오류였음** —
+      None 기준값으로 쓴 0.093037/0.096631/0.102023이 I8_S5 스크립트 안에 그 이름 그대로
+      `MISUSED_NONE_SO_FAR`(다른 아키텍처 hidden_size=256·노이즈 없음)로 박제된 옛 오류
+      수치였고, I14_S5의 NONE_ARM도 같은 오류를 물려받아 그대로 복사했음(사용자가 발견).
+      **I8_S5 실제 실행 결과(HPO-best 아키텍처+noise_alpha 적용)를 올바른 None으로 seed별
+      페어 비교한 결과**: FeatLSTM만 delta_only에서 5/5 seed 전부 일관된 개선(평균
+      0.086826→0.084893, **-2.2%**) — 작지만 real. FeatGRU(0.089260→0.089517, 부호 혼재
+      +0.3%)·FeatTCN(0.101128→0.101477, 부호 혼재 +0.3%)은 **개선 아님**(잡음 수준).
+      drift_only/both도 FeatLSTM에서만 약한 개선(-1.2%/-0.8%, 방향 대체로 일관)이고 나머지
+      2모델은 마찬가지로 무효과. D_terminal 진단(-3.4%/-0.5%/+0.7%)과 이제 정합적 —
+      애초에 RMSE 개선폭 자체가 작으니 drift 감소폭도 작은 것이 자연스러움.
+    note: >
+      I class(2026-07-10, 사용자 제안 손실 구현+검증). 사용자가 "후반 run으로 갈수록
+      작은 변화량 오차가 같은 방향으로 누적되는 문제"에 대응하는 손실을 직접 유도해
+      제시(외부 논문 아님, 순수 자체 설계) — Cumulative Increment Consistency Loss
+      (L_CIC). MonoReg(I14, 라벨-프리 ranking hinge)와 달리 이 손실은 학습 case 자신의
+      실측 VB 라벨을 MSE와 동일하게 직접 사용하는 완전 지도학습 항이라 held-out test
+      case가 학습에 전혀 관여하지 않음(A9 자동 충족, MonoReg의 transductive/train-only
+      구분 이슈 자체가 발생하지 않음).
+
+      **손실 구성**: L = MSE + λ_Δ·Huber(Δŷ-Δy) + λ_drift·L_drift, L_drift는
+      e_t=ŷ_t-y_t의 초기 K-run 평균(anchor) 대비 이탈을 후반 run에 가중치
+      w_t=1+α·r_t^p(r_t=진행률)로 벌점화 — telescoping으로 "증분오차 누적합"과
+      수학적으로 동일한 닫힌 형태(반복 cumsum 불필요). 정규화((VB-ymu)/ysd) 공간에서
+      MSE/mono_loss와 동일 스케일로 계산. 4-arm(none 재사용/delta_only/drift_only/both),
+      고정 λ(DWA 아님) — huber_delta=0.1/K=2/α=2/p=2/λ_Δ=λ_drift=0.3는 사용자 권장
+      초기값 그대로 채택(그리드 탐색 전, 1차값). I8 HPO-best 아키텍처·noise_alpha·
+      3-stat+C7R8 파이프라인은 I14/I15/I25/I26과 동일(FeatLSTM/FeatGRU/FeatTCN).
+
+      **구현 검증**: 합성 시퀀스로 unit test — 같은 크기의 무작위 오차 vs 방향-일관
+      누적 편향 오차를 비교했을 때 drift_loss가 후자에 ~56배 큰 페널티를 부여함을
+      확인(delta_loss는 둘을 구분 못 함, 설계대로). gradient flow 정상 확인 후 실행.
+
+      **baseline 오류 정정 경위(2026-07-10)**: 최초 분석은 I14_S5의 `NONE_ARM` 상수
+      (0.093037/0.096631/0.102023)를 검증 없이 그대로 가져다 썼는데, 이는
+      `run_I8_S5_best_confirm_3stat.py` 안에 `MISUSED_NONE_SO_FAR`로 명명된 옛 오류
+      값(B1_S12 아키텍처=hidden_size 256, 노이즈 미적용)이었다 — 그 스크립트가 실제로
+      HPO-best 아키텍처+noise_alpha를 적용해 실행한 결과(0.086826/0.089260/0.101128,
+      `experiments/executions/class_I/I8/S5/2026-07-08_195459_best_confirm_3stat/`)와는
+      다른 수치. 사용자가 "완전 동일 세팅인데 None이 0.09보다 클 수 없다"는 점을 지적해
+      발견 — I5(NoiseAug 연구)의 개선폭(RS 평균 -7.3%p)과 비교했을 때 None=0.093037
+      자체가 noise_alpha 미적용 수치와 정확히 일치한다는 게 단서였음.
+
+      **정정된 해석**: 올바른 None 대비 seed별 페어 비교(같은 seed=같은 초기화·노이즈
+      draw) 결과, **FeatLSTM만 delta_only에서 5/5 seed 전부 같은 방향의 개선**(평균
+      -2.2%, 방향 일관성 있는 real 신호)이고, FeatGRU/FeatTCN은 seed별 부호가 섞여
+      평균 +0.3%(개선 아님, 잡음 수준)로 나타났다. drift_only/both도 FeatLSTM에서만
+      약하게 같은 방향(-1.2%/-0.8%)이고 나머지 2모델은 마찬가지로 무효과.
+      D_terminal(-3.4%/-0.5%/+0.7%)과 이제 정합적 —애초에 실제 RMSE 개선폭 자체가
+      작으니(8~9%가 아니라 최대 2%대) drift 감소폭도 작은 게 자연스럽다. **결론: CIC
+      드리프트 손실은 FeatLSTM 한정으로 작지만 방향이 일관된 개선을 보이나, 최초
+      보고했던 "전 모델 뚜렷한 개선"은 baseline 오류에 의한 과장이었고, "후반 drift
+      억제"라는 원래 설계 가설을 뒷받침하는 증거도 약하다.** nested-CV 미검증이라
+      [[project_locv_sibling_condition_caveat]]과 같은 일반화 경고 적용, 공식 파이프라인
+      변경 없음.
+      exec: experiments/executions/class_I/I28/S1/2026-07-10_161437_cic_drift_loss_ablation
+
+  - id: anticurriculum-deltaloss-pga-featlstm
+    notion_id: null   # 미등록 — Notion 페이지 생성은 사용자 승인 필요, 등록 전까지 ledger-only
+    title: "AntiCurriculum + Delta Loss + PGA Combined (FeatLSTM)"
+    thread: run-sequence
+    dataset: NASA
+    status: active
+    family_override: FeatLSTM
+    scripts:
+      - scripts/run_I30_S1_anticurriculum_deltaloss_pga_featlstm.py
+    best: >
+      [S1, 2026-07-10] FeatLSTM 4-기법 누적 결합: baseline(노이즈·delta 없음, B1_S12)
+      0.093037 → +NoiseAug(α=0.20 고정, I5_S2 Fixed_best) 0.087677(-5.8%) →
+      +AntiCurriculum_30to00(I5_S4, α 스케줄로 교체) 0.087004(-0.8%) → +Delta loss
+      (λ=0.25) 0.086831±0.001081(-0.2%) → **+PGA(전체 결합) 0.086210±0.001204(-0.7%)**.
+      **전체 -7.34%**(0.093037→0.086210). 단, 이 결과는 같은 세션 내 I28_S1(I8-HPO
+      아키텍처 hidden=64 + NoiseAug + Delta loss만, AntiCurriculum·PGA 없이 0.084893)
+      보다 열위 — 4개 기법을 더 쌓았어도 아키텍처 선택 하나(HPO-tuned vs 공식
+      hidden=256)의 효과를 못 넘음.
+    note: >
+      I class(2026-07-10, 사용자 요청) — FeatLSTM에 AntiCurriculum+NoiseAug+Delta
+      Loss+PGA를 전부 결합해보라는 요청. "AntiCurriculum"이 이 프로젝트에 이름이
+      비슷한 서로 반대 효과의 두 기법(I5_S4의 노이즈-강도 역스케줄 vs I26_S1의
+      case-순서 역커리큘럼, 후자는 FeatLSTM +28.2% 악화로 이미 폐기 확정)으로 존재해
+      사용자에게 확인 후 I5_S4 쪽으로 진행.
+
+      **아키텍처 선택**: AntiCurriculum(I5_S4)이 검증된 아키텍처(공식 B1,
+      `configs/models/featlstm.yaml`: hidden=256/layers=3/head_hidden=32/lr=0.001)를
+      그대로 사용 — 이 세션에서 CIC/delta-loss 실험(`cic-drift-loss`, I28)에 쓴 I8-HPO
+      아키텍처(hidden=64/layers=4)와는 다른 계보라 직접 비교 불가([[feedback_verify_none_baseline_constants]]
+      의 교훈을 적용해 이번엔 baseline/fixed_noise/anticurriculum 세 참조값을 전부
+      각자의 원래 실행(B1_S12/I5_S2/I5_S4)에서 그대로 가져옴, 재검증 없이 재사용하는
+      대신 그 실행들의 성격을 note에 명시).
+
+      **구현**: NoiseAug+AntiCurriculum은 I5_S4의 `make_schedule`/`sigma_for_alpha`/
+      `compute_base_std` 메커니즘을 그대로 재현(alpha: epoch0=0.30→마지막epoch=0.00
+      선형감쇠). Delta loss는 이 세션의 `_i28_cic_drift_runner_3stat.py`의 `huber()`를
+      재사용해 Huber(diff(ŷ)-diff(y)) 항 추가(λ=0.25 — 같은 시각 동시 진행 중이던 다른
+      세션의 I27/I19_S3 트랙에서도 FeatLSTM 최적값으로 수렴한 값이라 채택). PGA는
+      `run_I19_S1_physics_guided_adjustment.py`의 `fit_analytical_model`/`apply_pga`를
+      변경 없이 재사용(fold별 train-only 물리모델 fit, Case11만 실질 작용).
+
+      baseline/fixed_noise/anticurriculum 3개 참조값은 재실행하지 않고 각 원본 실행에서
+      로드 — 이번에 새로 학습한 건 "+Delta loss"와 "+PGA" 두 단계뿐(200 epoch·15-fold
+      LOCV·5-seed). 개별 단계 크기(-0.2%~-0.8%)는 seed-std(~0.001~0.0012) 대비 작아
+      개별 유의성은 약하나, 방향은 전부 일관되게 개선.
+
+      **동시성 노트(2026-07-10)**: 이 실험을 준비하던 중 같은 저장소에서 다른 세션이
+      실시간으로 delta-loss 계열(I27_S1/S3, I28_S1(progression_loss_3arms, 이 세션의
+      I28_S1(cic-drift-loss)과 슬롯 충돌), I28_S2, I29_S1)을 동시 진행 중임을 발견 —
+      번호 충돌을 피하려 이 실험은 I30으로 신규 배정. 두 세션 간 조율은 안 됨(사용자
+      확인 필요), 파일 충돌 방지를 위해 상대 세션의 스크립트/실행 디렉터리는 건드리지
+      않음.
+      exec: experiments/executions/class_I/I30/S1/2026-07-10_172112_anticurriculum_deltaloss_pga_featlstm
 
 # ============================================================================
 # B. Notion 폐기(휴지통) / 미등록 — 결과 보존 버킷. notion_id=null.

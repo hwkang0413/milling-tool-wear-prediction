@@ -1,0 +1,29 @@
+# ExtraTrees-LSTM — "A Reproducible Benchmark for Tool Wear Prediction Using NASA
+# Milling Dataset" (AAIML 2026).
+# 출처: docs/papers/2026_A_Reproducible_Benchmark_for_Tool_Wear_Prediction_Using_NASA_Milling_Dataset.pdf
+# 적용 실험: E7 (Computational Efficiency Analysis).
+name: benchmark2026_extratrees_lstm
+model_type: DL
+source_paper: "AAIML 2026, docs/papers/2026_A_Reproducible_Benchmark_..."
+mechanism: >
+  (1) Mutual-Information regression으로 feature 부분선택, (2) 결측 VB를 관측 VB로 학습한
+  ExtraTreesRegressor(feature->VB)로 보정(우리 프로젝트의 기본 선형보간 대신), (3) 그 위에
+  LSTM 회귀.
+protocol:
+  split: "고정 단일 분할 — train=11케이스, test={11,12,15,16}(각 재료 유형별 최근 2케이스).
+          LOCV-15 아님. scripts/_fixed_split_protocol.py 참조."
+  seeds: "논문은 15-seed, 본 프로젝트는 표준 5-seed로 대체(비용/일관성)."
+deviations_from_paper:
+  - "논문은 6센서(진동/AE/전류)·72 hand feature(51 MI-선택)라 명시하나 6x9=54로 산술 불일치
+     (subagent 조사에서 확인된 논문 자체 오류) — 우리는 프로젝트 고정 4센서(AC+vT+vS+aS)
+     Delta+Meta 3-stat 15-dim을 기반으로 MI SelectKBest(k=10)만 얹어 근사."
+  - "loss/optimizer/epoch/시퀀스 windowing 전부 논문 미명시 — 우리 project 표준(MSE, Adam,
+     lr=1e-3, 200 epoch, case 전체 run-sequence 1개 입력)으로 대체."
+hyperparameters:
+  mi_top_k: 10
+  hidden_size: 128
+  head_hidden: 64
+  lr: 0.0005          # 논문 HPO grid에서 실제 채택된 값
+  dropout: 0.4        # 논문 HPO grid에서 실제 채택된 값
+  batch: 16           # 논문 채택값(우리는 full-batch case-level 학습이라 참고용 기록만)
+reference_result: "ExtraTrees-LSTM MAE=0.0733±0.002, RMSE=0.0968±0.004 (논문 자체 고정분할·15-seed)"

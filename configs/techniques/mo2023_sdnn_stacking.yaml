@@ -1,0 +1,37 @@
+# S-DNN — Mo et al. (2023), "A cumulative descriptor enhanced ensemble deep neural
+# networks method for remaining useful life prediction of cutting tools".
+# 출처: docs/papers/2023_A cumulative descriptor enhanced ensemble deep neural networks...pdf
+# 적용 실험: E7 (Computational Efficiency Analysis).
+#
+# 주의: cumulative descriptor 자체는 이 프로젝트에서 이미 E3_S1(cumulative-descriptor-ablation)
+# 에서 NEGATIVE로 확인됨(기존 baseline 대비 열위) — 이번 구현은 cumulative descriptor를
+# 빼고 "4-base 스태킹 앙상블 + Ridge-Adaboost 메타모델" 구조만 검증한다.
+name: mo2023_sdnn_stacking
+model_type: Ensemble
+source_paper: "Mo et al. (2023), Adv. Eng. Informatics 57, 102094"
+mechanism: >
+  4개 베이스 러너(단순 RNN/GRU/LSTM/1D-CNN, 각각 1-layer 32-unit 또는 CNN 3-layer
+  128->64->32, 논문 Table 9 NASA 세팅)를 5-fold stacking으로 결합 — 각 fold의
+  out-of-fold 예측을 4차원 meta-feature로 모아 Ridge-based AdaBoost 메타모델(논문이
+  8개 후보 메타모델 중 최우승으로 채택)로 최종 예측.
+protocol:
+  split: "고정 단일 분할 — train=11케이스, test={11,12,15,16}. scripts/_fixed_split_protocol.py"
+  stacking: "train 11케이스를 5-fold로 분할, fold별 4-base 학습->OOF 예측(meta-feature 구성).
+             최종 base는 11케이스 전체로 재학습 후 test에 적용."
+deviations_from_paper:
+  - "논문 원안은 raw 신호를 1024-length/80-shift 슬라이딩 윈도우로 잘라 4-base에 직접
+     입력하나(9000-sample raw signal 단위), 본 프로젝트 표준 파이프라인과 정합성을 위해
+     case 전체 run-sequence(Delta+Meta 3-stat 15-dim, 우리 FeatLSTM/GRU/TCN과 동일 표현)로
+     대체 — raw high-frequency windowing 엔진 재현은 프로젝트 범위 밖으로 판단."
+  - "cumulative descriptor 미적용(이미 E3_S1에서 NEGATIVE 확인) — 순수 스태킹 구조만 검증."
+  - "batch=128(논문 Table 9)은 우리 프로젝트의 case-level full-batch 학습 관행과 안 맞아
+     미적용, 나머지(lr=0.001, epochs=100, 1-layer 32-unit RNN/GRU/LSTM, CNN 128/64/32)는
+     그대로 채택."
+hyperparameters:
+  n_stacking_folds: 5
+  rnn_hidden: 32
+  cnn_channels: [128, 64, 32]
+  lr: 0.001
+  epochs: 100
+  meta_model: "AdaBoostRegressor(base_estimator=Ridge(), n_estimators=26)"
+reference_result: "논문 Table 11, NASA Case2, LSTM 단독(스태킹 이전) MAE=0.056/RMSE=0.0643 (같은 고정분할)"

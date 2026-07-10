@@ -1,0 +1,39 @@
+# CIC — Cumulative Increment Consistency Loss (a.k.a. late-run weighted cumulative drift
+# regularization). 사용자 제안(2026-07-10), 외부 논문 아님 — 순수 자체 설계.
+# 적용 실험: I28 (ledger id=cic-drift-loss).
+#
+# 배경: 후반 run으로 갈수록 작은 delta 예측오차가 같은 방향으로 누적되는 문제(drift)에
+# 대응. MonoReg(I14)는 라벨-프리 ranking hinge인 반면, 이 손실은 학습 case 자신의 실측
+# VB 라벨을 직접 사용하는 완전 지도학습 항 — held-out test case는 전혀 관여하지 않으므로
+# A9 인과 제약과 무관(라벨 사용은 MSE와 동일한 성격).
+name: cic_drift_loss
+model_type: Not-model
+source: "사용자 제안 (2026-07-10 대화), 외부 논문 인용 없음"
+loss:
+  formula: "L = L_level(MSE) + lambda_delta * L_delta + lambda_drift * L_drift"
+  l_delta: "Huber(delta_pred_t - delta_true_t), t=2..T 평균 (인접 run 변화량 정확도)"
+  l_drift: >
+    w_t * Huber(e_t - e_bar_early, 0), t=K+1..T, sum(w_t)로 정규화.
+    e_t = pred_t - true_t (정규화 공간, MSE와 동일 스케일).
+    e_bar_early = mean(e_1..e_K) (초기 K-run 앵커, 단일 run 노이즈 완화).
+    telescoping으로 e_t - e_bar_early == cumsum_{k=K+1..t}(delta_pred_k - delta_true_k)와
+    수학적으로 동일 — 닫힌 형태로 구현(반복 cumsum 불필요).
+  weight: "w_t = 1 + alpha_w * r_t^p_w,  r_t = (t-1)/(T-1)  (case별 run 수 정규화된 진행률)"
+  note_on_scale: "MSE·MonoReg와 동일하게 정규화((VB-ymu)/ysd) 공간에서 계산 — huber_delta/lambda는 이 스케일 기준"
+hyperparameters:
+  huber_delta: 0.1      # normalized-VB 공간 기준 초기값 (MONO_MARGIN=0.05와 유사한 자릿수)
+  K_anchor: 2            # 초기 K-run 잔차 평균을 앵커로 사용
+  alpha_w: 2.0
+  p_w: 2.0
+  lambda_delta: 0.3
+  lambda_drift: 0.3
+lambda_schedule: "고정값(fixed) — DWA 아님. arm별로 lambda_delta/lambda_drift on/off만 스위칭"
+arms:
+  none: {lambda_delta: 0.0, lambda_drift: 0.0}          # I8_S5 재사용 (재학습 안 함)
+  delta_only: {lambda_delta: 0.3, lambda_drift: 0.0}
+  drift_only: {lambda_delta: 0.0, lambda_drift: 0.3}
+  both: {lambda_delta: 0.3, lambda_drift: 0.3}           # 사용자가 최종 제안한 형태
+applied_to: [FeatLSTM, FeatGRU, FeatTCN]
+caveat: >
+  huber_delta/alpha_w/p_w/K_anchor는 사용자 제안 문서의 "권장 초기 설정"을 그대로 채택한
+  1차값 — 별도 그리드 탐색(huber_delta, alpha_w, p_w) 전이므로 향후 ablation 후보로 남김.

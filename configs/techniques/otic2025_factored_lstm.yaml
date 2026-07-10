@@ -1,0 +1,28 @@
+# Factored-LSTM cell — Otic et al. (2025), "Optimized LSTM neural networks for
+# material damage predictions", Nuclear Engineering and Design.
+# 출처 논문: docs/papers/2025_Optimized LSTM neural networks for material damage predictions.pdf
+# 적용 실험: E7 (Computational Efficiency Analysis, 구 hardware-performance-analysis).
+name: otic2025_factored_lstm
+model_type: DL
+source_paper: "Otic et al. (2025), Nuclear Engineering and Design, docs/papers/2025_Optimized LSTM..."
+mechanism: >
+  표준 LSTM의 4개 게이트(i,f,o) + candidate cell(c~tilde) 가중치 행렬을 하나로 합친 뒤
+  (Stage 1), 그 결합 행렬을 저랭크 인수분해(Stage 2, Kuchaiev & Ginsburg 2018 기법 인용)해
+  파라미터 수를 O(dx*dh+dh^2)에서 O(r*(dx+dh))로 줄인다(r<min(dx,dh)).
+formula:
+  stage1: "[i_t,f_t,o_t,c~_t] = sigma(W*[x_t,h_{t-1}] + b)"
+  stage2_input_path: "z_x = U_x(W_x * x_t)"
+  stage2_hidden_path: "z_h = U_h(W_h * h_{t-1})"
+  gates: "[i_t,f_t,o_t,c~_t] = split(sigma_or_tanh(z_x + z_h + b))"
+  cell_update: "c_t = f_t*c_{t-1} + i_t*c~_t;  h_t = o_t*tanh(c_t)"
+hyperparameters:
+  rank_r: 32          # 논문 미명시("problem-dependent") — 자체 채택. hidden=256, INPUT_DIM=15 기준
+                        # rank=32는 표준 LSTM 대비 파라미터 대폭 절감(아래 note)을 목표로 선택
+  num_layers: 1        # 논문 원 실험도 단순 구성(2-layer/16-unit 토이 모델) — 우리는 공식
+                        # hidden_size(256)에 맞춰 1-layer로 단순화(엄격한 3-layer 재현 아님)
+  hidden_size: 256      # configs/models/featlstm.yaml과 동일(공식 아키텍처 기준 비교)
+caveat: >
+  논문은 정량적 RMSE/MAE를 전혀 보고하지 않음(정성적 "거의 동일한 예측" + 파라미터 40%
+  절감만 주장) — 재현할 목표 수치가 없어 우리 프로젝트의 표준 프로토콜(LOCV-15,
+  3-stat+C7R8, observed-VB-only, 5-seed, MSE, Adam)로 자체 평가. optimizer/lr/batch/epoch/
+  rank r 전부 논문 미명시 — 우리 project 표준값(Adam, lr=1e-3, 200 epoch)으로 대체.
