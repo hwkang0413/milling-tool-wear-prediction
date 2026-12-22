@@ -574,8 +574,8 @@ def main() -> None:
         "elapsed_sec": round(time_mod.time() - t0, 1),
         "timestamp": ts,
     }
-    (out_dir / "summary.json").write_text(json.dumps(summary, indent=2, ensure_ascii=False))
-    (out_dir / "logs" / "run.log").write_text("\n".join(log_lines))
+    (out_dir / "summary.json").write_text(json.dumps(summary, indent=2, ensure_ascii=False), encoding="utf-8")
+    (out_dir / "logs" / "run.log").write_text("\n".join(log_lines), encoding="utf-8")
     log(f"\nDone in {summary['elapsed_sec']}s → {out_dir}")
     print(f"EXECUTION_DIR={out_dir}", flush=True)
 

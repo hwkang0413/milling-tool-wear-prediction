@@ -337,7 +337,7 @@ def write_readme(out_root: Path, s14_exec: Path, both_exec: Path, family: pd.Dat
             "",
         ]
     )
-    (out_root / "README.md").write_text(readme)
+    (out_root / "README.md").write_text(readme, encoding="utf-8")
 
 
 def main() -> int:

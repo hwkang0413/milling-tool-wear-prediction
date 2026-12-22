@@ -230,8 +230,8 @@ def main():
                "feattcn_epochs": RNN_CFG["epochs"], "tcn_cfg": {k: list(v) if isinstance(v, tuple) else v for k, v in TCN_CFG.items()},
                "bnn_cfg": BNN_CFG, "locv_metrics": metric_df.to_dict("records"), "anchors": ANCHOR,
                "execution_dir": str(out), "elapsed_s": time_mod.time() - t0}
-    (out / "metrics" / "summary.json").write_text(json.dumps(summary, indent=2))
-    (out / "logs" / "run.log").write_text("\n".join(log_lines))
+    (out / "metrics" / "summary.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
+    (out / "logs" / "run.log").write_text("\n".join(log_lines), encoding="utf-8")
     log(f"\nDone in {time_mod.time()-t0:.0f}s → {out}")
 
 

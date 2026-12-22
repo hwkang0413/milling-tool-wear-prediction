@@ -615,7 +615,7 @@ summary = {
     }
 }
 
-with open(ANA / "summary.json", "w") as f:
+with open(ANA / "summary.json", "w", encoding="utf-8") as f:
     json.dump(summary, f, indent=2)
 
 log(f"\n{'='*60}")

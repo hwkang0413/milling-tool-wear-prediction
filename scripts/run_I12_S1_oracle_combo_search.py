@@ -253,7 +253,7 @@ def main():
         breakdown.to_string(index=False),
     ]
     comparison_text = "\n".join(comparison_lines)
-    (out_dir / "comparison.txt").write_text(comparison_text)
+    (out_dir / "comparison.txt").write_text(comparison_text, encoding="utf-8")
 
     # ── 콘솔 출력 ─────────────────────────────────────────────────────────────
     print()

@@ -143,7 +143,7 @@ def main() -> None:
                   "result until nested/held-out re-verification."),
     }
     (out / "logs").mkdir(parents=True, exist_ok=True)
-    (out / "logs" / "summary.json").write_text(json.dumps(summary, indent=2, ensure_ascii=False))
+    (out / "logs" / "summary.json").write_text(json.dumps(summary, indent=2, ensure_ascii=False), encoding="utf-8")
     print(f"\nBest: tau={best_row['tau']} RMSE={best_row['rmse']:.6f}")
     print(f"EXECUTION_DIR={out}")
 

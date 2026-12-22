@@ -390,7 +390,7 @@ def write_readme(out_root: Path, best: pd.DataFrame, delta_gain: pd.DataFrame) -
         "- `figures/i1_s6_s11_family_mean_rmse_by_condition.{png,svg}`",
         "",
     ]
-    (out_root / "README.md").write_text("\n".join(lines))
+    (out_root / "README.md").write_text("\n".join(lines), encoding="utf-8")
 
 
 def main() -> int:

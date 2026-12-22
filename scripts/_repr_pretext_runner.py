@@ -217,7 +217,7 @@ def run_experiment(exp_id, tag, title, pretext_label, pretrain_fn, default_pre_e
         "locv_metrics": metric_df.to_dict("records"),
         "anchors": ANCHOR, "execution_dir": str(out_dir), "total_elapsed_s": time_mod.time() - t_total,
     }
-    (out_dir / "metrics" / "summary.json").write_text(json.dumps(summary, indent=2))
-    (out_dir / "logs" / "run.log").write_text("\n".join(log_lines))
+    (out_dir / "metrics" / "summary.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
+    (out_dir / "logs" / "run.log").write_text("\n".join(log_lines), encoding="utf-8")
     log(f"\nDone in {time_mod.time()-t_total:.0f}s → {out_dir}")
     return out_dir

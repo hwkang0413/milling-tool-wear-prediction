@@ -237,7 +237,7 @@ def main() -> None:
         "sensitivity": res_df[["w_seq", "rmse", "delta_vs_07"]].to_dict("records"),
         "execution_dir": str(out),
     }
-    (out / "metrics" / "summary.json").write_text(json.dumps(summary, indent=2))
+    (out / "metrics" / "summary.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
     print(f"\nSaved → {out}")
 
 

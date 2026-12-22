@@ -330,8 +330,8 @@ def main():
         "best_model": best, "execution_dir": str(out_dir),
         "total_elapsed_s": time_mod.time() - t_total,
     }
-    (out_dir / "metrics" / "summary.json").write_text(json.dumps(summary, indent=2))
-    (out_dir / "logs" / "run.log").write_text("\n".join(log_lines))
+    (out_dir / "metrics" / "summary.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
+    (out_dir / "logs" / "run.log").write_text("\n".join(log_lines), encoding="utf-8")
     log(f"\nDone in {time_mod.time()-t_total:.0f}s → {out_dir}")
 
 

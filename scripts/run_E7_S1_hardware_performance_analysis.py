@@ -500,8 +500,8 @@ def main() -> None:
         "timestamp": ts,
         "summary": summary.to_dict(orient="records"),
     }
-    (out_dir / "logs" / "summary.json").write_text(json.dumps(meta, indent=2, ensure_ascii=False))
-    (out_dir / "logs" / "run.log").write_text("\n".join(log_lines))
+    (out_dir / "logs" / "summary.json").write_text(json.dumps(meta, indent=2, ensure_ascii=False), encoding="utf-8")
+    (out_dir / "logs" / "run.log").write_text("\n".join(log_lines), encoding="utf-8")
 
     log("\n=== Summary (sorted by ms/run) ===")
     for r in summary.itertuples(index=False):

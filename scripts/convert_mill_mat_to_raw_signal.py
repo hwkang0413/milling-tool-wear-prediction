@@ -53,7 +53,7 @@ def convert(mat_path: Path, out_path: Path) -> int:
     out_path.parent.mkdir(parents=True, exist_ok=True)
     header = ["case", "run", *SIGNAL_COLUMNS]
 
-    with out_path.open("w", newline="") as f:
+    with out_path.open("w", newline="", encoding="utf-8") as f:
         writer = csv.writer(f)
         writer.writerow(header)
         for rec in mill:

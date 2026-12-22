@@ -420,8 +420,8 @@ def main() -> None:
         "execution_dir": str(out),
         "total_elapsed_s": time_mod.time() - t_total,
     }
-    (out / "metrics" / "summary.json").write_text(json.dumps(summary, indent=2, default=str))
-    (out / "logs" / "run.log").write_text("\n".join(log_lines))
+    (out / "metrics" / "summary.json").write_text(json.dumps(summary, indent=2, default=str), encoding="utf-8")
+    (out / "logs" / "run.log").write_text("\n".join(log_lines), encoding="utf-8")
     log(f"\nDone in {time_mod.time()-t_total:.0f}s → {out}")
     print(f"EXECUTION_DIR={out}", flush=True)
 

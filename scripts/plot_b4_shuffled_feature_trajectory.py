@@ -421,7 +421,7 @@ def main() -> int:
                 "sequence position, making the temporal-order destruction explicit.",
                 "",
             ]
-        )
+        ), encoding="utf-8"
     )
 
     print(f"source={exec_dir}")

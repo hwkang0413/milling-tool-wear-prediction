@@ -244,7 +244,7 @@ def main() -> int:
             "",
         ]
     )
-    (out_root / "README.md").write_text(readme)
+    (out_root / "README.md").write_text(readme, encoding="utf-8")
 
     print(f"source={exec_dir}")
     print(f"output={out_root}")

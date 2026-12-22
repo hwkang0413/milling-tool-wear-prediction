@@ -474,8 +474,8 @@ def main() -> None:
         "arm_results": arm_results, "best_arm": best_arm, "best_rmse": best_rmse,
         "ref": REF, "elapsed_s": round(elapsed, 1),
     }
-    (out / "metrics" / "summary.json").write_text(json.dumps(summary, indent=2, ensure_ascii=False))
-    (out / "logs" / "run.log").write_text("\n".join(log_lines))
+    (out / "metrics" / "summary.json").write_text(json.dumps(summary, indent=2, ensure_ascii=False), encoding="utf-8")
+    (out / "logs" / "run.log").write_text("\n".join(log_lines), encoding="utf-8")
     log(f"\nDone → {out}")
 
 

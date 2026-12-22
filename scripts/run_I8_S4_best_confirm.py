@@ -45,7 +45,7 @@ def load_best_params(exec_dir: Path) -> dict:
     summary_path = exec_dir / "summary.json"
     if not summary_path.exists():
         raise FileNotFoundError(f"summary.json not found in {exec_dir}")
-    data = json.loads(summary_path.read_text())
+    data = json.loads(summary_path.read_text(encoding="utf-8"))
     return data["best_params"], data["model"], data.get("best_value")
 
 

@@ -235,7 +235,7 @@ def main():
         "aggregate": agg.set_index("kind").to_dict("index"),
         "execution_dir": str(out),
     }
-    (out / "summary.json").write_text(json.dumps(summary, indent=2, ensure_ascii=False))
+    (out / "summary.json").write_text(json.dumps(summary, indent=2, ensure_ascii=False), encoding="utf-8")
     print(json.dumps(summary["aggregate"], indent=2, ensure_ascii=False))
     print("\nOUT:", out)
 

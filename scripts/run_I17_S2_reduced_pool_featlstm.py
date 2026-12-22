@@ -177,7 +177,7 @@ def main() -> None:
 
     log("=== I17_S2: Reduced (deduplicated) feature pool FeatLSTM ===")
 
-    s1_summary = json.loads((S1_EXEC / "logs" / "summary.json").read_text())
+    s1_summary = json.loads((S1_EXEC / "logs" / "summary.json").read_text(encoding="utf-8"))
     redundant_groups = s1_summary["redundant_groups"]
     feature_matrix = pd.read_csv(S1_EXEC / "metrics" / "feature_matrix.csv")
     all_cols = [c for c in feature_matrix.columns if c not in ("case", "run")]

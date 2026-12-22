@@ -85,7 +85,7 @@ def _entry_rows(e: dict) -> list[dict]:
 
 
 def main() -> int:
-    data = yaml.safe_load(LEDGER.read_text())
+    data = yaml.safe_load(LEDGER.read_text(encoding="utf-8"))
     exps = data["experiments"]
 
     rows: list[dict] = []

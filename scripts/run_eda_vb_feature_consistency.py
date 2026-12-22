@@ -170,7 +170,7 @@ def main():
 
     for k in keys:
         res[k].pop("_pairs")
-    (out / "summary.json").write_text(json.dumps({"n": len(rows), "K": K, "results": res}, indent=2))
+    (out / "summary.json").write_text(json.dumps({"n": len(rows), "K": K, "results": res}, indent=2), encoding="utf-8")
     pd.DataFrame([{"repr": k, **{m: res[k][m] for m in
                   ("spearman_fd_vd", "knn_cross_dvb", "knn_within_dvb", "random_dvb", "knn_cross_vs_random")}}
                   for k in keys]).to_csv(out / "consistency_metrics.csv", index=False)

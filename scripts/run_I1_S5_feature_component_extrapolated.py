@@ -329,8 +329,8 @@ def main() -> None:
                "elapsed_s": round(time_mod.time() - t_total, 1),
                "metrics": met[["model_type", "condition", "rmse_mean", "rmse_std",
                                "r2_mean", "mae_mean"]].to_dict("records")}
-    (out_dir / "logs" / "summary.json").write_text(json.dumps(summary, indent=2, ensure_ascii=False))
-    (out_dir / "logs" / "run_log.txt").write_text("\n".join(log_lines))
+    (out_dir / "logs" / "summary.json").write_text(json.dumps(summary, indent=2, ensure_ascii=False), encoding="utf-8")
+    (out_dir / "logs" / "run_log.txt").write_text("\n".join(log_lines), encoding="utf-8")
     log(f"\nDone in {summary['elapsed_s']}s → {out_dir}")
     print(f"EXECUTION_DIR={out_dir}", flush=True)
 

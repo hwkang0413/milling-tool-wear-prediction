@@ -390,10 +390,10 @@ def main() -> None:
         "ref": REF,
         "elapsed_s": round(elapsed, 1),
     }
-    with open(out / "metrics" / "summary.json", "w") as f:
+    with open(out / "metrics" / "summary.json", "w", encoding="utf-8") as f:
         json.dump(summary, f, indent=2, ensure_ascii=False)
 
-    (out / "logs" / "run.log").write_text("\n".join(log_lines))
+    (out / "logs" / "run.log").write_text("\n".join(log_lines), encoding="utf-8")
     log(f"\nDone in {elapsed:.1f}s -> {out}")
 
 

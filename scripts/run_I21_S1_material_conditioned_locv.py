@@ -53,7 +53,7 @@ STEEL     = [5, 7, 8, 13, 14, 15, 16]
 
 
 def load_best_params() -> dict:
-    data = json.loads((I8_S4_DIR / "logs" / "summary.json").read_text())
+    data = json.loads((I8_S4_DIR / "logs" / "summary.json").read_text(encoding="utf-8"))
     return data["results"]["FeatLSTM"]["best_params"]
 
 
