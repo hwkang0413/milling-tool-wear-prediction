@@ -1,102 +1,135 @@
-# Milling Tool-Wear Prediction (NASA Ames + PHM2010)
+# Milling Tool Wear Prediction
 
-공구 마모량(VB, flank wear) 예측 연구 코드베이스. 핵심 가설은
-**run 간 순차 의존성을 모델링하는 run-sequence 모델(RNN/LSTM/GRU)** 이
-**run을 독립적으로 처리하는 run-independent 모델(RF/Ridge/SVR/XGBoost)** 대비
-낮은 LOCV(Leave-One-Case-Out) RMSE를 달성하는지를 두 데이터셋에서 검증하는 것이다.
+> A research framework that tests whether modeling the order of machining runs improves tool wear prediction.
 
-- **NASA Ames Milling**: VB \[mm\], 15개 case(case 6 제외), Delta+Meta 3-stat feature
-- **PHM2010**: VB_max = max(VB_flute_1, VB_flute_2, VB_flute_3) \[µm\], case 1/4/6, raw 통계 feature
+| | |
+|---|---|
+| **Type** | Research project |
+| **Period** | May 2026 – Jul 2026 |
+| **Stack** | Python 3.12, PyTorch, scikit-learn, XGBoost, pandas |
 
----
+## Overview
 
-## 1. 요구 사항
+Flank wear (VB) on a milling tool grows from one run to the next, yet many models predict it from each run in isolation. This project compares two approaches under the same protocol:
 
-- **Python 3.12** (개발·검증 환경: 3.12 / Linux·WSL2)
-- GPU는 선택 사항 — torch가 CUDA 가용 시 자동 사용, 없으면 CPU로 동작
+- **Run-sequence models** (RNN, LSTM, GRU, TCN), which use the features of earlier runs
+- **Run-independent models** (Ridge, Random Forest, SVR, XGBoost), which treat every run separately
 
-## 2. 설치
+The main hypothesis is that run-sequence models reach a lower RMSE in leave-one-case-out validation (LOCV), where each test tool is unseen during training.
+
+## Key Features
+
+- **Two public datasets**: NASA Ames Milling and PHM2010.
+- **One protocol for every model**: shared features, folds, seeds, and metrics.
+- **Relative features**: each run is described by its change from the first run of the same tool, plus cutting conditions.
+- **Tracked experiments**: `experiments/ledger.yaml` records each experiment and its status, and leaderboards are generated from it.
+
+| Dataset | Target | Cases | Features |
+|---|---|---|---|
+| NASA Ames Milling | VB (mm) | 15 (case 6 excluded) | Change in RMS, standard deviation, and absolute maximum, plus cutting conditions |
+| PHM2010 | Maximum VB of three flutes (µm) | 3 (cases 1, 4, 6) | 70 statistics (7 sensors × 10) |
+
+## Results
+
+NASA Ames, 15-fold LOCV, official baseline protocol (experiment B1_S12):
+
+| Model | Type | RMSE (mm) |
+|---|---|---|
+| **LSTM on run features** | Run-sequence | **0.0930** |
+| Carry-forward (previous measured VB) | Reference | 0.0964 |
+| GRU on run features | Run-sequence | 0.0966 |
+| WDCNN on raw signals | Learned representation | 0.1086 |
+| TCN on run features | Run-sequence | 0.1087 |
+
+Shuffling the run order (experiment B4_S3) raised the RMSE of the LSTM by 63.3%, the GRU by 66.6%, and the TCN by 19.7%, which indicates that these models do use the order of runs.
+
+The [leaderboards](./leaderboards/README.md) also list ensembles with a lower RMSE. The research notes flag several of them for an audit of possible use of future information, so they are not quoted here.
+
+## Architecture
+
+```
+raw signals ── features per run ── change from first run ──┬── run-sequence models ────┬── LOCV ── leaderboard
+                                                           └── run-independent models ─┘
+```
+
+Methods and decisions are documented in [docs/ICTC2026_methods_and_results.md](./docs/ICTC2026_methods_and_results.md) (Korean), and notation in [docs/notation.md](./docs/notation.md).
+
+## Repository Structure
+
+```
+milling-tool-wear-prediction/
+├── configs/                        # Protocol, model, and technique settings
+├── datasets/                       # NASA and PHM2010 metadata and features
+├── docs/                           # Research notes
+├── experiments/                    # Ledger, registry, and analysis outputs
+├── leaderboards/                   # Generated result tables
+├── milling_experiment_framework/   # Reusable package
+├── scripts/                        # Entry points (run_*, analyze_*, plot_*)
+└── tests/
+```
+
+## Getting Started
+
+### Prerequisites
+
+- Python 3.12
+- A GPU is optional. PyTorch falls back to the CPU.
+
+### Installation
 
 ```bash
-git clone <repo-url>
-cd 02_milling_v2
-
+git clone https://github.com/hwkang0413/milling-tool-wear-prediction.git
+cd milling-tool-wear-prediction
 python3.12 -m venv .venv
 source .venv/bin/activate          # Windows: .venv\Scripts\activate
-
-pip install --upgrade pip
 pip install -r requirements.txt
 ```
 
-> CUDA 빌드의 torch가 필요하면 https://pytorch.org/get-started/locally/ 의
-> 플랫폼별 명령으로 torch를 따로 설치한 뒤 나머지를 `pip install -r requirements.txt` 한다.
+For a specific CUDA build, install PyTorch first by following the [official guide](https://pytorch.org/get-started/locally/).
 
-설치 검증:
-
-```bash
-python3 -c "import numpy, pandas, sklearn, torch, xgboost; print('ok', torch.cuda.is_available())"
-```
-
-## 3. 데이터
-
-| 파일 | 저장소 포함 | 비고 |
+| Data | Included | Needed for |
 |---|---|---|
-| `datasets/nasa/process_info.csv` | ✅ | case/run/VB/공정 메타 |
-| `datasets/phm2010/process_info.csv` | ✅ | case/run/VB_flute_1·2·3 |
-| `datasets/phm2010/feature_vector.csv` | ✅ | 70 통계 feature (7 sensor × 10 stat) |
-| `datasets/nasa/cutting_segment*/` | ✅ | 절삭 구간 분할 CSV |
-| `datasets/nasa/raw_signal.csv` | ❌ (gitignored, ~119 MB) | 원시 센서 신호 |
-| `datasets/phm2010/raw_signal.csv` | ❌ (gitignored, ~11 GB) | 원시 센서 신호 |
+| `datasets/phm2010/feature_vector.csv`, `process_info.csv` | Yes | PHM2010 feature experiments |
+| `datasets/nasa/process_info.csv`, `cutting_segment_index.csv` | Yes | NASA experiments |
+| `datasets/nasa/raw_signal.csv` (about 119 MB) | No | NASA experiments |
+| `datasets/phm2010/raw_signal.csv` (about 11 GB) | No | PHM2010 raw-signal models |
 
-**중요**: PHM2010 feature 기반 실험(B1, E5 등)은 저장소에 포함된 CSV만으로
-`raw_signal.csv` 없이 그대로 실행된다. 원시 신호는 NASA H-시리즈 및 signal 모델
-(`build_feat_cache`, SignalCNN/GRU 등)에서만 필요하며, 별도로 확보해
-위 경로에 두어야 한다.
+### Usage
 
-## 4. 실행 예시
-
-모든 스크립트는 **저장소 루트에서** 실행한다 (스크립트가 루트를 `sys.path`에 추가).
-결과는 `experiments/executions/<EXP>/<SCN>/<timestamp>_*/` 에 기록된다 (gitignored).
+Run all commands from the repository root. Results are written to `experiments/executions/`, which Git ignores.
 
 ```bash
-# PHM2010 feature baseline (9 모델, LOCV-3) — raw_signal 불필요
-python3 scripts/run_B1_S1_phm2010_feature_baseline.py
+# PHM2010 baseline with nine models (no raw signals needed)
+python scripts/run_B1_S1_phm2010_feature_baseline.py
 
-# PHM2010 Delta-feature 실험 (raw / delta / raw+delta)
-python3 scripts/run_E5_S1_phm2010_delta_feature.py
+# PHM2010 with raw, relative, and combined features
+python scripts/run_E5_S1_phm2010_delta_feature.py
 
-# PHM2010 flute-label 증강 실험 (Arm A / Arm B)
-python3 scripts/run_B1_S2_phm2010_flute_augment.py
+# PHM2010 with per-flute label augmentation
+python scripts/run_B1_S2_phm2010_flute_augment.py
 ```
 
-테스트:
+To run the tests:
 
 ```bash
-python3 -m pytest tests/ -q
+pip install pytest lightgbm
+python -m pytest tests/ -q \
+    --ignore=tests/test_migrate_execution_dirs.py \
+    --ignore=tests/test_feature_gru_smoke.py
 ```
 
-## 5. 저장소 구조
+## Limitations
 
-```
-scripts/                     실험 진입점 (run_*.py / analyze_*.py / plot_*.py)
-milling_experiment_framework/  재사용 프레임워크 패키지 (별도 설치 불필요)
-datasets/                    nasa/ , phm2010/  (대용량 raw_signal은 gitignored)
-experiments/                 실행 산출물 (executions/는 gitignored)
-configs/                     실험 설정
-leaderboards/                결과 요약 / README
-tests/                       pytest
-docs/                        문서
-```
+- The two ignored test files import scripts that are no longer in the repository. Two other tests fail because `configs/experiments/exp001_cnn1d_smoke.yaml` is missing, and one path test fails on Windows only.
+- Of the 15 NASA cases, 14 share their cutting conditions with another case, so the results measure generalization to new tools rather than to new conditions.
+- Some analysis scripts contain absolute paths from the development machine.
 
-## 6. 주의 사항 (심볼릭 링크)
+## Team
 
-이 저장소에는 개발 환경에 종속된 심볼릭 링크가 있다. 독립 clone에서는 깨질 수 있다.
+Hyunwoo Kang
 
-- **`eda` → `../02_milling/eda/`** : 형제 디렉터리를 가리키는 추적된 링크.
-  단독 clone에서는 깨지며, EDA·플롯 스크립트 4종
-  (`plot_segment_sensor_overlays*.py`, `run_H1_S8_*`, `run_H7_S1_*`)만 이를 참조한다.
-  **핵심 실험 러너는 영향 없음.** 필요 시 해당 경로의 EDA 자산을 별도로 마련한다.
-- **`obsidian` → 개인 Obsidian vault (절대경로)** : gitignored 이므로 clone에
-  포함되지 않는다. 노트 동기화용일 뿐 코드 실행과 무관하다.
+## License and Acknowledgements
 
-GPU가 없으면 sequence 모델은 자동으로 CPU에서 동작한다 (학습 시간만 증가).
+Released under the MIT License. See [LICENSE](./LICENSE).
+
+The data come from the NASA Ames milling dataset and the PHM Society 2010 data challenge.
