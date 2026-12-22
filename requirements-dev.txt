@@ -1,0 +1,7 @@
+# Tests, and packages that only a few scripts use
+-r requirements.txt
+
+pytest
+lightgbm   # one model of the H2 and H6 experiments
+optuna     # hyperparameter search of I8
+gplearn    # symbolic regression of B1_S8

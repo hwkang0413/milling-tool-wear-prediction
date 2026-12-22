@@ -63,9 +63,11 @@ milling-tool-wear-prediction/
 ├── docs/                           # Research notes
 ├── experiments/                    # Ledger, registry, and analysis outputs
 ├── leaderboards/                   # Generated result tables
-├── milling_experiment_framework/   # Reusable package
+├── milling_experiment_framework/   # Reusable package (shared/ holds the code common to the scripts)
 ├── scripts/                        # Entry points (run_*, analyze_*, plot_*)
-└── tests/
+├── tests/
+├── requirements.txt
+└── requirements-dev.txt            # Tests and packages of single scripts
 ```
 
 ## Getting Started
@@ -109,20 +111,23 @@ python scripts/run_E5_S1_phm2010_delta_feature.py
 python scripts/run_B1_S2_phm2010_flute_augment.py
 ```
 
+On Windows, set `PYTHONUTF8=1` if you redirect the output of a script to a file.
+
+Many NASA scripts have a `--smoke` option that runs a short version first.
+
 To run the tests:
 
 ```bash
-pip install pytest lightgbm
-python -m pytest tests/ -q \
-    --ignore=tests/test_migrate_execution_dirs.py \
-    --ignore=tests/test_feature_gru_smoke.py
+pip install -r requirements-dev.txt
+python -m pytest tests/ -q
 ```
 
 ## Limitations
 
-- The two ignored test files import scripts that are no longer in the repository. Two other tests fail because `configs/experiments/exp001_cnn1d_smoke.yaml` is missing, and one path test fails on Windows only.
+- Two test files are skipped because they test scripts that are no longer in the repository.
 - Of the 15 NASA cases, 14 share their cutting conditions with another case, so the results measure generalization to new tools rather than to new conditions.
-- Some analysis scripts contain absolute paths from the development machine.
+- Each script records one experiment with its own settings, so similar training loops still appear in many scripts.
+- Some analysis and ensemble scripts read the results of an earlier experiment from `experiments/executions/`, which is not included. Run that experiment first.
 
 ## Team
 
