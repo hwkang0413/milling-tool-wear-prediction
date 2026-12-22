@@ -13,9 +13,9 @@ import matplotlib.ticker as mticker
 from pathlib import Path
 
 # ── paths ─────────────────────────────────────────────────────────────────────
-EXEC_DIR = Path(
-    "/home/hwkang/manufacturing_data_exercise/02_milling_v2"
-    "/experiments/executions/I5/S1/2026-06-26_105338_noise_all_b1"
+ROOT = Path(__file__).resolve().parents[1]
+EXEC_DIR = ROOT / (
+    "experiments/executions/I5/S1/2026-06-26_105338_noise_all_b1"
 )
 FIG_DIR = EXEC_DIR / "figures"
 FIG_DIR.mkdir(exist_ok=True)
