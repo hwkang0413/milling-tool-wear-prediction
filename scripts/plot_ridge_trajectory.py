@@ -25,6 +25,7 @@ from sklearn.preprocessing import StandardScaler
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
+from milling_experiment_framework.shared.signals import extract_features, parse_signal
 
 CASE_SCOPE    = [1, 2, 3, 4, 5, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]
 SENSORS       = ["smcAC", "smcDC", "vib_table", "vib_spindle", "AE_table", "AE_spindle"]
@@ -48,18 +49,6 @@ def label_to_mask(label):
     for abbr in label.split("+"):
         mask |= (1 << ABBR_TO_IDX[abbr])
     return mask
-
-
-def parse_signal(value):
-    arr = np.fromstring(str(value).strip()[1:-1], sep=",", dtype=np.float64)
-    return np.nan_to_num(arr, nan=0.0, posinf=0.0, neginf=0.0)
-
-
-def extract_features(arr):
-    arr = np.asarray(arr, dtype=np.float64)
-    if arr.size == 0:
-        arr = np.zeros(1)
-    return np.array([np.mean(arr), np.sqrt(np.mean(arr ** 2)), np.std(arr), np.abs(arr).max()])
 
 
 def preprocess(process):

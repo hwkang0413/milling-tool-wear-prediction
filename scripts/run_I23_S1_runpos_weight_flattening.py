@@ -56,6 +56,7 @@ from _artifacts import (  # noqa: E402
     plot_case_trajectories, locv_metrics_from_predictions, locv_metrics_excluding_case1,
     inference_timer,
 )
+from milling_experiment_framework.shared.metrics import macro_rmse  # noqa: E402
 
 SEEDS = [0, 1, 2, 3, 4]
 TAU_BEST = 0.007                              # I16_S1/S2 확정 sweet spot
@@ -110,13 +111,6 @@ def run_locv_with_weights(cache, vb_map, meta_map, runpos, prior: torch.Tensor, 
                 "y_true": np.array([vb_map[(tc, r)] for r in test_runs]),
             }
     return per_fold
-
-
-def macro_rmse(rows: list[dict]) -> float:
-    df = pd.DataFrame(rows)
-    rs = [float(np.sqrt(mean_squared_error(g["vb_true"], g["vb_pred"])))
-          for _, g in df[df["observed"]].groupby("case") if len(g)]
-    return float(np.mean(rs)) if rs else float("nan")
 
 
 def main() -> None:

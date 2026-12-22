@@ -53,6 +53,8 @@ from run_B1_S7_all16_official_baseline import (  # noqa: E402
     CASE_SCOPE, SENSORS_4, EXCLUDED_RUNS, EXTRAPOLATED_RUNS, NON_OBSERVED_RUNS,
     META_FEATURES, THRESH, SEEDS as _SEEDS_SHARED, preprocess, obs_mask, parse_signal,
 )
+from milling_experiment_framework.shared.sequences import cases_to_df  # noqa: E402
+from milling_experiment_framework.shared.signals import extract_features  # noqa: E402
 
 SEEDS = list(_SEEDS_SHARED)
 MODELS = ["FeatLSTM", "FeatGRU", "XGBoost", "RandomForest"]
@@ -86,14 +88,6 @@ XGB_CFG = dict(learning_rate=_xgb_cfg["learning_rate"], n_estimators=_xgb_cfg["n
 _rf_cfg = load_model_config("random_forest")["hyperparameters"]
 RF_CFG = dict(n_estimators=_rf_cfg["n_estimators"], max_depth=_rf_cfg["max_depth"],
               n_jobs=_rf_cfg["n_jobs"])
-
-
-def extract_features(arr: np.ndarray) -> np.ndarray:
-    arr = np.asarray(arr, dtype=np.float64)
-    if arr.size == 0:
-        arr = np.zeros(1)
-    return np.array([np.mean(arr), np.sqrt(np.mean(arr ** 2)), np.std(arr), np.abs(arr).max()],
-                     dtype=np.float64)
 
 
 def build_raw_cache(signal_df, proc_clean):
@@ -150,17 +144,6 @@ def build_sequences(raw_cache, first_run, proc_clean, use_raw, use_delta, use_me
                     "runs": np.array([x["run"] for x in rs], dtype=int),
                     "n_runs": len(rs)}
     return cases
-
-
-def cases_to_df(cases):
-    rows = []
-    for c, info in cases.items():
-        for i in range(info["n_runs"]):
-            rec = {"case_id": c, "run": int(info["runs"][i]), "VB": float(info["vb"][i])}
-            for k, v in enumerate(info["seq"][i]):
-                rec[f"f{k}"] = float(v)
-            rows.append(rec)
-    return pd.DataFrame(rows)
 
 
 class DeltaMetaRNN(nn.Module):

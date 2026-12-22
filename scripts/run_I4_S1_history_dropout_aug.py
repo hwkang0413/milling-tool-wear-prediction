@@ -52,6 +52,8 @@ if str(ROOT) not in sys.path:
 sys.path.insert(0, str(ROOT / "scripts"))
 from _artifacts import (collect, save_predictions, plot_case_trajectories,  # noqa: E402
                         locv_metrics_from_predictions)
+from milling_experiment_framework.shared.sequences import pad_sequences as _pad_batch  # noqa: E402
+from milling_experiment_framework.shared.signals import extract_features, parse_signal  # noqa: E402
 
 # ─── Constants (control variables) ──────────────────────────────────────────────
 CASE_SCOPE    = [1, 2, 3, 4, 5, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]
@@ -78,21 +80,6 @@ RNN_CFG = dict(
 
 
 # ─── Utils ──────────────────────────────────────────────────────────────────────
-def parse_signal(value: object) -> np.ndarray:
-    arr = np.fromstring(str(value).strip()[1:-1], sep=",", dtype=np.float64)
-    return np.nan_to_num(arr, nan=0.0, posinf=0.0, neginf=0.0)
-
-
-def extract_features(arr: np.ndarray) -> np.ndarray:
-    arr = np.asarray(arr, dtype=np.float64)
-    if arr.size == 0:
-        arr = np.zeros(1)
-    return np.array(
-        [np.mean(arr), np.sqrt(np.mean(arr ** 2)), np.std(arr), np.abs(arr).max()],
-        dtype=np.float64,
-    )
-
-
 def preprocess(process: pd.DataFrame) -> pd.DataFrame:
     df = process.copy().sort_values(["case", "run"]).reset_index(drop=True)
     min_run = df.groupby("case")["run"].transform("min")
@@ -200,13 +187,6 @@ class DeltaMetaRNN(nn.Module):
         out, _ = self.rnn(packed)
         out, _ = nn.utils.rnn.pad_packed_sequence(out, batch_first=True)
         return self.head(out).squeeze(-1)               # [B, T] (padded)
-
-
-def _pad_batch(feats: list[np.ndarray], device: torch.device):
-    tensors = [torch.tensor(f, dtype=torch.float32) for f in feats]
-    lengths = torch.tensor([len(f) for f in feats])
-    x = nn.utils.rnn.pad_sequence(tensors, batch_first=True, padding_value=0.0)
-    return x.to(device), lengths
 
 
 def fit_predict(

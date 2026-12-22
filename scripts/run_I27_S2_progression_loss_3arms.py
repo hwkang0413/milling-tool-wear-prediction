@@ -58,6 +58,11 @@ from run_I5_S2_noise_aug_all_b1_3stat import (  # noqa: E402
 )
 from _artifacts import collect, locv_metrics_from_predictions  # noqa: E402
 from _i8_hpo_runner import DeltaMetaRNNParam, _pad_seq_batch  # noqa: E402
+from milling_experiment_framework.shared.metrics import (  # noqa: E402
+    delta_huber_loss,
+    mse_on_mask,
+    split_model_arm,
+)
 
 SEEDS = [0, 1, 2, 3, 4]
 EPOCHS = 200
@@ -107,24 +112,6 @@ def label_mse_reference(models: list[str], seeds: list[int]) -> pd.DataFrame:
     df = df[df["model"].isin(models) & df["seed"].isin(seeds)].copy()
     df["model"] = df["model"].map(lambda m: f"{m}::mse_only")
     return df
-
-
-def delta_huber_loss(pred: torch.Tensor, target: torch.Tensor, mask: torch.Tensor) -> torch.Tensor:
-    losses = []
-    for b in range(pred.shape[0]):
-        valid_idx = torch.nonzero(mask[b], as_tuple=False).flatten()
-        if valid_idx.numel() < 2:
-            continue
-        p = pred[b, valid_idx]
-        y = target[b, valid_idx]
-        losses.append(nn.functional.smooth_l1_loss(p[1:] - p[:-1], y[1:] - y[:-1]))
-    if not losses:
-        return torch.zeros((), device=pred.device)
-    return torch.stack(losses).mean()
-
-
-def mse_on_mask(pred: torch.Tensor, target: torch.Tensor, mask: torch.Tensor) -> torch.Tensor:
-    return ((pred[mask] - target[mask]) ** 2).mean()
 
 
 def make_padded_batch(
@@ -212,14 +199,6 @@ def fit_predict_progression_loss(
     with torch.no_grad():
         pred = model(xt, lt).squeeze(0).cpu().numpy() * ysd + ymu
     return np.clip(pred, 0.0, None)
-
-
-def split_model_arm(metrics: pd.DataFrame) -> pd.DataFrame:
-    out = metrics.copy()
-    parts = out["model"].str.split("::", n=1, expand=True)
-    out.insert(0, "base_model", parts[0])
-    out.insert(1, "arm", parts[1])
-    return out.drop(columns=["model"])
 
 
 def add_deltas(metrics: pd.DataFrame) -> pd.DataFrame:

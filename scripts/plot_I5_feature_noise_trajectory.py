@@ -27,6 +27,7 @@ import matplotlib.patches as mpatches
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
+from milling_experiment_framework.shared.signals import parse_signal
 
 # ── constants (I5_S1과 동일) ───────────────────────────────────────────────────
 CASE_SCOPE    = [1, 2, 3, 4, 5, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]
@@ -62,11 +63,6 @@ VIZ_CASES = [1, 11]     # Case 1: easy(17 runs), Case 11: hard(23 runs)
 N_SAMPLES  = 10          # noise realizations per alpha for trajectory overlay
 
 # ── data loading helpers ───────────────────────────────────────────────────────
-def parse_signal(value: object) -> np.ndarray:
-    arr = np.fromstring(str(value).strip()[1:-1], sep=",", dtype=np.float64)
-    return np.nan_to_num(arr, nan=0.0, posinf=0.0, neginf=0.0)
-
-
 def extract_features(arr: np.ndarray) -> np.ndarray:
     arr = np.asarray(arr, dtype=np.float64)
     if arr.size == 0:

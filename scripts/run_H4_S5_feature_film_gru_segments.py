@@ -36,25 +36,11 @@ from scripts.run_H4_S5_feature_gru_hpo import (  # noqa: E402
     fit_predict_gru,
     preprocess,
 )
+from milling_experiment_framework.shared.signals import extract_features, parse_signal  # noqa: E402
 
 SEGMENT_CSV = ROOT / "datasets/nasa/cutting_segment_index.csv"
 SEGMENTS = ("Full", "Entry_Steady")
 DEFAULT_SENSORS = SENSORS
-
-
-def parse_signal(value: object) -> np.ndarray:
-    arr = np.fromstring(str(value).strip()[1:-1], sep=",", dtype=np.float64)
-    return np.nan_to_num(arr, nan=0.0, posinf=0.0, neginf=0.0)
-
-
-def extract_features(arr: np.ndarray) -> np.ndarray:
-    arr = np.asarray(arr, dtype=np.float64)
-    if arr.size == 0:
-        arr = np.zeros(1)
-    return np.array(
-        [np.mean(arr), np.sqrt(np.mean(arr**2)), np.std(arr), np.abs(arr).max()],
-        dtype=np.float64,
-    )
 
 
 def delta_col_names(sensors: list[str]) -> list[str]:

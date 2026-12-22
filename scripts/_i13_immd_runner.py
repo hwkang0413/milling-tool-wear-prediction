@@ -44,6 +44,7 @@ from run_I5_S1_noise_aug_all_b1 import (  # noqa: E402
     obs_mask,
     raw_to_delta_meta,
 )
+from milling_experiment_framework.shared.sequences import pad_sequences as _pad_seq_batch  # noqa: E402
 
 EPOCHS = 200
 GRAD_CLIP = 1.0
@@ -152,13 +153,6 @@ class FeatTCNIMMD(nn.Module):
         feat = self.tcn(x)                  # [B,C,T]
         pred = self.head(feat).squeeze(1)   # [B,T]
         return pred, feat.transpose(1, 2)   # [B,T,C]
-
-
-def _pad_seq_batch(seqs: list[np.ndarray], device: torch.device):
-    tensors = [torch.tensor(s, dtype=torch.float32) for s in seqs]
-    lengths = torch.tensor([len(s) for s in seqs])
-    x = nn.utils.rnn.pad_sequence(tensors, batch_first=True, padding_value=0.0)
-    return x.to(device), lengths
 
 
 def fit_predict_rnn_immd(

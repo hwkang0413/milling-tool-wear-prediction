@@ -45,6 +45,7 @@ from run_B1_S7_all16_official_baseline import (  # noqa: E402
     CASE_SCOPE, SENSORS_4, EXCLUDED_RUNS, EXTRAPOLATED_RUNS, NON_OBSERVED_RUNS,
     META_FEATURES, THRESH, SEEDS as _SEEDS_SHARED, preprocess, obs_mask, parse_signal,
 )
+from milling_experiment_framework.shared.sequences import cases_to_df  # noqa: E402
 
 SEEDS = list(_SEEDS_SHARED)
 MODELS = ["FeatLSTM", "FeatGRU", "XGBoost", "RandomForest"]
@@ -132,17 +133,6 @@ def build_delta_meta(raw_cache, first_run, proc_clean, n_sensor_feats):
                     "runs": np.array([x["run"] for x in rs], dtype=int),
                     "n_runs": len(rs)}
     return cases
-
-
-def cases_to_df(cases):
-    rows = []
-    for c, info in cases.items():
-        for i in range(info["n_runs"]):
-            rec = {"case_id": c, "run": int(info["runs"][i]), "VB": float(info["vb"][i])}
-            for k, v in enumerate(info["seq"][i]):
-                rec[f"f{k}"] = float(v)
-            rows.append(rec)
-    return pd.DataFrame(rows)
 
 
 class DeltaMetaRNN(nn.Module):

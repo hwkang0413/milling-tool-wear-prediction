@@ -34,9 +34,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 import torch
-import torch.nn as nn
 import torch.nn.functional as F
-from sklearn.metrics import mean_squared_error
 
 ROOT = Path(__file__).resolve().parents[1]
 for _p in (str(ROOT), str(ROOT / "scripts")):
@@ -46,6 +44,12 @@ for _p in (str(ROOT), str(ROOT / "scripts")):
 from run_I5_S1_noise_aug_all_b1 import CASE_SCOPE, NON_OBSERVED_RUNS, META_FEATURES, preprocess  # noqa: E402
 from _i16_pool_cache import load_pool_df, ALL_MODELS, N_BASE, FAMILY_RMSE  # noqa: E402
 from _artifacts import plot_case_trajectories  # noqa: E402
+from milling_experiment_framework.shared.gating import (  # noqa: E402
+    make_gate_feature as make_feature,
+    predict_gate,
+)
+from milling_experiment_framework.shared.metrics import macro_rmse_df  # noqa: E402
+from milling_experiment_framework.shared.networks import GatingNet  # noqa: E402
 
 SEEDS = [0, 1, 2, 3, 4]
 LAMBDA_KL = 1.0
@@ -63,25 +67,6 @@ def compute_prior(tau: float) -> np.ndarray:
     z = z - z.max()
     w = np.exp(z)
     return w / w.sum()
-
-
-# ── GatingNet (B5_S8/I6/I11과 동일 구조) ────────────────────────────────────────
-class GatingNet(nn.Module):
-    def __init__(self, in_dim: int, n_base: int, hidden: int, dropout: float) -> None:
-        super().__init__()
-        self.net = nn.Sequential(
-            nn.Linear(in_dim, hidden), nn.ReLU(), nn.Dropout(dropout),
-            nn.Linear(hidden, hidden), nn.ReLU(),
-            nn.Linear(hidden, n_base),
-        )
-
-    def forward(self, x: torch.Tensor) -> torch.Tensor:
-        return torch.softmax(self.net(x), dim=-1)
-
-
-def make_feature(preds: np.ndarray, runpos: float, meta: np.ndarray) -> np.ndarray:
-    D = float(np.std(preds))
-    return np.concatenate([preds, [D, runpos], meta]).astype(np.float64)
 
 
 def train_gate(X, P, y, prior: torch.Tensor, device, seed: int):
@@ -107,13 +92,6 @@ def train_gate(X, P, y, prior: torch.Tensor, device, seed: int):
         (mse + LAMBDA_KL * kl).backward()
         opt.step(); sch.step()
     return net, mu, sd
-
-
-def predict_gate(net, mu, sd, X, P, device):
-    net.eval()
-    with torch.no_grad():
-        w = net(torch.tensor((X - mu) / sd, dtype=torch.float32, device=device)).cpu().numpy()
-    return w, (w * P).sum(axis=1)
 
 
 def build_cache(pool_df: pd.DataFrame) -> dict:
@@ -183,12 +161,6 @@ def run_locv(cache, vb_map, meta_map, runpos, prior: torch.Tensor, device) -> di
                             "y_true": vb_map[(tc, r)], "y_final": float(y_te[i])})
         seed_frames[seed] = pd.DataFrame(rows)
     return seed_frames
-
-
-def macro_rmse_df(df: pd.DataFrame) -> float:
-    rs = [float(np.sqrt(mean_squared_error(g["y_true"], g["y_final"])))
-          for _, g in df[df["observed"]].groupby("case") if len(g)]
-    return float(np.mean(rs)) if rs else float("nan")
 
 
 def main() -> None:

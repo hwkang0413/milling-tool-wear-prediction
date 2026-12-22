@@ -38,7 +38,6 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 import torch
-from sklearn.metrics import mean_squared_error
 
 ROOT = Path(__file__).resolve().parents[1]
 for _p in (str(ROOT), str(ROOT / "scripts")):
@@ -53,6 +52,7 @@ import _i16_pool_cache_leakagefree_3stat as pool  # noqa: E402
 from run_I16_S1_full_pool_gating import build_cache, make_feature, train_gate, predict_gate  # noqa: E402
 from run_I23_S2_runpos_weight_flattening_i16_s7 import compute_prior_leakagefree, flatten_weights  # noqa: E402
 from _artifacts import plot_case_trajectories, locv_metrics_from_predictions, locv_metrics_excluding_case1  # noqa: E402
+from milling_experiment_framework.shared.metrics import macro_rmse  # noqa: E402
 
 gate_mod.ALL_MODELS = pool.ALL_MODELS
 gate_mod.N_BASE = pool.N_BASE
@@ -118,13 +118,6 @@ def run_locv_with_weights_fixed(cache, vb_map, meta_map, prior: torch.Tensor, de
                 "y_true": np.array([vb_map[(tc, r)] for r in test_runs]),
             }
     return per_fold
-
-
-def macro_rmse(rows: list[dict]) -> float:
-    df = pd.DataFrame(rows)
-    rs = [float(np.sqrt(mean_squared_error(g["vb_true"], g["vb_pred"])))
-          for _, g in df[df["observed"]].groupby("case") if len(g)]
-    return float(np.mean(rs)) if rs else float("nan")
 
 
 def main() -> None:

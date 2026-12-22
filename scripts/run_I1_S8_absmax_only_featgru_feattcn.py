@@ -50,7 +50,6 @@ from _artifacts import (  # noqa: E402
     collect, locv_metrics_from_predictions, plot_case_trajectories, save_predictions,
 )
 from _configs import load_model_config  # noqa: E402
-from milling_experiment_framework.models.dl.tcn_encoder import TCNBlock  # noqa: E402
 from run_B1_S7_all16_official_baseline import (  # noqa: E402
     CASE_SCOPE, SENSORS_4, EXCLUDED_RUNS, EXTRAPOLATED_RUNS, NON_OBSERVED_RUNS,
     META_FEATURES, THRESH, SEEDS as _SEEDS_SHARED, preprocess, obs_mask, parse_signal,
@@ -58,6 +57,7 @@ from run_B1_S7_all16_official_baseline import (  # noqa: E402
 from run_I1_S7_single_stat_ablation import (  # noqa: E402
     STAT_NAMES_4, build_raw_cache, build_sequences, cases_to_df,
 )
+from milling_experiment_framework.shared.networks import FeatTCN  # noqa: E402
 
 SEEDS = list(_SEEDS_SHARED)
 MODELS = ["FeatGRU", "FeatTCN"]
@@ -143,20 +143,6 @@ def run_gru_locv_seed(all_cases, input_dim, device, seed, collector, model_name)
         if obs.sum():
             rmses.append(float(np.sqrt(mean_squared_error(all_cases[tc]["vb"][obs], preds[tc][obs]))))
     return float(np.mean(rmses)) if rmses else float("nan")
-
-
-class FeatTCN(nn.Module):
-    def __init__(self, input_dim, channels=(64, 64, 64), kernel_size=3, dropout=0.1):
-        super().__init__()
-        blocks, cin = [], int(input_dim)
-        for i, c in enumerate(channels):
-            blocks.append(TCNBlock(cin, c, kernel_size, dilation=2 ** i, dropout=dropout))
-            cin = c
-        self.tcn = nn.Sequential(*blocks)
-        self.head = nn.Conv1d(cin, 1, 1)
-
-    def forward(self, x):
-        return self.head(self.tcn(x)).squeeze(1)
 
 
 def fit_predict_tcn(all_cases, train_ids, test_id, input_dim, device, seed):

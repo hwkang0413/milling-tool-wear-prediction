@@ -32,27 +32,13 @@ for _p in (str(ROOT), str(ROOT / "scripts")):
 
 from run_B1_S12_all16_3stat_official_baseline import CASE_SCOPE  # noqa: E402
 from run_I19_S1_physics_guided_adjustment import apply_pga, fit_analytical_model  # noqa: E402
+from milling_experiment_framework.shared.metrics import macro_rmse_by_seed  # noqa: E402
 
 SOURCE_PREDICTIONS = (
     ROOT / "experiments/executions/class_I/I27/S2/"
     "2026-07-10_133940_progression_loss_3arms/metrics/predictions.csv"
 )
 PRIMARY_ARMS = ["FeatLSTM::delta_0.25", "FeatGRU::delta_0.5"]
-
-
-def macro_rmse_by_seed(df: pd.DataFrame, pred_col: str) -> tuple[float, float, list[dict]]:
-    obs = df[df["observed"]].copy()
-    rows: list[dict] = []
-    seed_values: list[float] = []
-    for seed in sorted(obs["seed"].unique()):
-        seed_df = obs[obs["seed"] == seed]
-        case_values = []
-        for case_id, g in seed_df.groupby("case", sort=True):
-            rmse = float(np.sqrt(mean_squared_error(g["vb_true"], g[pred_col])))
-            rows.append({"seed": int(seed), "case": int(case_id), "case_rmse": rmse, "n_obs": int(len(g))})
-            case_values.append(rmse)
-        seed_values.append(float(np.mean(case_values)))
-    return float(np.mean(seed_values)), float(np.std(seed_values)), rows
 
 
 def case_rmse_by_seed(df: pd.DataFrame, pred_col: str, case_id: int) -> tuple[float, float]:

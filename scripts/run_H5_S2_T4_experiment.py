@@ -52,6 +52,7 @@ from sklearn.neural_network import MLPRegressor
 from sklearn.preprocessing import StandardScaler
 from sklearn.svm import SVR
 from xgboost import XGBRegressor
+from milling_experiment_framework.shared.signals import parse_signal
 
 # ─── Constants ───────────────────────────────────────────────────────────────
 
@@ -111,11 +112,6 @@ def log(msg: str) -> None:
 
 
 # ─── Feature extraction ───────────────────────────────────────────────────────
-
-def parse_signal(v: object) -> np.ndarray:
-    a = np.fromstring(str(v).strip()[1:-1], sep=",", dtype=np.float64)
-    return np.nan_to_num(a, nan=0.0, posinf=0.0, neginf=0.0)
-
 
 def extract_4stats(arr: np.ndarray) -> np.ndarray:
     a = np.asarray(arr, dtype=np.float64)

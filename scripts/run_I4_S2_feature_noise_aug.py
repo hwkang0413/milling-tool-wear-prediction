@@ -43,6 +43,11 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "scripts"))
 from _artifacts import collect, save_predictions, plot_case_trajectories, locv_metrics_from_predictions  # noqa: E402
+from milling_experiment_framework.shared.sequences import (  # noqa: E402
+    pad_sequences as _pad_batch,
+    raw_to_delta_meta as raw_to_feat,
+)
+from milling_experiment_framework.shared.signals import extract_features, parse_signal  # noqa: E402
 
 # ─── Constants ────────────────────────────────────────────────────────────────
 CASE_SCOPE    = [1, 2, 3, 4, 5, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]
@@ -70,21 +75,6 @@ RNN_CFG = dict(
 
 
 # ─── Utils ────────────────────────────────────────────────────────────────────
-def parse_signal(value: object) -> np.ndarray:
-    arr = np.fromstring(str(value).strip()[1:-1], sep=",", dtype=np.float64)
-    return np.nan_to_num(arr, nan=0.0, posinf=0.0, neginf=0.0)
-
-
-def extract_features(arr: np.ndarray) -> np.ndarray:
-    arr = np.asarray(arr, dtype=np.float64)
-    if arr.size == 0:
-        arr = np.zeros(1)
-    return np.array(
-        [np.mean(arr), np.sqrt(np.mean(arr ** 2)), np.std(arr), np.abs(arr).max()],
-        dtype=np.float64,
-    )
-
-
 def preprocess(process: pd.DataFrame) -> pd.DataFrame:
     df = process.copy().sort_values(["case", "run"]).reset_index(drop=True)
     min_run = df.groupby("case")["run"].transform("min")
@@ -155,13 +145,6 @@ def build_cases_raw(
     return cases
 
 
-def raw_to_feat(raw_mat: np.ndarray, meta: np.ndarray) -> np.ndarray:
-    """raw → delta 계산 후 meta concat. 기준 = raw_mat[0] (첫 run)."""
-    delta = raw_mat - raw_mat[0]                     # [L, F_raw], 첫 run 기준 차분
-    delta = np.where(np.isfinite(delta), delta, 0.0)
-    return np.concatenate([delta, meta], axis=1).astype(np.float32)  # [L, 19]
-
-
 # ─── Noise injection ──────────────────────────────────────────────────────────
 def compute_noise_sigma(
     cases: dict[int, dict],
@@ -203,13 +186,6 @@ class DeltaMetaLSTM(nn.Module):
         out, _ = self.lstm(packed)
         out, _ = nn.utils.rnn.pad_packed_sequence(out, batch_first=True)
         return self.head(out).squeeze(-1)   # [B, T_max]
-
-
-def _pad_batch(feats: list[np.ndarray], device: torch.device):
-    tensors = [torch.tensor(f, dtype=torch.float32) for f in feats]
-    lengths = torch.tensor([len(f) for f in feats])
-    x = nn.utils.rnn.pad_sequence(tensors, batch_first=True, padding_value=0.0)
-    return x.to(device), lengths
 
 
 # ─── Train / predict ──────────────────────────────────────────────────────────

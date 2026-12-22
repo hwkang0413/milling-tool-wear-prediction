@@ -53,6 +53,7 @@ from xgboost import XGBRegressor
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
+from milling_experiment_framework.shared.signals import parse_signal as _parse_signal
 
 # ─── Constants ────────────────────────────────────────────────────────────────
 CASE_SCOPE = [1, 2, 3, 4, 5, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]
@@ -81,11 +82,6 @@ DEFAULT_FEATURE_TYPES = ["raw", "delta", "raw_meta", "delta_meta", "raw_delta", 
 DEFAULT_MODELS = ["xgboost"]
 
 # ─── Signal parsing ───────────────────────────────────────────────────────────
-def _parse_signal(value: object) -> np.ndarray:
-    arr = np.fromstring(str(value).strip()[1:-1], sep=",", dtype=np.float64)
-    return np.nan_to_num(arr, nan=0.0, posinf=0.0, neginf=0.0)
-
-
 def _extract_features(arr: np.ndarray) -> dict[str, float]:
     """Compute all 6 candidate statistics from a 1-D signal array."""
     arr = np.asarray(arr, dtype=np.float64)

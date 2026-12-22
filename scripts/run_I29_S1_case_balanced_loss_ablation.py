@@ -54,6 +54,7 @@ from run_I5_S2_noise_aug_all_b1_3stat import (  # noqa: E402
 )
 from _artifacts import collect, locv_metrics_from_predictions  # noqa: E402
 from _i8_hpo_runner import DeltaMetaRNNParam, _pad_seq_batch  # noqa: E402
+from milling_experiment_framework.shared.metrics import delta_huber_loss, split_model_arm  # noqa: E402
 
 SEEDS = [0, 1, 2, 3, 4]
 EPOCHS = 200
@@ -116,20 +117,6 @@ def case_balanced_mse(pred: torch.Tensor, target: torch.Tensor, mask: torch.Tens
         valid = mask[b]
         if bool(valid.any()):
             losses.append(((pred[b, valid] - target[b, valid]) ** 2).mean())
-    if not losses:
-        return torch.zeros((), device=pred.device)
-    return torch.stack(losses).mean()
-
-
-def delta_huber_loss(pred: torch.Tensor, target: torch.Tensor, mask: torch.Tensor) -> torch.Tensor:
-    losses = []
-    for b in range(pred.shape[0]):
-        valid_idx = torch.nonzero(mask[b], as_tuple=False).flatten()
-        if valid_idx.numel() < 2:
-            continue
-        p = pred[b, valid_idx]
-        y = target[b, valid_idx]
-        losses.append(nn.functional.smooth_l1_loss(p[1:] - p[:-1], y[1:] - y[:-1]))
     if not losses:
         return torch.zeros((), device=pred.device)
     return torch.stack(losses).mean()
@@ -206,14 +193,6 @@ def fit_predict_case_balanced(
     with torch.no_grad():
         pred = model(xt, lt).squeeze(0).cpu().numpy() * ysd + ymu
     return np.clip(pred, 0.0, None)
-
-
-def split_model_arm(metrics: pd.DataFrame) -> pd.DataFrame:
-    out = metrics.copy()
-    parts = out["model"].str.split("::", n=1, expand=True)
-    out.insert(0, "base_model", parts[0])
-    out.insert(1, "arm", parts[1])
-    return out.drop(columns=["model"])
 
 
 def add_deltas(metrics: pd.DataFrame) -> pd.DataFrame:

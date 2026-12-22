@@ -35,17 +35,11 @@ from _i13_immd_runner import (  # noqa: E402
 )
 from _i14_monoreg_runner import mono_loss, MONO_MARGIN, MONO_TAU_D  # noqa: E402
 from _i15_immd_monoreg_runner import dwa_weights_k, DWA_TAU  # noqa: E402
+from milling_experiment_framework.shared.sequences import pad_sequences as _pad_seq_batch  # noqa: E402
 
 EPOCHS = 200
 GRAD_CLIP = 1.0
 EXCLUDED_CASES: set[int] = set()   # honest
-
-
-def _pad_seq_batch(seqs: list[np.ndarray], device: torch.device):
-    tensors = [torch.tensor(s, dtype=torch.float32) for s in seqs]
-    lengths = torch.tensor([len(s) for s in seqs])
-    x = nn.utils.rnn.pad_sequence(tensors, batch_first=True, padding_value=0.0)
-    return x.to(device), lengths
 
 
 def fit_predict_rnn_immd_mono_3stat(

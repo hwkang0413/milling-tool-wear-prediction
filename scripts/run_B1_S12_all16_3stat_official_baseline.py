@@ -66,9 +66,12 @@ from _artifacts import (  # noqa: E402
     collect, locv_metrics_from_predictions, plot_case_trajectories, save_predictions,
 )
 from _configs import load_model_config, load_nasa_control_variables  # noqa: E402
-from milling_experiment_framework.models.dl.tcn_encoder import TCNBlock, TCNEncoder  # noqa: E402
+from milling_experiment_framework.models.dl.tcn_encoder import TCNEncoder  # noqa: E402
 from milling_experiment_framework.models.dl.wdcnn_encoder import WDCNNEncoder  # noqa: E402
 from milling_experiment_framework.models.dl.repr_gru_regressor import ReprGRU  # noqa: E402
+from milling_experiment_framework.shared.networks import BNNMlp, FeatTCN  # noqa: E402
+from milling_experiment_framework.shared.sequences import cases_to_df  # noqa: E402
+from milling_experiment_framework.shared.signals import channel_stats, parse_signal  # noqa: E402
 
 # ─── Constants (official baseline protocol, 2026-07-02) ──────────────────────
 # 단일 출처: configs/common/nasa_control_variables.yaml (A1~A8) +
@@ -157,11 +160,6 @@ _ALL_STAT_FN = {
 
 
 # ─── Shared utils ──────────────────────────────────────────────────────────────
-def parse_signal(value: object) -> np.ndarray:
-    arr = np.fromstring(str(value).strip()[1:-1], sep=",", dtype=np.float64)
-    return np.nan_to_num(arr, nan=0.0, posinf=0.0, neginf=0.0)
-
-
 def extract_features(arr: np.ndarray) -> np.ndarray:
     arr = np.asarray(arr, dtype=np.float64)
     if arr.size == 0:
@@ -247,17 +245,6 @@ def build_delta_meta(raw_cache, first_run, proc_clean):
     return cases
 
 
-def cases_to_df(cases):
-    rows = []
-    for cid, info in cases.items():
-        for i in range(info["n_runs"]):
-            rec = {"case_id": cid, "run": int(info["runs"][i]), "VB": float(info["vb"][i])}
-            for k, v in enumerate(info["seq"][i]):
-                rec[f"f{k}"] = float(v)
-            rows.append(rec)
-    return pd.DataFrame(rows)
-
-
 # ─── Raw 4-sensor signal pipeline (for ReprGRU/ReprLSTM/WDCNN) ───────────────
 def build_signal_cache(signal_df, proc_clean):
     rows = {c: [] for c in CASE_SCOPE}
@@ -287,14 +274,6 @@ def build_signal_cache(signal_df, proc_clean):
             "n_runs": len(rs),
         }
     return cases
-
-
-def channel_stats(cases, case_ids):
-    cat = np.concatenate([s for cid in case_ids for s in cases[cid]["signals"]], axis=1)
-    mean = cat.mean(axis=1).astype(np.float32)
-    std = cat.std(axis=1).astype(np.float32)
-    std[std < 1e-6] = 1.0
-    return mean, std
 
 
 def assemble(cases, case_ids, mean, std, device):
@@ -460,20 +439,6 @@ class FeatMLP(nn.Module):
         return self.net(x).squeeze(-1)
 
 
-class BNNMlp(nn.Module):
-    def __init__(self, d_in, hidden=(128, 64), p=0.2):
-        super().__init__()
-        layers, prev = [], int(d_in)
-        for h in hidden:
-            layers += [nn.Linear(prev, h), nn.ReLU(), nn.Dropout(float(p))]
-            prev = h
-        layers += [nn.Linear(prev, 1)]
-        self.net = nn.Sequential(*layers)
-
-    def forward(self, x):
-        return self.net(x).squeeze(-1)
-
-
 def run_mlp_locv(feat_df, feature_cols, device, seed, collector):
     input_dim = len(feature_cols)
     rmses = []
@@ -612,21 +577,6 @@ def run_rnn_locv_seed(all_cases, input_dim, cell_type, device, seed, collector):
         if len(y_true):
             rmses.append(float(np.sqrt(mean_squared_error(y_true, y_pred))))
     return float(np.mean(rmses)) if rmses else float("nan")
-
-
-# ─── FeatTCN (run-axis TCN over Delta+Meta) ───────────────────────────────────
-class FeatTCN(nn.Module):
-    def __init__(self, input_dim, channels=(64, 64, 64), kernel_size=3, dropout=0.1):
-        super().__init__()
-        blocks, cin = [], int(input_dim)
-        for i, c in enumerate(channels):
-            blocks.append(TCNBlock(cin, c, kernel_size, dilation=2 ** i, dropout=dropout))
-            cin = c
-        self.tcn = nn.Sequential(*blocks)
-        self.head = nn.Conv1d(cin, 1, 1)
-
-    def forward(self, x):
-        return self.head(self.tcn(x)).squeeze(1)
 
 
 def fit_predict_feattcn(all_cases, train_ids, test_id, device, seed):

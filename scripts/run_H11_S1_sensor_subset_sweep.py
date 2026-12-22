@@ -30,12 +30,13 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 from sklearn.ensemble import RandomForestRegressor
-from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
+from sklearn.metrics import mean_squared_error
 from xgboost import XGBRegressor
 
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
+from milling_experiment_framework.shared.signals import extract_features as extract_4stat, parse_signal
 
 # ─── Constants ────────────────────────────────────────────────────────────────
 CASE_SCOPE    = [1, 2, 3, 4, 5, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]
@@ -72,24 +73,6 @@ def mask_to_sensors(mask: int) -> list[str]:
 
 def mask_label(mask: int) -> str:
     return "+".join(SENSOR_ABBR[s] for s in mask_to_sensors(mask))
-
-
-# ─── Signal parsing & feature extraction ──────────────────────────────────────
-def parse_signal(value: object) -> np.ndarray:
-    arr = np.fromstring(str(value).strip()[1:-1], sep=",", dtype=np.float64)
-    return np.nan_to_num(arr, nan=0.0, posinf=0.0, neginf=0.0)
-
-
-def extract_4stat(arr: np.ndarray) -> np.ndarray:
-    arr = np.asarray(arr, dtype=np.float64)
-    if arr.size == 0:
-        arr = np.zeros(1)
-    return np.array([
-        np.mean(arr),
-        np.sqrt(np.mean(arr ** 2)),
-        np.std(arr),
-        np.abs(arr).max(),
-    ], dtype=np.float64)
 
 
 # ─── Preprocessing ────────────────────────────────────────────────────────────
@@ -170,14 +153,6 @@ def build_subset_df(
 
 
 # ─── LOCV runner ──────────────────────────────────────────────────────────────
-def compute_metrics(y_true: np.ndarray, y_pred: np.ndarray) -> dict[str, float]:
-    return {
-        "rmse": float(np.sqrt(mean_squared_error(y_true, y_pred))),
-        "mae":  float(mean_absolute_error(y_true, y_pred)),
-        "r2":   float(r2_score(y_true, y_pred)),
-    }
-
-
 def run_locv_seed(
     feat_df: pd.DataFrame,
     feature_cols: list[str],

@@ -39,12 +39,13 @@ import pandas as pd
 import pywt
 from scipy.stats import skew, kurtosis as scipy_kurtosis
 from sklearn.ensemble import RandomForestRegressor
-from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
 from xgboost import XGBRegressor
 
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
+from milling_experiment_framework.shared.metrics import compute_metrics
+from milling_experiment_framework.shared.signals import parse_signal
 
 # ─── Constants ────────────────────────────────────────────────────────────────
 CASE_SCOPE    = [1, 2, 3, 4, 5, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]
@@ -65,12 +66,6 @@ XGB_CFG = dict(
 RF_CFG = dict(
     n_estimators=500, max_features="sqrt", min_samples_leaf=2, n_jobs=4,
 )
-
-
-# ─── Signal parsing ───────────────────────────────────────────────────────────
-def parse_signal(value: object) -> np.ndarray:
-    arr = np.fromstring(str(value).strip()[1:-1], sep=",", dtype=np.float64)
-    return np.nan_to_num(arr, nan=0.0, posinf=0.0, neginf=0.0)
 
 
 # ─── Extended feature extraction (per sensor) ─────────────────────────────────
@@ -286,14 +281,6 @@ def build_feature_matrices(
 
 
 # ─── LOCV runners ─────────────────────────────────────────────────────────────
-def compute_metrics(y_true: np.ndarray, y_pred: np.ndarray) -> dict[str, float]:
-    return {
-        "rmse": float(np.sqrt(mean_squared_error(y_true, y_pred))),
-        "mae":  float(mean_absolute_error(y_true, y_pred)),
-        "r2":   float(r2_score(y_true, y_pred)),
-    }
-
-
 def run_locv(
     feat_df: pd.DataFrame,
     feature_cols: list[str],

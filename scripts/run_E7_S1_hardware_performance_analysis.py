@@ -52,6 +52,7 @@ from run_I5_S2_noise_aug_all_b1_3stat import (  # noqa: E402
     build_raw_cases, make_sklearn_model, obs_mask, preprocess, raw_to_delta_meta,
     _NEEDS_SCALE,
 )
+from milling_experiment_framework.shared.sequences import pad_sequences as pad_seq_batch  # noqa: E402
 
 ALL_MODELS = list(ML_MODELS) + list(EXTRA_ML_MODELS) + list(DL_TAB_MODELS) + list(DL_SEQ_MODELS)
 RS_MODELS = {"FeatGRU", "FeatLSTM", "FeatTCN"}
@@ -239,13 +240,6 @@ def measure_bnn_fold(
         ),
         "param_count": count_params(model),
     }
-
-
-def pad_seq_batch(seqs: list[np.ndarray], device: torch.device):
-    tensors = [torch.tensor(s, dtype=torch.float32) for s in seqs]
-    lengths = torch.tensor([len(s) for s in seqs])
-    x = nn.utils.rnn.pad_sequence(tensors, batch_first=True, padding_value=0.0)
-    return x.to(device), lengths
 
 
 def measure_rnn_fold(

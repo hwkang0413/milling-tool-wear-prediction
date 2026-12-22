@@ -43,6 +43,7 @@ from xgboost import XGBRegressor
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
+from milling_experiment_framework.shared.signals import extract_features, parse_signal
 
 # ─── Constants ────────────────────────────────────────────────────────────────
 CASE_SCOPE    = [1, 2, 3, 4, 5, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]
@@ -84,23 +85,6 @@ XGB_CFG = dict(
 
 
 # ─── Signal utils ─────────────────────────────────────────────────────────────
-def parse_signal(value: object) -> np.ndarray:
-    return np.nan_to_num(
-        np.fromstring(str(value).strip()[1:-1], sep=",", dtype=np.float64),
-        nan=0.0, posinf=0.0, neginf=0.0,
-    )
-
-
-def extract_features(arr: np.ndarray) -> np.ndarray:
-    arr = np.asarray(arr, dtype=np.float64)
-    if arr.size == 0:
-        arr = np.zeros(1)
-    return np.array(
-        [np.mean(arr), np.sqrt(np.mean(arr**2)), np.std(arr), np.abs(arr).max()],
-        dtype=np.float64,
-    )
-
-
 def preprocess(df: pd.DataFrame) -> pd.DataFrame:
     df = df.copy().sort_values(["case", "run"]).reset_index(drop=True)
     min_run = df.groupby("case")["run"].transform("min")

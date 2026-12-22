@@ -20,19 +20,13 @@ import pandas as pd
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
+from milling_experiment_framework.shared.signals import parse_signal
 
 CASE_SCOPE    = [1, 2, 3, 4, 5, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]
 SENSORS       = ["smcAC", "smcDC", "vib_table", "vib_spindle", "AE_table", "AE_spindle"]
 EXCLUDED_RUNS = {(2, 1), (12, 1)}
 SEG_CSV       = ROOT / "datasets/nasa/cutting_segment_v2/seg_peng2026_steady5_exitfix_reverse_kurtosis.csv"
 RATIOS        = [10, 20, 30, 40, 50, 60, 70, 80, 90, 100]
-
-
-def parse_signal(value: object) -> np.ndarray:
-    return np.nan_to_num(
-        np.fromstring(str(value).strip()[1:-1], sep=",", dtype=np.float64),
-        nan=0.0, posinf=0.0, neginf=0.0,
-    )
 
 
 def main() -> None:

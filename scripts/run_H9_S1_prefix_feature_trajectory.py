@@ -35,6 +35,7 @@ from scipy.stats import spearmanr
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
+from milling_experiment_framework.shared.signals import extract_features as extract_stats, parse_signal
 
 # ─── Constants ────────────────────────────────────────────────────────────────
 CASE_SCOPE    = [1, 2, 3, 4, 5, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]
@@ -45,24 +46,6 @@ PREFIX_LIST   = [10, 20, 30, 40, 50, 60, 70, 75, 80, 85, 90, 95, 100]
 THRESH        = 1e6
 
 # ─── Helpers ──────────────────────────────────────────────────────────────────
-def parse_signal(value: object) -> np.ndarray:
-    arr = np.fromstring(str(value).strip()[1:-1], sep=",", dtype=np.float64)
-    return np.nan_to_num(arr, nan=0.0, posinf=0.0, neginf=0.0)
-
-
-def extract_stats(arr: np.ndarray) -> np.ndarray:
-    """[mean, rms, std, peak]"""
-    arr = np.asarray(arr, dtype=np.float64)
-    if arr.size == 0:
-        arr = np.zeros(1)
-    return np.array([
-        np.mean(arr),
-        np.sqrt(np.mean(arr ** 2)),
-        np.std(arr),
-        np.abs(arr).max(),
-    ], dtype=np.float64)
-
-
 def preprocess_vb(process_df: pd.DataFrame) -> pd.DataFrame:
     df = process_df.copy().sort_values(["case", "run"]).reset_index(drop=True)
     min_run = df.groupby("case")["run"].transform("min")

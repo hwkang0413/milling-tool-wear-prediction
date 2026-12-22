@@ -31,7 +31,6 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 import torch
-import torch.nn as nn
 import torch.nn.functional as F
 from sklearn.metrics import mean_squared_error
 
@@ -41,6 +40,12 @@ if str(ROOT) not in sys.path:
 
 import run_B6_S1_inverse_disagreement_sequence_weighted_ensemble as s1  # noqa: E402
 from scripts._artifacts import plot_case_trajectories                    # noqa: E402
+from milling_experiment_framework.shared.gating import (  # noqa: E402
+    make_gate_feature as make_feature,
+    predict_gate,
+)
+from milling_experiment_framework.shared.metrics import macro_rmse_df  # noqa: E402
+from milling_experiment_framework.shared.networks import GatingNet  # noqa: E402
 
 B1_CACHE = ROOT / "experiments/executions/B1/.cache/all_predictions.pkl"
 
@@ -142,25 +147,6 @@ def build_s8_cache(b1_df: pd.DataFrame, log_fn) -> dict:
     return cache
 
 
-# ── GatingNet ─────────────────────────────────────────────────────────────────
-class GatingNet(nn.Module):
-    def __init__(self, in_dim: int, n_base: int, hidden: int, dropout: float) -> None:
-        super().__init__()
-        self.net = nn.Sequential(
-            nn.Linear(in_dim, hidden), nn.ReLU(), nn.Dropout(dropout),
-            nn.Linear(hidden, hidden), nn.ReLU(),
-            nn.Linear(hidden, n_base),
-        )
-
-    def forward(self, x: torch.Tensor) -> torch.Tensor:
-        return torch.softmax(self.net(x), dim=-1)
-
-
-def make_feature(preds: np.ndarray, runpos: float, meta: np.ndarray) -> np.ndarray:
-    D = float(np.std(preds))
-    return np.concatenate([preds, [D, runpos], meta]).astype(np.float64)
-
-
 def train_gate(X, P, y, prior: torch.Tensor, device, seed: int):
     torch.manual_seed(seed); np.random.seed(seed)
     mu, sd = X.mean(0), X.std(0) + 1e-8
@@ -185,13 +171,6 @@ def train_gate(X, P, y, prior: torch.Tensor, device, seed: int):
         (mse + LAMBDA_KL * kl).backward()
         opt.step(); sch.step()
     return net, mu, sd
-
-
-def predict_gate(net, mu, sd, X, P, device):
-    net.eval()
-    with torch.no_grad():
-        w = net(torch.tensor((X-mu)/sd, dtype=torch.float32, device=device)).cpu().numpy()
-    return w, (w * P).sum(axis=1)
 
 
 # ── LOCV ─────────────────────────────────────────────────────────────────────
@@ -240,12 +219,6 @@ def run_locv(s8_cache: dict, vb_map: dict, meta_map: dict,
                 rows.append(rec)
         seed_frames[seed] = pd.DataFrame(rows)
     return seed_frames
-
-
-def macro_rmse_df(df: pd.DataFrame) -> float:
-    rs = [float(np.sqrt(mean_squared_error(g["y_true"], g["y_final"])))
-          for _, g in df[df["observed"]].groupby("case") if len(g)]
-    return float(np.mean(rs)) if rs else float("nan")
 
 
 # ── Main ─────────────────────────────────────────────────────────────────────

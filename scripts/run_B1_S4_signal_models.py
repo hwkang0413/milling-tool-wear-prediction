@@ -27,9 +27,12 @@ from sklearn.metrics import mean_squared_error
 from sklearn.preprocessing import StandardScaler
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "scripts"))
+for _p in (str(ROOT), str(ROOT / "scripts")):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
 from _artifacts import (collect, save_predictions, plot_case_trajectories,  # noqa: E402
                         locv_metrics_from_predictions)
+from milling_experiment_framework.shared.signals import parse_signal  # noqa: E402
 
 CASE_SCOPE = [1, 2, 3, 4, 5, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]
 EXCLUDED_RUNS = {(2, 1), (12, 1)}
@@ -47,11 +50,6 @@ SIG_CNN_CH = [32, 64, 128]
 SIG_GRU_HID = 64
 SIG_GRU_LAY = 2
 GRU_DOWNSAMPLE = 2   # Cai2020식 1/2 downsampling — SignalGRU에만 적용
-
-
-def parse_signal(value: object) -> np.ndarray:
-    arr = np.fromstring(str(value).strip()[1:-1], sep=",", dtype=np.float64)
-    return np.nan_to_num(arr, nan=0.0, posinf=0.0, neginf=0.0)
 
 
 def preprocess(process: pd.DataFrame) -> pd.DataFrame:

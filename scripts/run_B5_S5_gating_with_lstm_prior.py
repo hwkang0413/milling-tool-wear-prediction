@@ -44,6 +44,11 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 import run_B6_S1_inverse_disagreement_sequence_weighted_ensemble as s1  # noqa: E402
+from milling_experiment_framework.shared.gating import (  # noqa: E402
+    make_gate_feature as make_feature,
+    predict_gate,
+)
+from milling_experiment_framework.shared.networks import GatingNet  # noqa: E402
 
 CACHE_PATH = ROOT / "experiments/executions/B5/.cache/base_pred_cache.pkl"
 
@@ -73,19 +78,6 @@ REF = {"E1_static(S1)": 0.090741, "GatingNet_S2": 0.094747}
 
 
 # ── Model ──────────────────────────────────────────────────────────────────
-class GatingNet(nn.Module):
-    def __init__(self, in_dim: int, n_base: int, hidden: int, dropout: float) -> None:
-        super().__init__()
-        self.net = nn.Sequential(
-            nn.Linear(in_dim, hidden), nn.ReLU(), nn.Dropout(dropout),
-            nn.Linear(hidden, hidden), nn.ReLU(),
-            nn.Linear(hidden, n_base),
-        )
-
-    def forward(self, feat: torch.Tensor) -> torch.Tensor:
-        return torch.softmax(self.net(feat), dim=-1)
-
-
 def make_prior(n_base: int, target_idx: int, target_w: float) -> torch.Tensor:
     """FeatLSTM = target_w, 나머지 균등 분배."""
     p = torch.full((n_base,), (1.0 - target_w) / (n_base - 1))
@@ -102,11 +94,6 @@ def init_bias_to_prior(net: GatingNet, n_base: int, target_idx: int, target_w: f
     bias[target_idx] = b_lstm
     net.net[-1].bias.data.copy_(bias)
     nn.init.zeros_(net.net[-1].weight)
-
-
-def make_feature(preds: np.ndarray, runpos: float, meta: np.ndarray) -> np.ndarray:
-    D = float(np.std(preds))
-    return np.concatenate([preds, [D, runpos], meta]).astype(np.float64)
 
 
 # ── Training ───────────────────────────────────────────────────────────────
@@ -150,14 +137,6 @@ def train_gate(X, P, y, device, seed, lambda_kl: float, use_bias_init: bool):
         loss.backward()
         opt.step(); sch.step()
     return net, mu, sd
-
-
-def predict_gate(net, mu, sd, X, P, device):
-    net.eval()
-    with torch.no_grad():
-        Xs = (X - mu) / sd
-        w = net(torch.tensor(Xs, dtype=torch.float32, device=device)).cpu().numpy()
-    return w, (w * P).sum(axis=1)
 
 
 # ── Base prediction cache (arm 공통, 한 번만 계산) ──────────────────────────

@@ -80,6 +80,7 @@ from run_I5_S2_noise_aug_all_b1_3stat import (  # noqa: E402
     build_noisy_flat, FeatMLP, BNNMlp, DeltaMetaRNN, FeatTCN, _fit_scaler_clean,
     _pad_seq_batch,
 )
+from milling_experiment_framework.shared.sequences import compute_base_std, sigma_for_alpha  # noqa: E402
 
 # ─── Hyperparameters — loaded from configs/models/*.yaml (2026-07-06 policy) ─────────
 _lstm_cfg = load_model_config("featlstm")
@@ -137,17 +138,6 @@ def make_schedule(arm_name: str, model_name: str) -> Callable[[int, int], float]
             return e
         return s + (e - s) * (epoch / (total - 1))
     return _sched
-
-
-def compute_base_std(train_cases: dict[int, dict]) -> np.ndarray:
-    all_raw = np.concatenate([info["raw"] for info in train_cases.values()], axis=0)
-    return np.std(all_raw, axis=0, ddof=1).astype(np.float32)
-
-
-def sigma_for_alpha(base_std: np.ndarray, alpha: float) -> np.ndarray | None:
-    if alpha <= 0:
-        return None
-    return np.maximum(alpha * base_std, 1e-8).astype(np.float32)
 
 
 # ─── DL-Tab: per-epoch scheduled noise, run-independent ──────────────────────────────

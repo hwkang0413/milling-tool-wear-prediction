@@ -44,6 +44,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from scripts._artifacts import collect, save_predictions, locv_metrics_from_predictions  # noqa: E402
+from milling_experiment_framework.shared.gating import make_gate_feature as make_feature  # noqa: E402
 
 # ── constants (I6_S1과 동일) ──────────────────────────────────────────────────
 CASE_SCOPE = [1, 2, 3, 4, 5, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]
@@ -94,11 +95,6 @@ class SeqGatingNet(nn.Module):
         h, _ = self.gru(x)              # (B,T,hidden) — forward only, h_t = f(x_1..x_t)
         h = self.drop(h)
         return torch.softmax(self.head(h), dim=-1)
-
-
-def make_feature(preds: np.ndarray, runpos: float, meta: np.ndarray) -> np.ndarray:
-    """I6_S1과 동일: [p..., std(p), runpos, meta]."""
-    return np.concatenate([preds, [float(np.std(preds)), runpos], meta]).astype(np.float64)
 
 
 def init_prior_bias(net: SeqGatingNet, prior: list[float]) -> None:

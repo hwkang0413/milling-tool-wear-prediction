@@ -54,6 +54,7 @@ from run_I5_S2_noise_aug_all_b1_3stat import (  # noqa: E402
 )
 from _artifacts import collect, locv_metrics_from_predictions  # noqa: E402
 from _i8_hpo_runner import DeltaMetaRNNParam, _pad_seq_batch  # noqa: E402
+from milling_experiment_framework.shared.metrics import mse_on_mask, split_model_arm  # noqa: E402
 
 SEEDS = [0, 1, 2, 3, 4]
 EPOCHS = 200
@@ -122,10 +123,6 @@ def label_references(models: list[str], seeds: list[int]) -> pd.DataFrame:
         best_sub["model"] = f"{model}::{beta_arm(1.0)}"
         frames.append(best_sub)
     return pd.concat(frames, ignore_index=True)
-
-
-def mse_on_mask(pred: torch.Tensor, target: torch.Tensor, mask: torch.Tensor) -> torch.Tensor:
-    return ((pred[mask] - target[mask]) ** 2).mean()
 
 
 def delta_huber_loss(pred: torch.Tensor, target: torch.Tensor, mask: torch.Tensor, beta: float) -> torch.Tensor:
@@ -276,14 +273,6 @@ def run_arm(
             f"[{time_mod.time() - t0:.0f}s]"
         )
     return pred_rows, results
-
-
-def split_model_arm(metrics: pd.DataFrame) -> pd.DataFrame:
-    out = metrics.copy()
-    parts = out["model"].str.split("::", n=1, expand=True)
-    out.insert(0, "base_model", parts[0])
-    out.insert(1, "arm", parts[1])
-    return out.drop(columns=["model"])
 
 
 def summarize_lambda(metrics: pd.DataFrame) -> pd.DataFrame:

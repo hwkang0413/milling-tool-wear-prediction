@@ -60,6 +60,7 @@ from run_I5_S2_noise_aug_all_b1_3stat import (  # noqa: E402
 from run_I19_S1_physics_guided_adjustment import fit_analytical_model, apply_pga  # noqa: E402
 from _i28_cic_drift_runner_3stat import huber  # noqa: E402
 from _artifacts import collect, save_predictions, plot_case_trajectories, locv_metrics_from_predictions  # noqa: E402
+from milling_experiment_framework.shared.sequences import compute_base_std, sigma_for_alpha  # noqa: E402
 
 SEEDS = [0, 1, 2, 3, 4]
 LAMBDA_DELTA = 0.25
@@ -70,17 +71,6 @@ ANTICURRICULUM_ENDPOINTS = (0.30, 0.00)   # I5_S4 AntiCurriculum_30to00, epoch0 
 REF_BASELINE = 0.093037            # B1_S12, no noise, no delta loss, no PGA
 REF_FIXED_NOISE = 0.087677         # I5_S2 Fixed_best (constant alpha=0.20)
 REF_ANTICURRICULUM = 0.087004      # I5_S4 AntiCurriculum_30to00 (no delta loss, no PGA)
-
-
-def compute_base_std(train_cases: dict) -> np.ndarray:
-    all_raw = np.concatenate([info["raw"] for info in train_cases.values()], axis=0)
-    return np.std(all_raw, axis=0, ddof=1).astype(np.float32)
-
-
-def sigma_for_alpha(base_std: np.ndarray, alpha: float) -> np.ndarray | None:
-    if alpha <= 0:
-        return None
-    return np.maximum(alpha * base_std, 1e-8).astype(np.float32)
 
 
 def anticurriculum_schedule(epoch: int, total: int) -> float:

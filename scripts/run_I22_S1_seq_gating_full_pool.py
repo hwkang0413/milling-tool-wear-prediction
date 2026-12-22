@@ -31,7 +31,6 @@ import numpy as np
 import pandas as pd
 import torch
 import torch.nn as nn
-from sklearn.metrics import mean_squared_error
 
 ROOT = Path(__file__).resolve().parents[1]
 for _p in (str(ROOT), str(ROOT / "scripts")):
@@ -42,6 +41,8 @@ from run_I5_S1_noise_aug_all_b1 import CASE_SCOPE, NON_OBSERVED_RUNS, META_FEATU
 from _i16_pool_cache import load_pool_df, ALL_MODELS, N_BASE, FAMILY_RMSE  # noqa: E402
 from run_I16_S1_full_pool_gating import compute_prior, build_cache  # noqa: E402
 from _artifacts import plot_case_trajectories  # noqa: E402
+from milling_experiment_framework.shared.gating import make_gate_feature as make_feature  # noqa: E402
+from milling_experiment_framework.shared.metrics import macro_rmse_df  # noqa: E402
 
 SEEDS = [0, 1, 2, 3, 4]
 TAU_BEST = 0.007                     # I16_S1/S2에서 확정된 sweet spot (prior_E_sharper)
@@ -66,10 +67,6 @@ class SeqGatingNet(nn.Module):
         h, _ = self.gru(x)
         h = self.drop(h)
         return torch.softmax(self.head(h), dim=-1)
-
-
-def make_feature(preds: np.ndarray, runpos: float, meta: np.ndarray) -> np.ndarray:
-    return np.concatenate([preds, [float(np.std(preds)), runpos], meta]).astype(np.float64)
 
 
 def init_prior_bias(net: SeqGatingNet, prior: np.ndarray) -> None:
@@ -186,12 +183,6 @@ def run_locv(cache, vb_map, meta_map, runpos, prior_np: np.ndarray, lambda_kl: f
                             "y_true": vb_map[(tc, r)], "y_final": float(y_te[i])})
         seed_frames[seed] = pd.DataFrame(rows)
     return seed_frames
-
-
-def macro_rmse_df(df: pd.DataFrame) -> float:
-    rs = [float(np.sqrt(mean_squared_error(g["y_true"], g["y_final"])))
-          for _, g in df[df["observed"]].groupby("case") if len(g)]
-    return float(np.mean(rs)) if rs else float("nan")
 
 
 def main() -> None:

@@ -34,7 +34,6 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 import torch
-import torch.nn as nn
 from sklearn.metrics import mean_squared_error
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -43,6 +42,7 @@ if str(ROOT) not in sys.path:
 
 # ID-SWE(S1) 모듈에서 base-prediction 기계 + 상수 재사용 (동일 base로 공정 비교)
 import run_B6_S1_inverse_disagreement_sequence_weighted_ensemble as s1  # noqa: E402
+from milling_experiment_framework.shared.networks import GatingNet  # noqa: E402
 
 CASE_SCOPE        = s1.CASE_SCOPE
 SENSORS           = s1.SENSORS
@@ -53,20 +53,6 @@ NON_OBSERVED_RUNS = s1.NON_OBSERVED_RUNS
 SEEDS             = s1.SEEDS
 
 GATE_CFG = dict(hidden=64, epochs=300, lr=1e-3, weight_decay=1e-4, dropout=0.1)
-
-
-class GatingNet(nn.Module):
-    """run별 feature → 5개 base에 대한 softmax 가중치(합=1)."""
-    def __init__(self, in_dim: int, n_base: int, hidden: int, dropout: float) -> None:
-        super().__init__()
-        self.net = nn.Sequential(
-            nn.Linear(in_dim, hidden), nn.ReLU(), nn.Dropout(dropout),
-            nn.Linear(hidden, hidden), nn.ReLU(),
-            nn.Linear(hidden, n_base),
-        )
-
-    def forward(self, feat: torch.Tensor) -> torch.Tensor:
-        return torch.softmax(self.net(feat), dim=-1)
 
 
 def make_feature(preds: np.ndarray, runpos: float, meta: np.ndarray) -> np.ndarray:

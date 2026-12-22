@@ -30,12 +30,13 @@ import matplotlib.gridspec as gridspec
 import numpy as np
 import pandas as pd
 import torch
-import torch.nn as nn
 import torch.nn.functional as F
 
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
+from milling_experiment_framework.shared.gating import init_prior_bias, make_gate_feature as make_feature
+from milling_experiment_framework.shared.networks import GatingNet
 
 # ── constants ─────────────────────────────────────────────────────────────────
 CASE_SCOPE = [1, 2, 3, 4, 5, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]
@@ -62,30 +63,6 @@ I5_PREDS   = ROOT / "experiments/executions/I5/S1/2026-06-26_105338_noise_all_b1
 # visual
 MODEL_COLORS = {"FeatLSTM": "#2E86AB", "FeatGRU": "#E8A838", "GPR": "#27AE60"}
 MODEL_LABELS = {"FeatLSTM": "LSTM(a15)", "FeatGRU": "GRU(a25)", "GPR": "GPR(a10)"}
-
-
-# ── GatingNet (I6_S1 동일) ────────────────────────────────────────────────────
-class GatingNet(nn.Module):
-    def __init__(self, in_dim: int, n_base: int, hidden: int, dropout: float) -> None:
-        super().__init__()
-        self.net = nn.Sequential(
-            nn.Linear(in_dim, hidden), nn.ReLU(), nn.Dropout(dropout),
-            nn.Linear(hidden, hidden), nn.ReLU(),
-            nn.Linear(hidden, n_base),
-        )
-
-    def forward(self, x: torch.Tensor) -> torch.Tensor:
-        return torch.softmax(self.net(x), dim=-1)
-
-
-def make_feature(preds: np.ndarray, runpos: float, meta: np.ndarray) -> np.ndarray:
-    return np.concatenate([preds, [float(np.std(preds)), runpos], meta]).astype(np.float64)
-
-
-def init_prior_bias(net: GatingNet, prior: list[float]) -> None:
-    with torch.no_grad():
-        lp = np.log(np.array(prior, dtype=np.float32) + 1e-8)
-        net.net[-1].bias.copy_(torch.tensor(lp - lp.mean()))
 
 
 def train_gate(X: np.ndarray, P: np.ndarray, y: np.ndarray, device: torch.device):

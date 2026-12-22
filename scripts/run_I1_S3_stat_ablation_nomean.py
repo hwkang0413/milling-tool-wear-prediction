@@ -28,9 +28,13 @@ from sklearn.metrics import mean_squared_error
 from xgboost import XGBRegressor
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "scripts"))
+for _p in (str(ROOT), str(ROOT / "scripts")):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
 from _artifacts import (collect, save_predictions, plot_case_trajectories,  # noqa: E402
                         locv_metrics_from_predictions)
+from milling_experiment_framework.shared.sequences import cases_to_df  # noqa: E402
+from milling_experiment_framework.shared.signals import parse_signal  # noqa: E402
 
 CASE_SCOPE = [1, 2, 3, 4, 5, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]
 EXCLUDED_RUNS = {(2, 1), (12, 1)}
@@ -63,11 +67,6 @@ _STAT_FN = {
     "std": lambda a: np.std(a),
     "absmax": lambda a: np.abs(a).max(),
 }
-
-
-def parse_signal(value: object) -> np.ndarray:
-    arr = np.fromstring(str(value).strip()[1:-1], sep=",", dtype=np.float64)
-    return np.nan_to_num(arr, nan=0.0, posinf=0.0, neginf=0.0)
 
 
 def extract_features(arr: np.ndarray, stats: list[str]) -> np.ndarray:
@@ -133,17 +132,6 @@ def build_delta_meta(raw_cache, first_run, proc_clean, n_sensor_feats):
                     "runs": np.array([x["run"] for x in rs], dtype=int),
                     "n_runs": len(rs)}
     return cases
-
-
-def cases_to_df(cases):
-    rows = []
-    for c, info in cases.items():
-        for i in range(info["n_runs"]):
-            rec = {"case_id": c, "run": int(info["runs"][i]), "VB": float(info["vb"][i])}
-            for k, v in enumerate(info["seq"][i]):
-                rec[f"f{k}"] = float(v)
-            rows.append(rec)
-    return pd.DataFrame(rows)
 
 
 class DeltaMetaRNN(nn.Module):

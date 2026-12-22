@@ -49,6 +49,7 @@ from _artifacts import (  # noqa: E402
     plot_case_trajectories, locv_metrics_from_predictions, locv_metrics_excluding_case1,
     inference_timer,
 )
+from milling_experiment_framework.shared.metrics import macro_rmse  # noqa: E402
 
 # build_cache/train_gate/predict_gate resolve ALL_MODELS/N_BASE from run_I16_S1's
 # own module namespace (late-binding free variables) — monkeypatch to 13-model pool
@@ -117,13 +118,6 @@ def run_locv_with_weights(cache, vb_map, meta_map, runpos, prior: torch.Tensor, 
                 "y_true": np.array([vb_map[(tc, r)] for r in test_runs]),
             }
     return per_fold
-
-
-def macro_rmse(rows: list[dict]) -> float:
-    df = pd.DataFrame(rows)
-    rs = [float(np.sqrt(mean_squared_error(g["vb_true"], g["vb_pred"])))
-          for _, g in df[df["observed"]].groupby("case") if len(g)]
-    return float(np.mean(rs)) if rs else float("nan")
 
 
 def main() -> None:

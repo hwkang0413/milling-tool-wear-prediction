@@ -40,6 +40,8 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from _artifacts import collect, save_predictions, plot_case_trajectories  # noqa: E402
+from milling_experiment_framework.shared.sequences import cases_to_df  # noqa: E402
+from milling_experiment_framework.shared.signals import parse_signal  # noqa: E402
 
 # ─── Constants ────────────────────────────────────────────────────────────────
 CASE_SCOPE_FULL = [1, 2, 3, 4, 5, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]
@@ -83,11 +85,6 @@ MLP_LR     = 1e-3
 
 
 # ─── Utils ────────────────────────────────────────────────────────────────────
-def parse_signal(value: object) -> np.ndarray:
-    arr = np.fromstring(str(value).strip()[1:-1], sep=",", dtype=np.float64)
-    return np.nan_to_num(arr, nan=0.0, posinf=0.0, neginf=0.0)
-
-
 # Stat-set는 env B1_NSTAT로 토글(기본 4 = 정책 baseline). 3 → 'mean' 제거(rms+std+absmax).
 _ALL_STAT_FN = {
     "mean": lambda a: np.mean(a),
@@ -188,17 +185,6 @@ def build_delta_meta(raw_cache, first_run, proc_clean):
         runs = np.array([r["run"] for r in rows_sorted], dtype=int)
         cases[case_id] = {"seq": seq, "vb": vb, "runs": runs, "n_runs": len(rows_sorted)}
     return cases
-
-
-def cases_to_df(cases: dict[int, dict]) -> pd.DataFrame:
-    rows = []
-    for case_id, info in cases.items():
-        for i in range(info["n_runs"]):
-            rec = {"case_id": case_id, "run": int(info["runs"][i]), "VB": float(info["vb"][i])}
-            for k, v in enumerate(info["seq"][i]):
-                rec[f"f{k}"] = float(v)
-            rows.append(rec)
-    return pd.DataFrame(rows)
 
 
 # ─── Carry-forward ────────────────────────────────────────────────────────────

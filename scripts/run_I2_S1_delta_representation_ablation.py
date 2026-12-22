@@ -39,6 +39,8 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from _artifacts import collect, save_predictions, plot_case_trajectories  # noqa: E402
+from milling_experiment_framework.shared.sequences import cases_to_df as cases_to_flat  # noqa: E402
+from milling_experiment_framework.shared.signals import extract_features, parse_signal  # noqa: E402
 
 # ─── Constants (B1과 동일 통제) ────────────────────────────────────────────────
 CASE_SCOPE    = [1, 2, 3, 4, 5, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]
@@ -68,18 +70,6 @@ XGB_CFG = dict(learning_rate=0.03, n_estimators=600, max_depth=3, min_child_weig
 
 
 # ─── Utils ────────────────────────────────────────────────────────────────────
-def parse_signal(v):
-    arr = np.fromstring(str(v).strip()[1:-1], sep=",", dtype=np.float64)
-    return np.nan_to_num(arr, nan=0.0, posinf=0.0, neginf=0.0)
-
-
-def extract_features(arr):
-    arr = np.asarray(arr, dtype=np.float64)
-    if arr.size == 0:
-        arr = np.zeros(1)
-    return np.array([np.mean(arr), np.sqrt(np.mean(arr ** 2)), np.std(arr), np.abs(arr).max()])
-
-
 def preprocess(process):
     df = process.copy().sort_values(["case", "run"]).reset_index(drop=True)
     min_run = df.groupby("case")["run"].transform("min")
@@ -147,17 +137,6 @@ def build_cases(raw_cache, proc_clean, variant):
             "n_runs": len(rows),
         }
     return cases
-
-
-def cases_to_flat(cases):
-    rows = []
-    for c, info in cases.items():
-        for i in range(info["n_runs"]):
-            rec = {"case_id": c, "run": int(info["runs"][i]), "VB": float(info["vb"][i])}
-            for k, v in enumerate(info["seq"][i]):
-                rec[f"f{k}"] = float(v)
-            rows.append(rec)
-    return pd.DataFrame(rows)
 
 
 # ─── Sequence model ───────────────────────────────────────────────────────────

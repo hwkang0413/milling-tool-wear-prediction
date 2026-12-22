@@ -58,6 +58,7 @@ from run_B1_S7_all16_official_baseline import (  # noqa: E402
     CASE_SCOPE, SENSORS_4, EXTRAPOLATED_RUNS, NON_OBSERVED_RUNS,
     META_FEATURES, THRESH, SEEDS as _SEEDS_SHARED, preprocess, obs_mask, parse_signal,
 )
+from milling_experiment_framework.shared.sequences import raw_to_delta_meta as raw_to_feat  # noqa: E402
 
 SEEDS = list(_SEEDS_SHARED)
 MODELS = ["FeatLSTM", "FeatGRU"]
@@ -110,12 +111,6 @@ def build_cases(signal_df, proc_clean):
                     "runs": np.array([x["run"] for x in rs], dtype=int),
                     "n_runs": len(rs)}
     return cases
-
-
-def raw_to_feat(raw_mat: np.ndarray, meta_mat: np.ndarray) -> np.ndarray:
-    delta = raw_mat - raw_mat[0]
-    delta = np.where(np.isfinite(delta), delta, 0.0)
-    return np.concatenate([delta, meta_mat], axis=1).astype(np.float32)   # [L, 4+3=7]
 
 
 def compute_noise_sigma(cases, train_ids, alpha) -> np.ndarray:

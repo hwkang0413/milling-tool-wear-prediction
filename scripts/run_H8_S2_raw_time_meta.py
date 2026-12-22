@@ -29,12 +29,14 @@ import numpy as np
 import pandas as pd
 import torch
 import torch.nn as nn
-from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
 from xgboost import XGBRegressor
 
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
+from milling_experiment_framework.shared.metrics import compute_metrics
+from milling_experiment_framework.shared.networks import DeltaMetaGRU
+from milling_experiment_framework.shared.signals import extract_features, parse_signal
 
 # ─── Constants ────────────────────────────────────────────────────────────────
 CASE_SCOPE = [1, 2, 3, 4, 5, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]
@@ -59,21 +61,6 @@ XGB_CFG = dict(
 
 
 # ─── Feature extraction ───────────────────────────────────────────────────────
-def parse_signal(value: object) -> np.ndarray:
-    arr = np.fromstring(str(value).strip()[1:-1], sep=",", dtype=np.float64)
-    return np.nan_to_num(arr, nan=0.0, posinf=0.0, neginf=0.0)
-
-
-def extract_features(arr: np.ndarray) -> np.ndarray:
-    arr = np.asarray(arr, dtype=np.float64)
-    if arr.size == 0:
-        arr = np.zeros(1)
-    return np.array(
-        [np.mean(arr), np.sqrt(np.mean(arr ** 2)), np.std(arr), np.abs(arr).max()],
-        dtype=np.float64,
-    )
-
-
 def delta_col_names() -> list[str]:
     return [f"{s}__delta_{f}" for s in SENSORS for f in ["mean", "rms", "std", "peak"]]
 
@@ -152,24 +139,6 @@ def build_feature_matrix(
 
 
 # ─── GRU ─────────────────────────────────────────────────────────────────────
-class DeltaMetaGRU(nn.Module):
-    def __init__(self, input_dim: int, hidden_size: int, num_layers: int,
-                 dropout: float, head_hidden: int) -> None:
-        super().__init__()
-        self.gru = nn.GRU(input_dim, hidden_size, num_layers, batch_first=True,
-                          dropout=dropout if num_layers > 1 else 0.0)
-        self.head = nn.Sequential(
-            nn.Linear(hidden_size, head_hidden), nn.ReLU(), nn.Linear(head_hidden, 1)
-        )
-
-    def forward(self, x: torch.Tensor, lengths: torch.Tensor) -> torch.Tensor:
-        packed = nn.utils.rnn.pack_padded_sequence(
-            x, lengths.cpu(), batch_first=True, enforce_sorted=False)
-        out_packed, _ = self.gru(packed)
-        out, _ = nn.utils.rnn.pad_packed_sequence(out_packed, batch_first=True)
-        return self.head(out).squeeze(-1)
-
-
 def build_sequences(feature_df: pd.DataFrame, delta_cols: list[str],
                     meta_features: list[str], pct: float) -> dict[int, dict]:
     subset = feature_df[feature_df["signal_prefix_percent"] == float(pct)].copy()
@@ -228,14 +197,6 @@ def fit_predict_gru(train_cases: dict[int, dict], test_cases: dict[int, dict],
                         torch.tensor([info["n_runs"]])).squeeze(0).cpu().numpy() * y_std + y_mean)
             for cid, info in test_cases.items()
         }
-
-
-def compute_metrics(y_true: np.ndarray, y_pred: np.ndarray) -> dict[str, float]:
-    return {
-        "rmse": float(np.sqrt(mean_squared_error(y_true, y_pred))),
-        "mae":  float(mean_absolute_error(y_true, y_pred)),
-        "r2":   float(r2_score(y_true, y_pred)),
-    }
 
 
 def run_gru_locv(all_case_data: dict[int, dict], input_dim: int,

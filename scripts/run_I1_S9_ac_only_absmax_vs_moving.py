@@ -61,12 +61,13 @@ from _artifacts import (  # noqa: E402
     collect, locv_metrics_from_predictions, plot_case_trajectories, save_predictions,
 )
 from _configs import load_model_config  # noqa: E402
-from milling_experiment_framework.models.dl.tcn_encoder import TCNBlock  # noqa: E402
 from run_B1_S7_all16_official_baseline import (  # noqa: E402
     CASE_SCOPE, EXCLUDED_RUNS, EXTRAPOLATED_RUNS, NON_OBSERVED_RUNS,
     META_FEATURES, THRESH, SEEDS as _SEEDS_SHARED, preprocess, obs_mask, parse_signal,
 )
 from run_moving_absmax_feature_trajectory import mean_moving_absmax  # noqa: E402
+from milling_experiment_framework.shared.networks import FeatTCN  # noqa: E402
+from milling_experiment_framework.shared.sequences import cases_to_df  # noqa: E402
 
 AC_SENSOR = "smcAC"
 SEEDS = list(_SEEDS_SHARED)
@@ -158,17 +159,6 @@ def build_sequences(raw_cache, first_run, proc_clean, stat_idx):
     return cases
 
 
-def cases_to_df(cases):
-    rows = []
-    for c, info in cases.items():
-        for i in range(info["n_runs"]):
-            rec = {"case_id": c, "run": int(info["runs"][i]), "VB": float(info["vb"][i])}
-            for k, v in enumerate(info["seq"][i]):
-                rec[f"f{k}"] = float(v)
-            rows.append(rec)
-    return pd.DataFrame(rows)
-
-
 class DeltaMetaRNN(nn.Module):
     def __init__(self, input_dim, cell_type):
         super().__init__()
@@ -235,20 +225,6 @@ def run_rnn_locv_seed(all_cases, input_dim, cell_type, device, seed, collector, 
         if obs.sum():
             rmses.append(float(np.sqrt(mean_squared_error(all_cases[tc]["vb"][obs], preds[tc][obs]))))
     return float(np.mean(rmses)) if rmses else float("nan")
-
-
-class FeatTCN(nn.Module):
-    def __init__(self, input_dim, channels=(64, 64, 64), kernel_size=3, dropout=0.1):
-        super().__init__()
-        blocks, cin = [], int(input_dim)
-        for i, c in enumerate(channels):
-            blocks.append(TCNBlock(cin, c, kernel_size, dilation=2 ** i, dropout=dropout))
-            cin = c
-        self.tcn = nn.Sequential(*blocks)
-        self.head = nn.Conv1d(cin, 1, 1)
-
-    def forward(self, x):
-        return self.head(self.tcn(x)).squeeze(1)
 
 
 def fit_predict_tcn(all_cases, train_ids, test_id, input_dim, device, seed):

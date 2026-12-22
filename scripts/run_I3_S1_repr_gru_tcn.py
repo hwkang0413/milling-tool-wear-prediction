@@ -47,6 +47,7 @@ from scripts._artifacts import (  # noqa: E402
 from scripts.run_H4_S5_feature_gru_hpo import parse_signal, THRESH  # noqa: E402
 from milling_experiment_framework.models.dl.tcn_encoder import TCNEncoder  # noqa: E402
 from milling_experiment_framework.models.dl.repr_gru_regressor import ReprGRU  # noqa: E402
+from milling_experiment_framework.shared.signals import channel_stats  # noqa: E402
 
 # ─── Constants (B1 정책 정렬) ──────────────────────────────────────────────────
 CASE_SCOPE    = [1, 2, 3, 4, 5, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]
@@ -122,14 +123,6 @@ def build_signal_cache(signal_df: pd.DataFrame, proc_clean: pd.DataFrame,
             "n_runs": len(rs),
         }
     return cases
-
-
-def channel_stats(cases: dict[int, dict], case_ids: list[int]) -> tuple[np.ndarray, np.ndarray]:
-    cat = np.concatenate([s for cid in case_ids for s in cases[cid]["signals"]], axis=1)  # [C, sum_T]
-    mean = cat.mean(axis=1).astype(np.float32)
-    std = cat.std(axis=1).astype(np.float32)
-    std[std < 1e-6] = 1.0
-    return mean, std
 
 
 def assemble(cases: dict[int, dict], case_ids: list[int],

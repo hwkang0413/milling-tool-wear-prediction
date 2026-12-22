@@ -54,6 +54,7 @@ from run_I14_S7_monoreg_trainonly_ablation import (  # noqa: E402
     fit_predict_rnn_ablation,
     fit_predict_tcn_ablation,
 )
+from milling_experiment_framework.shared.metrics import split_model_arm  # noqa: E402
 
 SEEDS = [0, 1, 2, 3, 4]
 EPOCHS = 200
@@ -73,14 +74,6 @@ def label_reference(path: Path, source_arm: str, target_arm: str, models: list[s
     df = df[df["seed"].isin(seeds)].copy()
     df["model"] = df["model"].map(lambda m: f"{m}::{target_arm}")
     return df
-
-
-def split_model_arm(metrics: pd.DataFrame) -> pd.DataFrame:
-    out = metrics.copy()
-    parts = out["model"].str.split("::", n=1, expand=True)
-    out.insert(0, "base_model", parts[0])
-    out.insert(1, "arm", parts[1])
-    return out.drop(columns=["model"])
 
 
 def add_deltas(metrics: pd.DataFrame) -> pd.DataFrame:

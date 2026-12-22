@@ -52,7 +52,13 @@ for _p in (str(ROOT), str(ROOT / "scripts")):
         sys.path.insert(0, _p)
 
 from _artifacts import collect, save_predictions, plot_case_trajectories, locv_metrics_from_predictions  # noqa: E402
-from milling_experiment_framework.models.dl.tcn_encoder import TCNBlock  # noqa: E402
+from milling_experiment_framework.shared.networks import BNNMlp, FeatTCN  # noqa: E402
+from milling_experiment_framework.shared.sequences import (  # noqa: E402
+    add_noise,
+    pad_sequences as _pad_seq_batch,
+    raw_to_delta_meta,
+)
+from milling_experiment_framework.shared.signals import parse_signal  # noqa: E402
 
 # ─── Constants ────────────────────────────────────────────────────────────────
 CASE_SCOPE    = [1, 2, 3, 4, 5, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]
@@ -92,11 +98,6 @@ TCN_CFG = dict(channels=(64, 64, 64), kernel_size=3, dropout=0.1)
 
 
 # ─── Utils ────────────────────────────────────────────────────────────────────
-def parse_signal(value: object) -> np.ndarray:
-    arr = np.fromstring(str(value).strip()[1:-1], sep=",", dtype=np.float64)
-    return np.nan_to_num(arr, nan=0.0, posinf=0.0, neginf=0.0)
-
-
 def extract_features(arr: np.ndarray) -> np.ndarray:
     arr = np.asarray(arr, dtype=np.float64)
     if arr.size == 0:
@@ -165,17 +166,6 @@ def compute_sigma(train_cases: dict[int, dict], alpha: float) -> np.ndarray:
     return np.maximum(alpha * np.std(all_raw, axis=0, ddof=1), 1e-8).astype(np.float32)
 
 
-def add_noise(raw_mat: np.ndarray, sigma: np.ndarray, rng: np.random.Generator) -> np.ndarray:
-    return raw_mat + rng.normal(0.0, 1.0, raw_mat.shape).astype(np.float32) * sigma
-
-
-def raw_to_delta_meta(raw_mat: np.ndarray, meta: np.ndarray) -> np.ndarray:
-    """raw → delta (기준=첫 run) + meta concat → [L, INPUT_DIM]."""
-    delta = raw_mat - raw_mat[0]
-    delta = np.where(np.isfinite(delta), delta, 0.0)
-    return np.concatenate([delta, meta], axis=1).astype(np.float32)
-
-
 def build_noisy_flat(
     train_cases: dict[int, dict],
     sigma: np.ndarray | None,
@@ -204,20 +194,6 @@ class FeatMLP(nn.Module):
         return self.net(x).squeeze(-1)
 
 
-class BNNMlp(nn.Module):
-    def __init__(self, d_in: int, hidden: tuple[int, ...] = (128, 64), p: float = 0.2) -> None:
-        super().__init__()
-        layers, prev = [], int(d_in)
-        for h in hidden:
-            layers += [nn.Linear(prev, h), nn.ReLU(), nn.Dropout(float(p))]
-            prev = h
-        layers.append(nn.Linear(prev, 1))
-        self.net = nn.Sequential(*layers)
-
-    def forward(self, x: torch.Tensor) -> torch.Tensor:
-        return self.net(x).squeeze(-1)
-
-
 class DeltaMetaRNN(nn.Module):
     """Case-level seq2seq GRU/LSTM (B1_S1/I4 방식 동일). forward → [B, T_max]."""
 
@@ -239,24 +215,6 @@ class DeltaMetaRNN(nn.Module):
         out, _ = self.rnn(packed)
         out, _ = nn.utils.rnn.pad_packed_sequence(out, batch_first=True)
         return self.head(out).squeeze(-1)   # [B, T_max]
-
-
-class FeatTCN(nn.Module):
-    """Case-level dilated causal TCN (B1_S3 방식). forward(x:[B,C,T]) → [B, T]."""
-
-    def __init__(self, input_dim: int,
-                 channels: tuple[int, ...] = (64, 64, 64),
-                 kernel_size: int = 3, dropout: float = 0.1) -> None:
-        super().__init__()
-        blocks, cin = [], int(input_dim)
-        for i, c in enumerate(channels):
-            blocks.append(TCNBlock(cin, c, kernel_size, dilation=2 ** i, dropout=dropout))
-            cin = c
-        self.tcn = nn.Sequential(*blocks)
-        self.head = nn.Conv1d(cin, 1, 1)
-
-    def forward(self, x: torch.Tensor) -> torch.Tensor:   # x: [B, C, T]
-        return self.head(self.tcn(x)).squeeze(1)           # [B, T]
 
 
 # ─── ML: one-shot noise per seed ─────────────────────────────────────────────
@@ -376,13 +334,6 @@ def fit_predict_bnn(
 
 
 # ─── DL-Seq: per-epoch noise, case-level sequence ────────────────────────────
-def _pad_seq_batch(seqs: list[np.ndarray], device: torch.device):
-    tensors = [torch.tensor(s, dtype=torch.float32) for s in seqs]
-    lengths = torch.tensor([len(s) for s in seqs])
-    x = nn.utils.rnn.pad_sequence(tensors, batch_first=True, padding_value=0.0)
-    return x.to(device), lengths
-
-
 def fit_predict_rnn(
     train_cases: dict[int, dict], test_case: dict, cell_type: str,
     sigma: np.ndarray | None, device: torch.device, seed: int, epochs: int,

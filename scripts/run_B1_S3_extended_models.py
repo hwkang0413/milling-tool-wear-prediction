@@ -49,7 +49,7 @@ from scripts.run_B1_S1_comparison_feature_based import (  # noqa: E402
     CASE_SCOPE, MASK, META_FEATURES, NON_OBSERVED_RUNS, N_STAT, RNN_CFG, SENSORS,
     build_delta_meta, build_raw_cache, cases_to_df, obs_mask, preprocess,
 )
-from milling_experiment_framework.models.dl.tcn_encoder import TCNBlock  # noqa: E402
+from milling_experiment_framework.shared.networks import BNNMlp, FeatTCN  # noqa: E402
 
 INPUT_DIM = bin(MASK).count("1") * N_STAT + len(META_FEATURES)   # 4stat→19, 3stat→15
 SEEDS = [0, 1, 2, 3, 4]
@@ -58,21 +58,6 @@ MODELS = ["FeatTCN", "Lasso", "ElasticNet", "PLSR", "GPR", "BNN"]
 STOCHASTIC = {"FeatTCN", "BNN"}
 TCN_CFG = dict(channels=(64, 64, 64), kernel_size=3, dropout=0.1)
 BNN_CFG = dict(hidden=(128, 64), p=0.2, epochs=300, lr=1e-3, wd=1e-4, mc=30)
-
-
-# ─── FeatTCN (run-axis TCN over features) ──────────────────────────────────────
-class FeatTCN(nn.Module):
-    def __init__(self, input_dim, channels=(64, 64, 64), kernel_size=3, dropout=0.1):
-        super().__init__()
-        blocks, cin = [], int(input_dim)
-        for i, c in enumerate(channels):
-            blocks.append(TCNBlock(cin, c, kernel_size, dilation=2 ** i, dropout=dropout))
-            cin = c
-        self.tcn = nn.Sequential(*blocks)
-        self.head = nn.Conv1d(cin, 1, 1)
-
-    def forward(self, x):                       # [B, C, T]
-        return self.head(self.tcn(x)).squeeze(1)
 
 
 def fit_predict_feattcn(all_cases, train_ids, test_id, device, seed):
@@ -103,20 +88,6 @@ def fit_predict_feattcn(all_cases, train_ids, test_id, device, seed):
     xt = torch.tensor(info["seq"], dtype=torch.float32).unsqueeze(0).transpose(1, 2).to(device)
     with torch.no_grad():
         return model(xt).squeeze(0).cpu().numpy() * ysd + ymu
-
-
-# ─── BNN = MC-dropout MLP ──────────────────────────────────────────────────────
-class BNNMlp(nn.Module):
-    def __init__(self, d_in, hidden=(128, 64), p=0.2):
-        super().__init__()
-        layers, prev = [], int(d_in)
-        for h in hidden:
-            layers += [nn.Linear(prev, h), nn.ReLU(), nn.Dropout(float(p))]; prev = h
-        layers += [nn.Linear(prev, 1)]
-        self.net = nn.Sequential(*layers)
-
-    def forward(self, x):
-        return self.net(x).squeeze(-1)
 
 
 def fit_predict_bnn(Xtr, ytr, Xte, device, seed):

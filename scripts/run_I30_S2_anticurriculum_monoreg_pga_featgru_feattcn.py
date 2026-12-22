@@ -47,6 +47,7 @@ from run_I5_S2_noise_aug_all_b1_3stat import (  # noqa: E402
 from run_I19_S1_physics_guided_adjustment import fit_analytical_model, apply_pga  # noqa: E402
 from _i14_monoreg_runner import mono_loss, dwa_weights, MONO_MARGIN, MONO_TAU_D  # noqa: E402
 from _artifacts import collect, save_predictions, plot_case_trajectories, locv_metrics_from_predictions  # noqa: E402
+from milling_experiment_framework.shared.sequences import compute_base_std, sigma_for_alpha  # noqa: E402
 
 SEEDS = [0, 1, 2, 3, 4]
 EPOCHS = RNN_CFG["epochs"]
@@ -63,17 +64,6 @@ REFS = {
                 "anticurriculum_alone": 0.100746, "monoreg_trainonly_alone": 0.101110},
 }
 MODEL_KIND = {"FeatGRU": "rnn", "FeatTCN": "tcn"}
-
-
-def compute_base_std(train_cases: dict) -> np.ndarray:
-    all_raw = np.concatenate([info["raw"] for info in train_cases.values()], axis=0)
-    return np.std(all_raw, axis=0, ddof=1).astype(np.float32)
-
-
-def sigma_for_alpha(base_std: np.ndarray, alpha: float) -> np.ndarray | None:
-    if alpha <= 0:
-        return None
-    return np.maximum(alpha * base_std, 1e-8).astype(np.float32)
 
 
 def anticurriculum_schedule(epoch: int, total: int) -> float:

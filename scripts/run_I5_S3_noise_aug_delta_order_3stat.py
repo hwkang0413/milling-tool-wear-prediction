@@ -53,6 +53,7 @@ from run_I5_S2_noise_aug_all_b1_3stat import (  # noqa: E402
     parse_signal, preprocess, obs_mask, build_raw_cases,
     FeatMLP, BNNMlp, DeltaMetaRNN, FeatTCN, make_sklearn_model, _NEEDS_SCALE,
 )
+from milling_experiment_framework.shared.sequences import pad_sequences as _pad_seq_batch  # noqa: E402
 
 SEEDS = list(_SEEDS_SHARED)
 
@@ -169,13 +170,6 @@ def fit_predict_bnn(train_cases: dict, test_case: dict, sigma: np.ndarray | None
 
 
 # ─── DL-Seq: per-epoch noise, case-level sequence ────────────────────────────
-def _pad_seq_batch(seqs: list[np.ndarray], device: torch.device):
-    tensors = [torch.tensor(s, dtype=torch.float32) for s in seqs]
-    lengths = torch.tensor([len(s) for s in seqs])
-    x = nn.utils.rnn.pad_sequence(tensors, batch_first=True, padding_value=0.0)
-    return x.to(device), lengths
-
-
 def fit_predict_rnn(train_cases: dict, test_case: dict, cell_type: str, sigma: np.ndarray | None,
                      device: torch.device, seed: int, epochs: int) -> np.ndarray:
     torch.manual_seed(seed); np.random.seed(seed)
