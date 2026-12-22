@@ -3,7 +3,10 @@ from __future__ import annotations
 import csv
 from pathlib import Path
 
-from scripts.migrate_execution_dirs import plan_migration, write_log
+import pytest
+
+pytest.importorskip("scripts.migrate_execution_dirs", reason="the script was removed in 9536255")
+from scripts.migrate_execution_dirs import plan_migration, write_log  # noqa: E402
 
 
 def test_migration_dry_run_does_not_move_files_and_writes_log(tmp_path: Path):

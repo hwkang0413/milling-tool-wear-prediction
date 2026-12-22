@@ -1,8 +1,12 @@
 import pandas as pd
+import pytest
 import torch
 from torch.utils.data import DataLoader
 
-from scripts.run_H4_S1_cnn_gru_domain_generalization import RunSequenceDataset, train_dl_model
+pytest.importorskip(
+    "scripts.run_H4_S1_cnn_gru_domain_generalization", reason="the script was removed in db34969"
+)
+from scripts.run_H4_S1_cnn_gru_domain_generalization import RunSequenceDataset, train_dl_model  # noqa: E402
 
 
 def test_feature_gru_training_smoke_with_learning_history_and_checkpoint(tmp_path):

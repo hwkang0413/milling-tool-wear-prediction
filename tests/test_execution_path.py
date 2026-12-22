@@ -43,7 +43,7 @@ def test_build_execution_dir():
         "2026-05-06_140501_964643",
         "all_models_all_sensors_all_segments_all_shifts_seeds_0_19_combined",
     )
-    assert path == (
+    assert Path(path) == Path(
         "experiments/executions/H2/S1/"
         "2026-05-06_140501_964643_all_models_all_sensors_all_segments_all_shifts_seeds_0_19_combined"
     )
